@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+from scipy.spatial import cKDTree
 
 import bake
 import draw
@@ -36,6 +37,9 @@ BROWN = '#432a1b'
 
 """So many places on a map of where everything on a head is."""
 MAP = 512
+
+"""Where the lips touch on the picture of a head, in dots from the top."""
+SEAM = 413.2
 
 
 def middle(who):
@@ -145,6 +149,60 @@ def sculpt(p, hair, o):
     return out
 
 
+def smile(folder, who, one):
+    """
+    How far every corner of a face goes for the smile of somebody, from a photo of it: `joyGo` says how far places of the face at rest go, for everything but the
+    lower lip, and `joyGo2` for everything but the upper one. The eyes, and how far everything goes back into the head, stay those of the library.
+    """
+    m = np.load(MEASURED / f"{one['measured']}.npz")
+    parts = np.load(folder / f"{one['who']}-moods.npz")['AU_25_LipsPart']
+    n = len(who.pos)
+    head = np.nonzero(who.of == who.stuff.index('head'))[0]
+    t, uv = who.tri[head].ravel(), who.uv[head].reshape(-1, 2) * [1, -1] + [0, 1]
+    on = (uv[:, 1] < 0.6) & (np.abs(uv[:, 0] - 0.5) < 0.3)
+    count = np.bincount(t[on], minlength=n)
+    row = np.bincount(t[on], uv[on, 1], minlength=n) / np.maximum(1, count) * HEAD
+    mouth = np.bincount(t, (uv[:, 0] * HEAD < 199) & np.where(uv[:, 0] * HEAD > 131, uv[:, 1] * HEAD > 845, np.abs(uv[:, 1] * HEAD - 831.8) > 84) & (uv[:, 1] * HEAD > 630), minlength=n) > 0
+
+    def go(rest, way):
+        p = who.pos - middle(who) + rest
+        k = (count > 0) & (p[:, 2] > -1.1) & (p[:, 1] > -1.6) & (p[:, 1] < 0.6)
+        up, low = (moved(p[k], m['joySrc' + i], m['joySrc' + i] + m['joyGo' + i], np.full(len(m['joySrc' + i]), 2e-3)) - p[k] for i in ('', '2'))
+        # Where the lips touch, the library knows which corner belongs to which of the two.
+        lower = np.where((np.abs(row[k] - SEAM) < 9) & (np.abs(parts[k, 1]) > 0.02), parts[k, 1] < 0, row[k] > SEAM)[:, None]
+
+        # What touches there goes as far as the edge of the lips at that place.
+        def edge(i):
+            src, far = m['joySrc' + i], m['joyGo' + i]
+            to = lambda c, a: np.interp(p[k][:, 0], src[:, 0], a[:, c])
+            return np.stack([to(0, far), to(1, src + far) - p[k][:, 1], to(2, far)], 1)
+        seam = np.where(lower[:, 0], smooth01((424 - row[k]) / 6), smooth01((row[k] - 399) / 7)) * smooth01((0.36 - np.abs(p[k][:, 0])) / 0.06)
+        seam = seam[:, None]
+        up, low = up * (1 - seam) + edge('3') * seam, low * (1 - seam) + edge('4') * seam
+        x, y, z = p[k].T
+        eyes = np.clip(1.5 * np.exp(-(((np.abs(x) - 0.32) / 0.2) ** 2 + (y / 0.12) ** 2)), 0, 1)[:, None]
+        new = np.where(lower, low, up) * [1, 1, 0] + way[k] * [0, 0, 1]
+        out = way.copy()
+        out[k] = new * (1 - eyes) + way[k] * eyes
+        # Lids that close further than those of the library stay in front of the eyeball, at the outer corner too.
+        out[k] += np.exp(-(((np.abs(x) - 0.47) / 0.07) ** 2) - ((y + 0.03) / 0.06) ** 2)[:, None] * [0, 0, 0.025]
+        # The inside of the lower lip goes along with what is in front of it, and a little further back, so that it never comes through.
+        within = (count == 0) & mouth & (np.abs(p[:, 0]) < 0.45) & (p[:, 1] > -1.2) & (p[:, 1] < -0.4) & (p[:, 2] > -0.6)
+        if within.any():
+            near, which = cKDTree(p[k]).query(p[within])
+            out[within] += np.where(lower[which], out[k][which] - out[within] - [0, 0, 0.05], [0, 0, -0.02]) * smooth01((0.3 - near) / 0.2)[:, None]
+        return out * one['smile']
+    return go
+
+
+def jaws(uv):
+    """Which places on the picture of a head are the upper teeth, and which the lower: two bows in the left bottom corner."""
+    u, row = uv[..., 0] * HEAD, uv[..., 1] * HEAD
+    t = (row - 831.8) / 61
+    on = np.abs(row - 831.8) < 84
+    return on & (u < 143) & (u > np.where(np.abs(t) > 1.1, 86, 103.5 - 28 * t ** 2)), on & (u < np.minimum(64, 39 + 25 * t ** 2))
+
+
 def like_hair(lin, skin, hair):
     line = np.log(np.maximum(hair, 1e-3)) - np.log(skin)
     like = (np.log(np.maximum(lin, 1e-3)) - np.log(skin)) @ line / max(1e-3, line @ line)
@@ -246,24 +304,45 @@ class Maker:
             q = k & ~ball
             go = (moved(new[q], m['src'], m['goal'], m['soft']) - new[q]) * np.clip((new[q, 1:2] + 2.4) / 0.6, 0, 1)
             # Teeth go along in one piece, a little further back.
-            teeth = (uv[:, 0] < 0.17) & (np.abs(uv[:, 1] - 0.82) < 0.05)
+            above, below = jaws(uv)
+            teeth = above | below if one.get('grin') else (uv[:, 0] < 0.17) & (np.abs(uv[:, 1] - 0.82) < 0.05)
             tooth = (mine & (np.bincount(t.ravel(), ~teeth, minlength=n) == 0))[q]
             go[tooth] = go[tooth].mean(0) * [0, 1, 1] - [0, 0, 0.012]
             go[tooth, 0] += one.get('teeth', 0) * new[q][tooth, 0]
             new[q] += go
+            if one.get('grin'):
+                # Teeth as somebody shows them: the upper ones reach from the upper lip down to the lower one, and the lower ones are behind it.
+                longer, lower, high_ = one['grin']
+                own = np.bincount(t.ravel(), above, minlength=n)[q] > 0
+                for v in np.nonzero(own)[0]:
+                    row = p[q][own & (np.abs(np.abs(p[q][:, 0]) - abs(p[q][v, 0])) < 0.05), 1]
+                    new[np.nonzero(q)[0][v], 1] += high_ * (1 + 1.6 * np.exp(-((p[q][v, 0] / 0.17) ** 4))) if p[q][v, 1] > (row.min() + row.max()) / 2 else -longer
+                new[q] -= (np.bincount(t.ravel(), below, minlength=n)[q] > 0)[:, None] * [0, lower, 0.04]
             if one.get('slit'):
                 # Eyes that are open further to both sides than those of the library: only the lids go, over the eyeball.
                 px, py, pz = new[q].T
                 d = np.abs(px) - 0.319
                 go = one['slit'] * d * np.exp(-((d / 0.19) ** 4) - ((py + 0.01) / 0.11) ** 2) * smooth01((pz + 0.15) / 0.2)
                 new[q] += np.stack([np.sign(px) * go, 0 * go, -0.8 * np.abs(go)], 1)
+            if one.get('lip'):
+                # A thinner upper lip: its edge comes down, and where the lips touch goes up a little.
+                thin, line = one['lip']
+                skin = (uv[:, 1] < 0.6) & (np.abs(uv[:, 0] - 0.5) < 0.09)
+                row = (np.bincount(t.ravel()[skin], uv[skin, 1], minlength=n) / np.maximum(1, np.bincount(t.ravel()[skin], minlength=n)) * HEAD)[q]
+                near = (row > 0) * smooth01((0.36 - np.abs(new[q, 0])) / 0.2)
+                new[q, 1] += near * (line * np.exp(-(((row - SEAM) / 9) ** 2)) - thin * np.exp(-(((row - one.get('edge', 392)) / 11) ** 2)))
             if one.get('shut'):
                 # Lips that touch, so that no teeth are seen between them.
                 skin = (uv[:, 1] < 0.6) & (np.abs(uv[:, 0] - 0.5) < 0.06)
                 row = np.bincount(t.ravel()[skin], uv[skin, 1], minlength=n) / np.maximum(1, np.bincount(t.ravel()[skin], minlength=n)) * HEAD
                 lip = (row > 0) & (np.abs(new[:, 0]) < 0.3)
-                new[:, 1] += lip * one['shut'] * np.where(row < 413.2, -1, 1) * np.exp(-(((row - 413.2) / 7) ** 2)) * smooth01((0.3 - np.abs(new[:, 0])) / 0.1)
+                new[:, 1] += lip * one['shut'] * np.where(row < SEAM, -1, 1) * np.exp(-(((row - SEAM) / 7) ** 2)) * smooth01((0.3 - np.abs(new[:, 0])) / 0.1)
         new[k] = sculpt(new[k], hairy[k], one.get('sculpt', {}))
+        if one.get('measured') and 'src2' in m:
+            # Measured once more, on the head as it is now: what was still not where the photos have it.
+            px, py, pz = new[q].T
+            w = np.clip((py + 2.4) / 0.6, 0, 1) * (1 - np.clip(1.5 * np.exp(-(((np.abs(px) - 0.32) / 0.2) ** 2 + (py / 0.1) ** 2)), 0, 1))
+            new[q] += (moved(new[q], m['src2'], m['goal2'], m['soft2']) - new[q]) * w[:, None]
         who.pos = new + mid
         return who
 
@@ -364,6 +443,20 @@ class Maker:
             own = np.asarray(Image.open(MEASURED / f"{one['skinned']}-skin.png").convert('RGBA'), np.float32)
             k = own[..., 3:] / 255 * on[..., None]
             head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(np.maximum(linear(own[..., :3]), 2e-3)) * k)
+        if one.get('white'):
+            # Teeth that are as light at the sides as in the middle.
+            v, u = np.mgrid[0:HEAD, 0:HEAD] + 0.5
+            t = (v - 831.8) / 75
+            low, high_ = 124 - 24 * t ** 2, 140 - 17.5 * t ** 2
+            lum = head @ GREY
+            front = (u > low) & (u < high_) & (np.abs(t) < 1.05)
+            row = np.array([np.quantile(a[k], 0.75) if k.any() else 0 for a, k in zip(lum, front)])
+            row = ndimage.gaussian_filter1d(row, 4)[:, None]
+            there = smooth(u - low, -3, 0) * smooth(high_ - u, -3, 0) * smooth(1.08 - np.abs(t), 0, 0.06)
+            goal = want(one['white'])
+            shape = np.clip(lum / np.maximum(1e-3, row), 0, 1.15)
+            k = (there * smooth(shape, 0.2, 0.55))[..., None]
+            head = head * (1 - k) + shape[..., None] * goal * (1 - 0.45 * np.clip(np.abs(t), 0, 1) ** 2)[..., None] * k
         # What was drawn by hand goes over the skin: how much of every dot it covers, in the colour of the hair or another one.
         for how, tint, more in one.get('drawn', ()):
             cover = getattr(draw, how)(**more)
@@ -410,6 +503,10 @@ class Maker:
             # The back of the head is hair, and a band around it gets the same colour.
             whole = np.maximum(whole, smooth(-z, 1.0, 1.25) * smooth(y, -0.3, 0.0) * on)
             head = dye(head, np.where(what == 3, 0, whole), y)
+            if one.get('skinned'):
+                # Hair from a photo has its own colour already.
+                k = own[..., 3:] / 255 * (on * smooth(y, 0.4, 0.5))[..., None]
+                head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(np.maximum(linear(own[..., :3]), 2e-3)) * k)
             if loose.size:
                 there = hair_[:, HEAD:] > 0.5
                 loose = dye(loose, np.ones(loose.shape[:2]), np.full(loose.shape[:2], one.get('ends', 0.9)), float(np.median((loose @ GREY)[there])))
@@ -432,6 +529,8 @@ def main(library, folder, names):
         parts, joints = dressed[sex]
         who = make.body(one)
         face = {k: one[k] for k in ('who', 'hair', 'beard_', 'old', 'pale', 'hairline', 'rest', 'joy', 'keeps') if k in one}
+        if one.get('smile'):
+            face['smile'] = smile(folder, who, one)
         part = bake.with_moods(folder, who, face, lambda: bake.head_of(who, who.bones, parts['shirt'], joints, 14.55 if sex == 'man' else None), make.get(one['who']).pos if one.get('measured') else None)
         eyes = (joints['eyeL'] + joints['eyeR']) / 2
         # The map is of the head as it was before it was sculpted: a brow is a brow, however low it hangs.

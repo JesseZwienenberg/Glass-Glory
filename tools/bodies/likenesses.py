@@ -40,11 +40,7 @@ GALAN_DRAWN = [
     ('lashes', '#120a07', dict(much=0.8)),
 ]
 GALAN_LOCKS = dict(tones=((0.75, 0.74, 0.72), (5.5, 5.1, 4.7)), tufts=[
-    # The hairline and the fringe are those of the photo. From there everything goes up, back and to his left, over the hair of the head itself.
-    dict(many=34, down=(70, 80), way=(-38, 2), go=(-34, -24), turn=(8, 22), wide=(0.1, 0.18), lift=(0.06, 0.12), end=(-0.02, 0.0), wave=(2, 7), combed=True),
-    dict(many=34, down=(63, 71), way=(2, 40), go=(-32, -22), turn=(6, 18), wide=(0.1, 0.18), lift=(0.06, 0.12), end=(-0.02, 0.0), wave=(2, 7), combed=True),
-    dict(many=50, down=(48, 62), way=(-58, 58), go=(-28, -18), turn=(8, 20), wide=(0.12, 0.2), lift=(0.06, 0.1), end=(-0.02, 0.0), wave=(2, 6), combed=True),
-    dict(many=40, down=(28, 44), way=(-80, 80), go=(-26, -16), turn=(6, 16), wide=(0.14, 0.22), lift=(0.04, 0.07), end=(-0.03, -0.01), wave=(2, 6), combed=True),
+    # His hair is that of the photo, on the head itself; these only break the edge of it, on top and at the back.
     dict(many=26, down=(4, 24), way=(90, 270), go=(16, 26), turn=(-6, 6), wide=(0.16, 0.24), lift=(0.02, 0.03), end=(-0.03, -0.01), wave=(1, 4)),
 ])
 MEN = {
@@ -52,8 +48,8 @@ MEN = {
                      beard=[('Male_Adult_20', 0.25)], sculpt=dict(long=0.1, wide=-0.03, lips=0.35, top=0.2, front=0.16, low=0.14, sides=-0.03, curl=(0.09, 0.28))),
     'm-tapia': dict(who='Male_Adult_01', hair='crop', trim=-0.1, face='Male_Adult_07', hair_='#17100e', skin='#d19d7f', brows=(3, 1.4), beard=[('Male_Adult_21', 0.4)],
                     sculpt=dict(top=0.15, front=0.12, sides=-0.05, curl=(0.09, 0.3), nose=0.02, lips=0.2)),
-    'm-galan': dict(who='Police_Male_07', hair='crop', measured='galan', hair_='#1e1815', skin='#c88a69', eyes='#33190d', whites='#8a7a72', slit=0.26, brows=(0, 0), rest=STERN, joy={'AU_25_LipsPart': 0.45, 'AK_34_MouthLowerDownLeft': 0.3, 'AK_35_MouthLowerDownRight': 0.3, 'SR_34_Mouth_Smile_Left': 1.0, 'SR_35_Mouth_Smile_Right': 1.0, 'AK_50_NoseSneerLeft': 0.15, 'AK_51_NoseSneerRight': 0.15}, stubble=0, shut=0.006, teeth=0.16,
-                    sculpt=dict(skull=(0.91, 0.8, 0.88, 0.06), ear=(0.12, 0.16), nose=-0.03, noseLong=0.025, long=0.025, jaw=0.02, chin=0.02, cheek=-0.035, cheekbone=0.015, low=-0.05, sides=0.09, top=0.2, front=0.1), keeps=dict(far=0.3, near=0.85, fine=1.0, red=0.5), drawn=GALAN_DRAWN, skinned='galan', locks=GALAN_LOCKS),
+    'm-galan': dict(who='Police_Male_07', hair='crop', measured='galan', hair_='#1e1815', skin='#cc8c6e', eyes='#452413', whites='#725a50', slit=0.26, lip=(0.03, 0.012), edge=383, smile=1.0, grin=(0.07, 0.10, 0.06), white='#dacebf', brows=(0, 0), rest={**STERN, 'AK_19_EyeSquintLeft': 0.85, 'AK_20_EyeSquintRight': 0.85}, joy={'AU_25_LipsPart': 0.45, 'AK_34_MouthLowerDownLeft': 0.3, 'AK_35_MouthLowerDownRight': 0.3, 'SR_34_Mouth_Smile_Left': 1.0, 'SR_35_Mouth_Smile_Right': 1.0, 'AK_50_NoseSneerLeft': 0.15, 'AK_51_NoseSneerRight': 0.15, 'AK_19_EyeSquintLeft': 1.3, 'AK_20_EyeSquintRight': 1.3}, stubble=0, shut=0.006, teeth=0.16,
+                    sculpt=dict(skull=(0.91, 0.8, 0.95, 0.06), ear=(0.08, 0.11), nose=-0.03, noseLong=0.025, long=0.025, jaw=0.02, chin=0.02, cheek=-0.035, cheekbone=0.015, low=-0.05, sides=0.09, top=0.2, front=0.03), keeps=dict(far=0.3, near=0.85, fine=1.0, red=0.5), drawn=GALAN_DRAWN, skinned='galan', locks=GALAN_LOCKS),
     'm-chingotto': dict(who='Police_Male_06', hair='crop', face='Military_Male_02', shape={'Military_Male_02': 0.6, 'Male_Adult_10': 0.4}, hair_='#120e0d', skin='#9d6a4c', brows=(2, 1.2),
                         rest=HAPPY, sculpt=dict(cheekbone=0.05, top=0.14, front=0.08, long=-0.02, nose=0.03, curl=(0.05, 0.18))),
     'm-lebron': dict(who='Sports_Male_04', hair='crop', face='Sports_Male_04', hair_='#211713', skin='#c28d6c', brows=(2, 1.2), beard=[('Male_Adult_21', 0.55)], sculpt=dict(jaw=0.05, chin=0.03, chinOut=0.03)),

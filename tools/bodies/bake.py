@@ -426,6 +426,9 @@ def with_moods(folder, who, face, make, at=None):
     rest = of({**REST, **face.get('rest', {})})
     # Whoever smiles more at rest has less to go: a full smile is as wide for everybody.
     ways_ = [of({**MOODS[k], **face.get(k, {})}) - (rest - of(REST) if k == 'joy' else 0) for k in MOODS]
+    if face.get('smile'):
+        # Somebody whose own smile was measured.
+        ways_[0] = even(face['smile'](rest, ways_[0]))
     bones = who.w.shape[1]
     # As if they were bones, so that they go along with every cut.
     who.w = np.concatenate([who.w, rest, *ways_], 1)
