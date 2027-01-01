@@ -347,7 +347,7 @@ function Dials({ p, d }: { p: Play; d: Decision }) {
           set={(v) => { touch('spin'); p.setSpin(v); }}
         />
       )}
-      <span class="effect">{home === 'does' || home === 'out' ? says.spin : says[last]}</span>
+      <span class="effect">{home && home !== 'could' ? says.spin : says[last]}</span>
     </div>
   );
 }
