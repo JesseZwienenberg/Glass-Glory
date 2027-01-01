@@ -427,7 +427,7 @@ One line each: what was chosen, and why.
 - **My own player only goes along with a stroke after the hit while I steer**: a body that takes half a step by itself before the hit would feel as if the stick doesn't listen.
 - **No extra strokes for a boast, a ball between the legs or behind the back**: there was no film of those that we may use, so they stay our own poses.
 - **The game got 160 KB bigger to load** (compressed): all strokes together are about as much as one face with its hair.
-- **A replay after a ball from outside the court, or a shot between the legs or behind the back, and after nothing else** (Jesse, 28 December): a shot without looking or with a full spin is not on their list, and the cameras for winners went because they made the game slow.
+- **A replay after a ball from outside the court, or a shot between the legs or behind the back, and after nothing else** (Jesse, 28 December): a shot without looking is not on their list, and the cameras for winners went because they made the game slow.
 - **A replay shows two moments at the most, together less than ten seconds**: in a point with four balls from outside the last one that came back tells the story.
 - **The short camera for a trick in the middle of the rally is gone**: you now see it better after the point, and the rally itself never stops for it.
 - **The replay comes after the high five and before the walk to the next point**: the point is finished first, and the wait for the replay takes the place of the walk.
@@ -1040,7 +1040,7 @@ One line each: what was chosen, and why.
 - **The tap goes into the net and not on top of it, once, and then they walk back** (Jesse, 1 January: "players should just tap in the net with a racket and not on it, and do it just once and then walk back to their starting position"). It was two pats on the tape, and then they stood there for a second and a half. Only whoever taps leaves early: their partner still looks after the ball, as before.
 - **The net gives when a racket is tapped into it**, as much as for a slow ball: from behind the court that shows better than the racket, which their own body hides.
 - **In a match that only is watched a special moment comes by once more by itself, once** (Jesse, 1 January: "in simulated matches, I want to see short replays"): in a match of your own it goes on until you press a button, but here nobody is playing and the match has to go on by itself. Whoever wants to look longer taps "Replay" or turns the camera.
-- **A shot without looking and a full spin get a replay too, in every match** (Jesse: "or any cool flair things"): together with the others that is still no more than a handful, because tricks are kept rare.
+- **A shot without looking gets a replay too, in every match** (Jesse: "or any cool flair things"): together with the others that is still no more than a handful, because tricks are kept rare.
 - **Of the points that play themselves one with a special moment is always the one that is shown**: at level 0 two out of three of them never got on screen, because another point of the same stretch was longer.
 - **No replay by itself for a por tres**: at level 0 there are more than ten in a match, and Jesse took the cameras for winners out because they made the game slow.
 - **Two who both run in are overlooked twice in ten times and one still six times** (`EYES.two`, 31 December, after the test of `Rules.Eager`): Jesse called both running in "dangerous against a fake smash", and it was the best thing that a pair could do. Seeing one runner more often would mean that nobody ever gets to a smash outside, and those are the best points to watch.
@@ -1073,7 +1073,11 @@ One line each: what was chosen, and why.
 
 ## The front page as a trailer (1 January)
 
-- **The highlights are found while the page is open, and not stored**: a list of points would show something else after every change of the engine, and this way there is always something new.
+- **The highlights are a fixed list, picked by eye** (Jesse, 1 January: "the 3 clips should be picked out of a bigger list of clips"): first the page found them by itself while it was open, and then nobody had seen them before Jesse did.
+- **Until Jesse is satisfied the page goes through the whole list, with the text and a number in front of it** (Jesse: "until I'm satisfied, you can keep iterating through all clips and keep the text"): the number is ours, so that Jesse can say which ones have to go. After that three at random that keep repeating, without text (`JUDGING` in `src/app/front.ts`).
+- **The strokes are in the list and not only the seed**: otherwise every change of the engine would make other points of them, that nobody has looked at.
+- **Backhand tap outs, clean drop shots and balls from outside the court are in it** (Jesse, 1 January). A drop shot only when it wins the point and is dead within five metres of the net.
+- **Nobody plays a ball after a full spin any more, in a match either** (Jesse, 1 January: "players are just turning for no reason, seemingly"): it was a trick for show that came before an easy ball off the glass, and had nothing to do with that ball.
 - **Only points that somebody wins or keeps alive with it**: a trick into the net is not a highlight.
 - **The cameras of the front page are only for the front page**: in a match Jesse wants a replay from beside the court, where you can see what happens. Here it only has to look good.
 - **Names on the back and bright shirts**: these are people to recognise, and the light comes from behind them as often as not.

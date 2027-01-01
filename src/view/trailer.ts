@@ -8,7 +8,6 @@ import { ballAt, type Film, type Stroke } from '../match/film.ts';
 import type { Feat } from '../match/reel.ts';
 import type { Shot } from './camera.ts';
 import type { Scene } from './cinema.ts';
-import { SPIN } from './motion.ts';
 import { clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
 import { diveOf, standsAt } from './troupe.ts';
 
@@ -37,8 +36,9 @@ const NET = 1.02;
 /** How broad and how tall somebody is who stands in the way. */
 const BROAD = 0.5;
 const TALL = 1.95;
-/** No camera looks up at a skirt. */
+/** No camera looks up at a skirt, and even less at somebody who jumps in one. */
 const DECENT = 1.1;
+const JUMPS = 1.75;
 /** Seconds between two places of the one who is filmed. */
 const STEP = 1 / 30;
 const SAMPLES = 9;
@@ -54,16 +54,22 @@ interface Walk {
 const WALKS: Record<Exclude<Feat, 'dive'>, Walk> = {
   // Right in front of whoever smashes, from the floor, with the ball coming down between the camera and the lamps.
   smash: { from: -0.6, to: 0.2, slow: [-0.16, 0.1, 0.16], around: [30, 23], away: [2.35, 1.95], high: [0.28, 0.28], look: [1.25, 1.75], fov: 54, roll: [4, 11], aperture: 1.6 },
+  // Beside them along the net, where the ball hangs above it.
+  tap: { from: -0.6, to: 0.24, slow: [-0.18, 0.12, 0.18], around: [98, 72], away: [3.3, 2.9], high: [0.6, 0.55], look: [1.65, 1.75], fov: 56, roll: [-6, 5], aperture: 2 },
+  drop: { from: -0.75, to: 0.22, slow: [-0.2, 0.14, 0.22], around: [58, 30], away: [2.9, 2.5], high: [0.55, 0.6], look: [1, 0.95], fov: 46, roll: [5, -3], aperture: 2.4 },
+  // They come running, so there is more of it before the hit.
+  outside: { from: -1.1, to: 0.45, slow: [-0.2, 0.16, 0.24], around: [48, 12], away: [3.7, 3], high: [0.5, 0.6], look: [1.05, 1.05], fov: 50, roll: [-6, 4], aperture: 1.8 },
   back: { from: -0.55, to: 0.5, slow: [-0.22, 0.25, 0.22], around: [-37, 20], away: [2.7, 2.7], high: [0.5, 0.9], look: [1.05, 1.05], fov: 46, roll: [-7, 3], aperture: 2.4 },
   tweener: { from: -0.6, to: 0.4, slow: [-0.2, 0.2, 0.22], around: [153, 190], away: [3.4, 3.1], high: [0.45, 0.45], look: [0.95, 0.95], fov: 46, roll: [6, -5], aperture: 2.2 },
   under: { from: -0.65, to: 0.4, slow: [-0.2, 0.2, 0.2], around: [147, 165], away: [3.4, 3], high: [0.42, 0.42], look: [0.98, 0.98], fov: 46, roll: [-9, -3], aperture: 2.4 },
   front: { from: -0.6, to: 0.4, slow: [-0.2, 0.2, 0.22], around: [40, -5], away: [3.1, 2.8], high: [0.5, 0.6], look: [0.95, 0.95], fov: 46, roll: [-6, 4], aperture: 2.2 },
-  spin: { from: -SPIN.from - 0.1, to: 0.4, slow: [-0.5, 0.1, 0.4], around: [60, -30], away: [3.1, 2.8], high: [0.6, 0.9], look: [1.05, 1.05], fov: 46, roll: [6, -4], aperture: 2.2 },
 };
 /** A dive is filmed from beside it, and a little ahead: seconds, metres beside and ahead. */
 const DIVE = { from: -0.5, to: 0.42, slow: [-0.2, 0.18, 0.2] as Slow, beside: [3.3, 2.7], ahead: [1.7, 1.2], high: 0.24, skirt: 0.5, look: 0.62, fov: 42, roll: [4, -4], aperture: 2.4 } as const;
 /** And the smash again when it leaves the court, from where it goes: seconds before and after that, seconds after it at which the ball gets to the camera, and metres from there. */
 const GONE = { from: -0.56, to: 0.37, slow: [-0.06, 0.27, 0.3] as Slow, meets: 0.42, out: 0.5, along: 0.55, over: [0.25, 0.05], fov: 56, roll: [-9, -3], aperture: 1.1 } as const;
+/** And where a drop shot dies, seen from the court behind it, with the net and whoever played it in the background: seconds before its first bounce and after its second, metres beside and behind where it bounces that second time, how high, and how far towards the edge whoever played it may get. */
+const DIES = { before: 0.34, after: 0.3, slow: 0.45, beside: 1.3, behind: 1.9, high: [0.3, 0.38], look: 0.5, fov: 50, roll: [5, -3], aperture: 1.4, edge: 0.75 } as const;
 /** On a wide screen there is more to see beside them, so the camera zooms in by so much. */
 const zoomFor = (aspect: number): number => 1 - 0.22 * clamp((aspect - 1.2) / 0.8, 0, 1);
 
@@ -164,7 +170,7 @@ function around(film: Film, s: Stroke, stroke: number, feat: Exclude<Feat, 'dive
   const there = them(s.at);
   const turned = looks(s.hitter) > 0 ? 0 : Math.PI;
   const hand = film.left[s.hitter] ? -1 : 1;
-  const up = skirt ? DECENT : 0;
+  const up = !skirt ? 0 : feat === 'tap' ? JUMPS : DECENT;
   const stand = (more: number, side: number): Camera => (k, off) => {
     const angle = rad(mix(...w.around, k) * hand * side + more) + turned;
     const away = mix(...w.away, k);
@@ -238,6 +244,41 @@ function gone(film: Film, s: Stroke, stroke: number, after: number, still: boole
   return takeOf(s, stroke, from, GONE.to, GONE.slow, leaves, camera, null, k, 1, still);
 }
 
+/** The ball drops dead on their side, and whoever runs for it is too late. */
+function dies(film: Film, s: Stroke, stroke: number, after: number, aspect: number, still: boolean): Take | null {
+  const first = s.path.marks.find((m) => m.on === 'turf');
+  if (!first) return null;
+  const at = s.at + first.t;
+  const from = Math.max(-DIES.before, after - at);
+  const to = s.path.dead - first.t + DIES.after;
+  const slow: Slow = [-0.1, to - 0.2, DIES.slow];
+  const k = progress(from, to, slow);
+  const lands = ballIn(film, at);
+  const far = Math.sign(lands.z);
+  const ends = ballIn(film, s.at + s.path.dead);
+  const thrower = standsAt(film, s.hitter, at);
+  // From the side on which whoever played it can be seen past the ball.
+  const side = thrower.x > lands.x ? -1 : 1;
+  const eye = { x: clamp(ends.x + side * DIES.beside, WALL - HALF_WIDTH, HALF_WIDTH - WALL), z: ends.z + far * DIES.behind };
+  const half = Math.atan(Math.tan(((DIES.fov / 2) * Math.PI) / 180) * aspect);
+  const camera: Camera = (k, off) => {
+    const ball = ballIn(film, at + Math.min(off, s.path.dead - first.t));
+    const look = { x: mix(lands.x, ball.x, 0.85), y: DIES.look + 0.5 * ball.y * (1 - smooth(k * 2)), z: mix(lands.z, ball.z, 0.85) };
+    const here = { ...eye, y: mix(...DIES.high, k) };
+    // A narrow picture turns away from the ball a little when whoever played it would fall out of it.
+    const p = standsAt(film, s.hitter, at + off);
+    const way = Math.atan2(look.x - eye.x, look.z - eye.z);
+    const other = Math.atan2(p.x - eye.x, p.z - eye.z) - way;
+    const past = Math.atan2(Math.sin(other), Math.cos(other));
+    const turn = Math.sign(past) * clamp(Math.abs(past) - DIES.edge * half, 0, 0.6 * half);
+    const reach = Math.hypot(look.x - eye.x, look.z - eye.z);
+    look.x = eye.x + Math.sin(way + turn) * reach;
+    look.z = eye.z + Math.cos(way + turn) * reach;
+    return { eye: here, look, fov: DIES.fov, roll: mix(...DIES.roll, k) * side, aperture: DIES.aperture, focus: Math.max(0.8, Math.hypot(ball.x - eye.x, ball.y - here.y, ball.z - eye.z)) };
+  };
+  return takeOf(s, stroke, from, to, slow, at, camera, null, k, 1, still);
+}
+
 /**
  * How stroke number `stroke` of a film is shown on the front page. `aspect` is width by height of the picture, `skirt` is for whoever wears one, and `still` for
  * whoever wants less movement.
@@ -245,6 +286,6 @@ function gone(film: Film, s: Stroke, stroke: number, after: number, still: boole
 export function takesOf(film: Film, stroke: number, feat: Feat, aspect: number, skirt: boolean, still = false): Take[] {
   const s = film.strokes[stroke]!;
   const first = feat === 'dive' ? dive(film, s, stroke, skirt, aspect, still) : around(film, s, stroke, feat, skirt, aspect, still);
-  const second = feat === 'smash' ? gone(film, s, stroke, first.to, still) : null;
+  const second = feat === 'smash' || feat === 'tap' ? gone(film, s, stroke, first.to, still) : feat === 'drop' ? dies(film, s, stroke, first.to, aspect, still) : null;
   return second ? [first, second] : [first];
 }
