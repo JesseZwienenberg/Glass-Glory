@@ -15,8 +15,11 @@ const NEAR = 25;
 /** The middle and the length of the walls beside the court. */
 const SIDE = (FAR + NEAR) / 2;
 const LONG = NEAR - FAR;
-const LEFT = -21;
+const LEFT = -25;
 const RIGHT = 24;
+/** How wide the walls at the ends are, and their middle. */
+const WIDE = 50;
+const MID = -0.5;
 const BLUE = '#1757c4';
 const BLACK = '#0d0e11';
 
@@ -43,19 +46,19 @@ export function plaza(): Venue {
 
   // The wall of light corrugated metal, with dark columns and a dark skirting. Lamps shine up against it.
   const lift = (_x: number, y: number): number => (0.55 + 0.45 * Math.min(1, y / 4)) * (1 - 0.45 * Math.min(1, Math.max(0, (y - 7) / 6)));
-  lit.add(folds(46, 13, 0.3, 0.07, 0, 6).translate(1.5, 0, FAR), '#b8b6ae', lift);
+  lit.add(folds(WIDE, 13, 0.3, 0.07, 0, 6).translate(MID, 0, FAR), '#b8b6ae', lift);
   lit.add(folds(LONG, 13, 0.4, 0.09, 0, 6).rotateY(-Math.PI / 2).translate(RIGHT, 0, SIDE), '#b8b6ae', lift);
-  lit.add(folds(46, 13, 0.3, 0.07, 0, 6).rotateY(Math.PI).translate(1.5, 0, NEAR), '#b8b6ae', lift);
-  lit.box(1.5, 1, FAR + 0.16, 46, 2, 0.12, '#17191d').box(RIGHT - 0.16, 1, SIDE, 0.12, 2, LONG, '#17191d').box(1.5, 1, NEAR - 0.16, 46, 2, 0.12, '#17191d');
-  for (let x = -18; x <= 21; x += 5.6) lit.box(x, 6.5, FAR + 0.3, 0.42, 13, 0.4, '#25272c').box(x, 6.5, NEAR - 0.3, 0.42, 13, 0.4, '#25272c');
+  lit.add(folds(WIDE, 13, 0.3, 0.07, 0, 6).rotateY(Math.PI).translate(MID, 0, NEAR), '#b8b6ae', lift);
+  lit.box(MID, 1, FAR + 0.16, WIDE, 2, 0.12, '#17191d').box(RIGHT - 0.16, 1, SIDE, 0.12, 2, LONG, '#17191d').box(MID, 1, NEAR - 0.16, WIDE, 2, 0.12, '#17191d');
+  for (let x = -23.6; x <= 21; x += 5.6) lit.box(x, 6.5, FAR + 0.3, 0.42, 13, 0.4, '#25272c').box(x, 6.5, NEAR - 0.3, 0.42, 13, 0.4, '#25272c');
   lit.whole(() => { for (let z = -30; z <= NEAR; z += 5.6) lit.box(RIGHT - 0.3, 6.5, z, 0.4, 13, 0.42, '#25272c'); }, 0);
-  for (const y of [5.2, 9.4]) lit.box(1.5, y, FAR + 0.14, 46, 0.12, 0.12, '#8c8a84').box(RIGHT - 0.14, y, SIDE, 0.12, 0.12, LONG, '#8c8a84').box(1.5, y, NEAR - 0.14, 46, 0.12, 0.12, '#8c8a84');
+  for (const y of [5.2, 9.4]) lit.box(MID, y, FAR + 0.14, WIDE, 0.12, 0.12, '#8c8a84').box(RIGHT - 0.14, y, SIDE, 0.12, 0.12, LONG, '#8c8a84').box(MID, y, NEAR - 0.14, WIDE, 0.12, 0.12, '#8c8a84');
   // Left: a black wall with a walkway along it.
   lit.box(LEFT, 7, SIDE, 0.2, 14, LONG, '#17181c').box(LEFT + 0.7, 4.4, SIDE, 1.4, 0.16, LONG, '#22242a');
   lit.whole(() => { for (let z = -33; z <= NEAR; z += 1.4) lit.box(LEFT + 1.4, 5, z, 0.06, 1.1, 0.06, '#2c2f36'); }, 0);
   for (const y of [5.05, 5.55]) lit.box(LEFT + 1.4, y, SIDE, 0.06, 0.06, LONG, '#2c2f36');
   // Beams under the roof.
-  for (const z of [-31, -24, -17, -11, 11, 17, 23]) lit.box(1.5, 12.4, z, 46, 0.5, 0.3, '#1a1c21');
+  for (const z of [-31, -24, -17, -11, 11, 17, 23]) lit.box(MID, 12.4, z, WIDE, 0.5, 0.3, '#1a1c21');
 
   // Courts on both sides, and two more behind the terrace.
   const lamps: [number, number, number][] = [];
@@ -63,12 +66,12 @@ export function plaza(): Venue {
   const light = world(new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff6e2').multiplyScalar(6) }));
   const black = world(new THREE.MeshStandardMaterial({ color: BLACK, roughness: 0.88 }));
   for (const [s, z] of CORNERS) lamps.push(lamp(s * 5.06, z, -s, (g, arm, ...at) => place.head(...at, [g, light], [arm, black])));
-  const around = [[-13.2, -3], [13.2, -3], [-13.4, -25], [-1.6, -26], [10.4, -26]] as const;
+  const around = [[-17, -3], [17, -3], [-13.4, -25], [-1.6, -26], [10.4, -26]] as const;
   const screens = nextDoor(place, lit, glow, around.map(([x, z]) => ({ x, z, strength: 0.82 })), { turf: BLUE, steel: '#0e1013', wire: '#3f444d', glass: '#b9cbdc' });
   for (const [x, z] of around) {
     for (const [s, dz] of [[-1, -7.5], [1, 7.5]] as const) others.push(lamp(x + s * 5.06, z + dz, -s, (g, arm, ...at) => {
       // The ones on our side of the courts next door can stand in front of a camera, just like our own.
-      if (Math.abs(at[0]) < 10) place.head(...at, [g, light], [arm, black]);
+      if (Math.abs(at[0]) < 12.5) place.head(...at, [g, light], [arm, black]);
       else {
         // With the court that they stand on.
         const part = partOf(z - 10, z + 10);
@@ -172,7 +175,7 @@ export function plaza(): Venue {
 
   const shine = halos(place, [...lamps, ...others], [[0, 'rgba(255,248,232,.85)'], [0.12, 'rgba(255,240,210,.32)'], [0.45, 'rgba(210,205,190,.06)'], [1, 'rgba(180,180,180,0)']], (z) => (z < 0 ? 4.4 : 2.8));
   // A strip of light at the foot of the metal wall.
-  const wash = new THREE.Mesh(mergeGeometries([new THREE.PlaneGeometry(46, 0.05).translate(1.5, 2.05, FAR + 0.25)]), new THREE.MeshBasicMaterial({ color: '#d8d4c8' }));
+  const wash = new THREE.Mesh(mergeGeometries([new THREE.PlaneGeometry(WIDE, 0.05).translate(MID, 2.05, FAR + 0.25)]), new THREE.MeshBasicMaterial({ color: '#d8d4c8' }));
   wash.layers.set(1);
   place.put(wash, FAR);
 

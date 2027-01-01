@@ -25,7 +25,7 @@ import { LEG, poseFigure } from './pose.ts';
 import { cutFor, paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
 import { BOTH } from './strokes.ts';
-import { EARLIER, LATER, rootOf, takeFor } from './take.ts';
+import { EARLIER, LATER, momentOf, rootOf, takeFor } from './take.ts';
 import { TAKES } from './takes.ts';
 import { baseYaw, clamp, looks, mix, smooth, toScene, wrap, type P2, type P3 } from './space.ts';
 
@@ -303,6 +303,7 @@ export class Troupe {
       const here = { ...p };
       for (const s of swings) {
         s.calmly = wayOf(film, seat, left).dashes.some((d) => d.gate !== null && (d.out ? Math.abs(d.to - s.t) < 0.1 : d.gate < s.t && d.gate > s.t - COMES_IN));
+        if (runsPast(film, seat, left, s)) s.since = Math.min(s.since ?? 9, TURNS.late);
         if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, s.t);
         // Nobody jumps higher than they can for a ball that they don't get anyway.
         if (s.missed) s.at.y = Math.min(s.at.y, a.figure.dims.shoulderY + ARM_UP * a.figure.dims.s + JUMPS);
@@ -1110,6 +1111,17 @@ const taken = new WeakMap<object, number | undefined>();
 const guessed = new WeakMap<Film, { seat: number; kind: Swing['kind']; t: number; take: number | undefined; steered: boolean; stands?: Stands }>();
 /** Strokes of somebody who was steered to the ball. */
 const steered = new WeakSet<object>();
+/** Whoever sprints faster than `pace`, in metres per second, and more than `off` away from where the stroke turns the hips, can't get ready for it on the way: they run on until they are this `late`, in seconds before the hit. */
+const TURNS = { pace: 3.5, off: 1.9, late: 0.65 } as const;
+/** Whether they do: for a ball deep beside the court. Otherwise they would run the last second of a sprint backwards. */
+function runsPast(film: Film, seat: number, left: boolean, s: Swing): boolean {
+  if (s.take === undefined) return false;
+  const [a, b] = [standing(film, seat, left, s.t - TURNS.late - 0.15), standing(film, seat, left, s.t - TURNS.late)];
+  const [x, z] = [b.x - a.x, b.z - a.z];
+  const hips = (left ? -1 : 1) * momentOf(TAKES[s.take]!, -TURNS.late).yaw;
+  return Math.abs(b.x) > HALF_WIDTH && Math.hypot(x, z) > TURNS.pace * 0.15 && Math.abs(wrap(Math.atan2(x, z) - baseYaw(seat) - (s.yaw ?? 0) - hips)) > TURNS.off;
+}
+
 /** Which take goes with a stroke. It stays the same, also when the film changes on the way there. */
 function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P3, t: number, since: number, both: boolean, pace?: number): number | undefined {
   if (taken.has(of)) return taken.get(of);

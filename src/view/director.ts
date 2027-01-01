@@ -205,6 +205,8 @@ const ownSide = (path: Path): Path['marks'][number] | null => {
 };
 /** The camera goes along with somebody beside the court by this many metres at most. The free floor ends at 6, and whoever runs out before the tap takes the ball almost there. */
 const FURTHEST = 6.5;
+/** And by this many to my side when I am there and the ball leaves over the other one. */
+const OTHER_SIDE = 2;
 /** Metres inside the gate in which somebody who comes back in still counts as outside. */
 const IN_THE_GATE = 0.6;
 /** Below this speed, in metres per second, a bounce leaves a fainter ring on the floor. */
@@ -1563,7 +1565,10 @@ export class Director {
     if (stand && isOutside(stand.x)) all.push(stand.x + Math.sign(stand.x) * stand.r);
     const x = all.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
     // In steps of half a metre: the camera itself makes that smooth.
-    return Math.abs(x) > HALF_WIDTH ? Math.sign(x) * Math.min(FURTHEST, Math.ceil(2 * (Math.abs(x) - HALF_WIDTH + 0.5)) / 2) : 0;
+    const asks = (to: number): number => (Math.abs(to) > HALF_WIDTH ? Math.sign(to) * Math.min(FURTHEST, Math.ceil(2 * (Math.abs(to) - HALF_WIDTH + 0.5)) / 2) : 0);
+    // I ran out, and the ball goes out over the other side: then no further than a narrow screen still has me in it.
+    const me = this.mine ? asks(this.troupe.at(this.me).x) : 0;
+    return me * x < 0 ? clamp(me, -OTHER_SIDE, OTHER_SIDE) : asks(x);
   }
 
   /** The view that counts now: a replay can have one of its own. */

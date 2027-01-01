@@ -21,7 +21,7 @@ export interface Screen {
 /** How far a wall fades that the camera looks through: 1 is gone. */
 const HINT = 0.75;
 /** Somebody who runs beside our court: how far from the middle they get at the most, and where to look at them. In metres. */
-const RUNS = 7.4;
+const RUNS = 11.6;
 const CHEST = 1;
 /** How far a wall fades that stands `at` this far from the middle, for a camera that is so far `aside` and so `high`. For the few seconds of the film crew (`all`) it is gone. */
 export function givesWay(at: number, aside: number, high: number, all = false): number {
@@ -40,7 +40,7 @@ export interface NextDoor {
 }
 
 /** Metres beside the middle of our court where cameras may stand. */
-const FREE = 11.6;
+const FREE = 12.6;
 const WALLS: Wall[] = ['far', 'near', 'left', 'right'];
 
 /** A pane from close by and from far: a hint of light in it, and edges that shine. */
