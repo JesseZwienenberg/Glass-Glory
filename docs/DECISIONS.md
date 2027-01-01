@@ -927,6 +927,17 @@ One line each: what was chosen, and why.
 - **An arm may still be touched in the last 0.05 seconds before the hit**: then the racket is on its way to that ball.
 - **They also step aside for a ball that flies on after the point** (found by the tester): letting it bounce off them would need the engine or a second way of the ball for every body, and stepping aside is what people do. A slow ball at their feet may touch a shoe.
 - **A low ball right beside the body may still end at their own knee** (5 of 1,570 balls): to repair that everybody would have to stand differently for every low ball.
+- **Whoever runs out for a smash sprints in the picture, whatever their speed is** (Jesse, 1 January: "at least they should look like they are running"): they go 3.3 metres per second on average and 4.4 at the most, which for real people is a jog, and the recording that fitted best was a jog too: upright, with the feet low. The speed is the engine's, so the look had to change: long steps, a body that leans forward 13 degrees, arms that pump.
+- **One recording for every sprint**: the only other one that is fast enough has hips that shake at 8 metres per second, which is a mistake in the recording.
+- **They are early for a ball that they get, and not for one that they don't**: running hard and then waiting for it is what people do, but somebody who stands beside a ball that drops dead looks like they gave up.
+
+## A lower camera, as on television (1 January)
+
+- **It is a view of its own, and the usual one stays the first**: Jesse wants to keep that camera and have this one beside it.
+- **It stands exactly where the camera of a broadcast stands, also on a tall phone**: closer by or higher would make the players bigger, but it would not look like television any more. So players are smaller here than in the usual view.
+- **It doesn't walk along with me or the ball**: the one on television doesn't either, and the whole court is in the picture anyway.
+- **"Low" in a replay, because "TV" is the film crew there.** Its sign is a court on a screen.
+- **On a small phone "Replay" and "Coach" make way while the views are unfolded**: with five of them they would stand in front of "Other shot".
 
 ## A slice that is a tad weaker (1 January)
 
@@ -1006,6 +1017,15 @@ One line each: what was chosen, and why.
 - **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
 - **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
 
+## The spin of a boast (1 January)
+
+- **Only a smash with topspin uses it** (`LENT`, `Rules.Lent`), not a víbora, a bandeja or a rulo: Jesse asked for the kick, and a shot with slice would have to stop that spin first.
+- **Only after a boast off the back glass**, although a sliced volley or lob has a bit of the same spin: with that every smash in the game would be worth something else, and nobody asked for it.
+- **It costs nothing**, no speed and no accuracy: the spin is on the ball already, so there is no extra work in it.
+- **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
+- **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
+- **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
+
 ## The arenas of Premier Padel (1 January)
 
 - **Twelve new arenas follow Jesse's pictures, and fifteen are our own idea** (1 January, Jesse: "For all tournaments without a photo, just try to think of what it would probably look like"). For those we looked up where they are played: an ice rink in Bordeaux, the Plaza Mayor in Valladolid, a desert club near the pyramids for NewGiza. For Abu Dhabi, Durban and Riyadh we found no place, so they are made up entirely.
@@ -1016,15 +1036,6 @@ One line each: what was chosen, and why.
 - **Only six arenas are in the open air**: Cancún, Italy, Mexico, NewGiza, Paris and Valladolid. Brussels has a tent, and that counts as a roof: no wind and no rain.
 - **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
 - **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.
-
-## The spin of a boast (1 January)
-
-- **Only a smash with topspin uses it** (`LENT`, `Rules.Lent`), not a víbora, a bandeja or a rulo: Jesse asked for the kick, and a shot with slice would have to stop that spin first.
-- **Only after a boast off the back glass**, although a sliced volley or lob has a bit of the same spin: with that every smash in the game would be worth something else, and nobody asked for it.
-- **It costs nothing**, no speed and no accuracy: the spin is on the ball already, so there is no extra work in it.
-- **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
-- **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
-- **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
 
 ## Scoring to choose (1 January)
 

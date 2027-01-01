@@ -65,6 +65,11 @@ const WARPS = 0.7;
 const SOON = 0.25;
 /** Metres per second below which nobody goes anywhere. */
 const GOES = 0.6;
+/**
+ * Whoever runs as hard as they can does that like the people who were recorded at full speed, and nobody was while they got going or in so small a place. So they make the
+ * steps of those people, so many a second, and as long as this body needs them: at the least and at the most a part of what they were.
+ */
+const SPRINTS = { from: 5, steps: 3.8, long: [0.25, 1.15] } as const;
 
 /** Somebody's way of waiting: how high the hips are, how far the back leans and how far the feet are apart. */
 export interface Habit { hip: number; pitch: number; wide: number }
@@ -84,6 +89,8 @@ export interface Wish {
   calm: number;
   /** Seconds until they are to be in the air for a split step, if they are about to make one. */
   split: number | null;
+  /** They run as hard as they can. */
+  sprints?: boolean;
 }
 
 /** What a body looks like now, and how it goes on. */
@@ -95,6 +102,8 @@ interface Choice {
   judged: Float32Array; habits: Float32Array; calm: Uint8Array;
   /** 1 for somebody who runs, however slowly. */
   runs: Uint8Array;
+  /** Metres per second for somebody who runs as hard as they can, in one round of steps that repeats itself, and otherwise 0. */
+  fast: Float32Array;
   /** One bit for whoever was recorded, or 0 for anybody: see `whoIs`. */
   who: Uint32Array;
   /** For every block of moments the least and the most of everything they are judged by. */
@@ -117,6 +126,15 @@ function runs(p: Piece, t: number): boolean {
   return true;
 }
 
+/** How fast the people ran who ran as hard as they could, more or less. */
+const FULL = 6;
+/** Pictures in a left and a right step of somebody who does, or 0: these people make the same ones over and over again. */
+function roundsOf(piece: number): number {
+  const p = moves().pieces[piece]!;
+  const [a, b] = [p.ups[0]!.at(-2), p.ups[0]!.at(-3)];
+  return p.name.includes('_run_fast') && a && b ? a[0] - b[0] : 0;
+}
+
 let made: Choice | null = null;
 let madeOf: unknown = null;
 
@@ -127,7 +145,7 @@ export function choices(): Choice {
   const last = PLACES.at(-1)! * ROWS;
   const all = m.pieces.reduce((n, p) => n + 2 * Math.max(0, Math.ceil((p.n - last - 1) / EVERY)), 0);
   const out = {
-    piece: new Uint16Array(all), mirrored: new Uint8Array(all), at: new Uint16Array(all), judged: new Float32Array(all * MANY), habits: new Float32Array(all * HABITS), calm: new Uint8Array(all), runs: new Uint8Array(all), who: new Uint32Array(all),
+    piece: new Uint16Array(all), mirrored: new Uint8Array(all), at: new Uint16Array(all), judged: new Float32Array(all * MANY), habits: new Float32Array(all * HABITS), calm: new Uint8Array(all), runs: new Uint8Array(all), fast: new Float32Array(all), who: new Uint32Array(all),
     least: new Float32Array(Math.ceil(all / BLOCK) * MANY).fill(Infinity), most: new Float32Array(Math.ceil(all / BLOCK) * MANY).fill(-Infinity),
     jumps: [] as { i: number; top: number }[],
   };
@@ -135,6 +153,7 @@ export function choices(): Choice {
   m.pieces.forEach((p, piece) => {
     const base = m.from[piece]!;
     const get = (row: number, k: number): number => m.rows[(base + clamp(row, 0, p.n - 1)) * WIDTH + k]!;
+    const pace = (Math.hypot(get(p.n - 1, C.x) - get(0, C.x), get(p.n - 1, C.z) - get(0, C.z)) * ROWS) / (p.n - 1);
     for (const mirrored of [0, 1] as const) {
       const sign = mirrored ? -1 : 1;
       const feet = mirrored ? [C.footR, C.footL] : [C.footL, C.footR];
@@ -152,6 +171,7 @@ export function choices(): Choice {
         out.calm[i] = p.calm;
         out.who[i] = whoIs(p.name) || (p.name.startsWith('vp') ? PLAYED : 0);
         out.runs[i] = Number(runs(p, r * PICTURES));
+        out.fast[i] = pace > SPRINTS.from ? pace : 0;
         PLACES.forEach((u, k) => seen(2 * k, get(r + Math.round(u * ROWS), C.x) - x, get(r + Math.round(u * ROWS), C.z) - z));
         TURNS.forEach((u, k) => { out.judged[o + 8 + k] = sign * (get(r + Math.round(u * ROWS), C.front) - front); });
         const [a, b] = [Math.max(0, r - 1), Math.min(p.n - 1, r + 1)];
@@ -222,6 +242,10 @@ export class Mover {
   private rate = 1;
   /** How far the legs are turned away from the recording. */
   private warp = 0;
+  /** How long the steps are, as a part of what they were in the recording: only for whoever runs as hard as they can. */
+  private long = 1;
+  /** They run as hard as they can. */
+  private sprints = false;
   private wait = 0;
   /** Seconds until a split step is over: nothing changes until then. */
   private jump = 0;
@@ -236,7 +260,7 @@ export class Mover {
   private readonly next = new Float32Array(WIDTH);
   /** What is looked for: see `Choice.judged`, and what somebody's habits are, with how much those count. */
   private readonly judged = new Float32Array(MANY);
-  private readonly aim = { many: 0, waits: 0, hip: 1, hipBy: 0, pitch: 0, pitchBy: 0, wide: 0, wideBy: 0, calm: 0, busy: 0, runs: 0, whose: 0, whoseBy: 0 };
+  private readonly aim = { many: 0, waits: 0, hip: 1, hipBy: 0, pitch: 0, pitchBy: 0, wide: 0, wideBy: 0, calm: 0, busy: 0, runs: 0, whose: 0, whoseBy: 0, fast: false };
   /** How many times it changed to another piece. */
   changes = 0;
 
@@ -247,6 +271,8 @@ export class Mover {
   reset(): void {
     this.piece = -1;
     this.warp = 0;
+    this.long = 1;
+    this.sprints = false;
     this.had.length = 0;
     this.jump = 0;
   }
@@ -266,9 +292,14 @@ export class Mover {
     for (const h of this.had) h.ago += dt;
     while (this.had[0] && this.had[0].ago > FORGETS) this.had.shift();
     const fresh = this.piece < 0;
+    const changes = this.sprints !== (wish.sprints ?? false);
+    this.sprints = wish.sprints ?? false;
+    const all = this.sprints && !fresh ? roundsOf(this.piece) : 0;
+    // The same round of steps again, for as long as they run.
+    if (all && this.t + 1.2 * all >= moves().pieces[this.piece]!.long) this.t -= all;
     const over = !fresh && this.t + 3 >= moves().pieces[this.piece]!.long;
-    if (fresh || over) {
-      this.search(wish, over);
+    if (fresh || over || (changes && this.sprints)) {
+      this.search(wish, over || changes);
       this.wait = fresh ? SEARCHES + this.first : SEARCHES;
     } else if (this.jump <= 0 && wish.split !== null && this.leap(wish)) this.wait = SEARCHES;
     else if (this.wait <= 0 && this.jump <= 0) {
@@ -279,7 +310,9 @@ export class Mover {
     const [rx, rz] = this.speed();
     const [is, then] = [Math.hypot(wish.v.x, wish.v.z), Math.hypot(rx, rz)];
     const moving = is > GOES && then > GOES;
-    const rate = this.jump > 0 || !moving ? 1 : clamp(is / then, ...PLAYS);
+    const steps = this.sprints && all ? (SPRINTS.steps * all) / 2 / FINE : 0;
+    const rate = this.jump > 0 || !moving ? 1 : steps || clamp(is / then, ...PLAYS);
+    this.long += ((steps ? clamp(is / (then * this.rate), ...SPRINTS.long) : 1) - this.long) * (1 - Math.exp(-14 * dt));
     this.rate += (rate - this.rate) * (1 - Math.exp(-10 * dt));
     const warp = moving ? clamp(wrap(Math.atan2(wish.v.x, wish.v.z) - Math.atan2(rx, rz)), -WARPS, WARPS) : 0;
     this.warp += (warp - this.warp) * (fresh ? 1 : 1 - Math.exp(-8 * dt));
@@ -327,6 +360,7 @@ export class Mover {
     const { judged: q, aim } = this;
     const { habit, calm, feet, v } = wish;
     let far = 0;
+    aim.fast = wish.sprints ?? false;
     // A walk may play faster than it was: then somebody is looked for who goes slower.
     const faster = mix(1, clamp(Math.hypot(v.x, v.z) / WALKS.pace, 1, WALKS.most), calm);
     PLACES.forEach((u, k) => {
@@ -344,8 +378,20 @@ export class Mover {
       q[FEET + 4 + 2 * k] = f.vx;
       q[FEET + 5 + 2 * k] = f.vz;
     });
+    if (aim.fast) {
+      // Whoever was recorded went faster: what counts is which way they go and where their feet are.
+      const full = (k: number, pace: number): void => {
+        const by = pace / Math.max(0.1, Math.hypot(q[k]!, q[k + 1]!));
+        q[k]! *= by;
+        q[k + 1]! *= by;
+      };
+      PLACES.forEach((u, k) => full(2 * k, FULL * u));
+      const long = clamp(Math.hypot(v.x, v.z) / FULL, ...SPRINTS.long);
+      full(10, FULL);
+      for (let k = FEET; k < FEET + 4; k++) q[k]! /= long;
+    }
     for (let k = 0; k < MANY; k++) q[k]! *= COUNTS[k]!;
-    aim.many = feet ? MANY : FEET;
+    aim.many = feet ? (aim.fast ? FEET + 4 : MANY) : FEET;
     aim.waits = 1 - smooth((Math.max(far, Math.hypot(v.x, v.z)) - 0.35) / 0.8);
     // Half from how they are now, so that nobody goes up and down all the time.
     const now = this.piece < 0 ? 0 : 0.5;
@@ -403,6 +449,7 @@ export class Mover {
     for (let b = 0; b * BLOCK < many && least > 0; b++) {
       if (!this.hopes(all, b, least)) continue;
       for (let i = b * BLOCK; i < Math.min(many, (b + 1) * BLOCK); i++) {
+        if (this.sprints && !all.fast[i]) continue;
         let c = this.cost(all, i, least);
         if (c >= least) continue;
         const [piece, at] = [all.piece[i]!, all.at[i]!];
@@ -477,16 +524,21 @@ export class Mover {
     const { piece, mirrored, t, row, rate } = this;
     const [s, c] = [Math.sin(row[C.front]!), Math.cos(row[C.front]!)];
     const [sw, cw] = [Math.sin(this.warp), Math.cos(this.warp)];
+    const [vx, vz] = this.speed();
+    /** Which way they go there, and how much shorter the steps are. */
+    const pace = Math.max(0.1, Math.hypot(vx, vz));
+    const less = (this.long - 1) / pace ** 2;
     /** From the recording to somebody who looks to the front, with the legs turned the way they go. */
     const seen = (x: number, z: number): P2 => {
-      const [lx, lz] = [x * c - z * s, x * s + z * c];
+      const [gx, gz] = [x * c - z * s, x * s + z * c];
+      const on = (gx * vx + gz * vz) * less;
+      const [lx, lz] = [gx + on * vx, gz + on * vz];
       return { x: lx * cw + lz * sw, z: lz * cw - lx * sw };
     };
     const way = (k: number): N3 => {
       const long = Math.hypot(row[k]!, row[k + 1]!, row[k + 2]!) || 1;
       return [row[k]! / long, row[k + 1]! / long, row[k + 2]! / long];
     };
-    const [vx, vz] = this.speed();
     /** Where a foot that is going to leave the floor soon comes down after that. */
     const next = (i: 0 | 1, { from, to }: { from: number; to: number }): Landing | undefined => {
       const goes = (to - t) / FINE / rate;
@@ -514,7 +566,7 @@ export class Mover {
         root: { x: 0, z: 0 }, hip: row[C.hip]!, yaw: row[C.yaw]! + 0.75 * this.warp, twist: row[C.twist]! + 0.2 * this.warp, pitch: row[C.pitch]!, lean: row[C.lean]!,
         upL: way(C.upL), foreL: way(C.foreL), upR: way(C.upR), foreR: way(C.foreR), racket: [0, 0, 1], hold: 0, feet: [left, right],
       },
-      going: { root: { x: (vx * cw + vz * sw) * rate, z: (vz * cw - vx * sw) * rate }, feet: [leftTo, rightTo] },
+      going: { root: { x: (vx * cw + vz * sw) * rate * this.long, z: (vz * cw - vx * sw) * rate * this.long }, feet: [leftTo, rightTo] },
     };
   }
 }
