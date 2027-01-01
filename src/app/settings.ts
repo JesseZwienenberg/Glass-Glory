@@ -18,6 +18,10 @@ export interface Settings {
   crowd: boolean;
   /** The umpire calls the score. */
   umpire: boolean;
+  /** In English with the voice of the phone, in Spanish with a recorded one. */
+  umpireIn: 'en' | 'es';
+  /** Somebody comments on the match, in Spanish. */
+  commentary: boolean;
   /** Between matches only. */
   music: boolean;
   haptics: boolean;
@@ -50,7 +54,7 @@ export interface Settings {
   school?: boolean;
 }
 
-const START: Settings = { sound: true, crowd: true, umpire: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', watch: 'film', tempo: 'normal', court: HOME_COURT, outfit: 'club', scoring: USUAL_FORMAT, numbers: false, groups: { pros: true, own: true, random: true }, fullNames: false, seen: [], school: true };
+const START: Settings = { sound: true, crowd: true, umpire: true, umpireIn: 'en', commentary: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', watch: 'film', tempo: 'normal', court: HOME_COURT, outfit: 'club', scoring: USUAL_FORMAT, numbers: false, groups: { pros: true, own: true, random: true }, fullNames: false, seen: [], school: true };
 
 export const settings = signal<Settings>(START);
 

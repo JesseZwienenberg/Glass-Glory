@@ -486,16 +486,17 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
 .settings .choice .ways { margin-top: 8px; }
 .settings [aria-pressed='true'] { background: var(--text); color: #0b1a38; }
 .settings .scoring .note { padding-top: 6px; text-align: left; font-size: 16px; }
-.courts { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-top: 8px; }
-.courts button { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 10px; font-size: 18px; font-weight: 700; line-height: 1; text-align: left; color: var(--soft); }
+.courts { display: grid; gap: 3px; }
+.courts.one { margin-top: 8px; }
+.courts h3 { margin: 10px 0 5px; font-size: 20px; font-weight: 800; }
+.courts button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 4px 10px; text-align: left; color: var(--soft); }
+.courts button span { flex: 1; min-width: 0; }
+.courts strong { display: block; color: var(--text); font-size: 20px; font-weight: 700; line-height: 1.05; }
+.courts small { display: block; margin-top: 2px; font-size: 16px; line-height: 1.1; }
+.courts [aria-pressed='true'] { background: var(--text); color: #33415f; }
+.courts [aria-pressed='true'] strong { color: #0b1a38; }
 /* A small court with its lines, in its own colour. */
 .courts i { flex: none; width: 20px; height: 34px; border: 1px solid rgb(255 255 255 / 0.5); background: linear-gradient(#fff, #fff) 50% 50% / 1px 68% no-repeat, linear-gradient(#fff, #fff) 0 16% / 100% 1px no-repeat, linear-gradient(#fff, #fff) 0 84% / 100% 1px no-repeat, linear-gradient(#fff, #fff) 0 50% / 100% 2px no-repeat, var(--turf); }
-.courts .padelcasa { --turf: #77787c; }
-.courts .plaza { --turf: #1a4fa8; }
-.courts .tch { --turf: #5f8f3a; }
-.courts .ahoy { --turf: #1282dc; }
-.courts .floodlight { --turf: #1f66ff; }
-.settings .courts + .note { padding-top: 6px; text-align: left; font-size: 16px; }
 .outfits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 8px; }
 .outfits button { display: grid; justify-items: center; gap: 4px; min-height: 92px; padding: 8px 4px; background: var(--raised); font-size: 17px; font-weight: 700; line-height: 1; color: var(--soft); }
 .outfits [aria-pressed='true'] { background: var(--text); color: #0b1a38; box-shadow: inset 0 -5px var(--accent); }
