@@ -978,14 +978,13 @@ One line each: what was chosen, and why.
 - **Not more than half of them**: with a bigger push it was 58 in 100 at level 0, and then everybody knows what comes.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
-- **Only the two that Jesse picked** (1 January: "You can add front tweener and div"): a shot between the legs with the face to the net, and a dive. The other ideas of that list stay ideas.
-- **A dive is a last resort and not a choice**: it is there when nothing else reaches the ball, for one such ball in three at level 0. With every one of them there would be about ten in a match, and then it is nothing special any more.
-- **Anybody can dive, and only who has flair hits a ball between the legs**: a dive says how much somebody wants the ball, and a front tweener is for the show.
-- **A front tweener only for a ball that nobody can play at ease anyway** (`FRONT.enough`): otherwise Flair costs points, and a trait is worth as much as any other.
-- **Nobody counts on a dive**: the light, the second look and the others see it as a ball out of reach, because whether somebody goes for it can't be known beforehand.
-- **Whoever dives lies there for a while, and the partner covers** (`CRAFT.dive.down`): in the picture it takes a second and a half to get up, and a player who is back at once would glide over the floor.
-- **A dive only gets a replay when the ball came back**: one that ends in the net is a lost point, and Jesse wants to see cool moments.
-- **The older points and the puzzles are decided as they were**: the front tweener is the last in the list of shots, and the chance that computer players draw for every shot leaves it out (`MISJUDGED`).
+- **A flat smash is a fifth faster, and not more** (1 January, Jesse: "smashes without topspin should go a lot faster"; `BULLET`). That is 200 km/h for the very best from right at the net. Measured smashes of good players are 105 to 135 km/h, so the game is faster than life already, and Jesse asks for what it looks like and what it does.
+- **What makes it win is the glass and not only the speed** (`RICOCHET`): a faster ball that still dropped down in front of the glass won hardly more. So a hard flat one comes off it a little lower than a kick, and still goes over whoever runs in. It is no faster than that off the glass, or it would fly into the smasher's own back glass, which Jesse said "should almost never happen" (31 December).
+- **Only from close to the net**, by how fast it still is when it gets there. So nobody has to be told where it works, and further back a kick is still the better one.
+- **The best are nudged towards it** (`SHARP.flat`): a kick from there wins as much, and then they would go on choosing that. Jesse wants to see flat ones.
+- **On my screen it stands ready within 3 metres of the net**, where a kick home did. It wins 92 to 98 points in 100 there at level 0 and a kick home 99, and it is what Jesse wants to see there.
+- **A foot that is late in a sprint gets a fixed place to come down** (`LATE` in `feet.ts`): once in 30,000 steps it ran along with the body for more than a second and never touched the ground.
+- **Four tests that count look at more points or leave more room** (somebody runs in for a smash, a low ball in the net, how often a backliner is at the net, what comes back after a bandeja): other points are played now, and over thousands of them all four are the same as before.
 
 ## Fewer mistakes on difficult balls (1 January)
 
@@ -1006,3 +1005,15 @@ One line each: what was chosen, and why.
 - **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
 - **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
 - **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
+
+## The dive and the front tweener (1 January)
+
+- **Only the two that Jesse picked** (1 January: "You can add front tweener and div"): a shot between the legs with the face to the net, and a dive. The other ideas of that list stay ideas.
+- **A dive is a last resort and not a choice**: it is there when nothing else reaches the ball, for one such ball in four at level 0. With every one of them there would be more than ten in a match, and then it is nothing special any more.
+- **Anybody can dive, and only who has flair hits a ball between the legs**: a dive says how much somebody wants the ball, and a front tweener is for the show.
+- **A front tweener only for a ball that nobody can play at ease anyway** (`FRONT.enough`): otherwise Flair costs points, and a trait is worth as much as any other.
+- **Nobody counts on a dive**: the light, the second look and the others see it as a ball out of reach, because whether somebody goes for it can't be known beforehand.
+- **Whoever dives lies there for a while, and the partner covers** (`CRAFT.dive.down`): in the picture it takes a second and a half to get up, and a player who is back at once would glide over the floor.
+- **A dive only gets a replay when the ball came back**: one that ends in the net is a lost point, and Jesse wants to see cool moments.
+- **The older points and the puzzles are decided as they were**: the front tweener is the last in the list of shots, and the chance that computer players draw for every shot leaves it out (`MISJUDGED`).
+- **A dive that goes wrong seldom comes back weakly** (`KEPT.dives`): with the chance of any other miss 90 of 100 came back at level 0, more than after a long step, and then it is the easiest ball there is.

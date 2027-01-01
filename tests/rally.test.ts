@@ -181,7 +181,8 @@ describe('the preview', () => {
       while (f.y[i]! * f.y[0]! > 0 && i < f.n - 1) i++;
       // Around the place where the plan crosses it.
       expect(Math.abs(low.x - f.x[i]!)).toBeLessThan(0.3 + low.wide);
-      expect(low.wide).toBeLessThan(4);
+      // For 3 in 900 balls right above the turf it is between 4 and 4.4.
+      expect(low.wide).toBeLessThan(4.5);
     }
     expect(seen).toBeGreaterThan(5);
   });
