@@ -954,14 +954,6 @@ One line each: what was chosen, and why.
 - **When nobody goes after a ball that left the court, the other pair stops too.** They ran on inside along the fence until it was down, and then the winners would have been glad while somebody still seemed to chase it.
 - **The tap goes into the net and not on top of it, once, and then they walk back** (Jesse, 1 January: "players should just tap in the net with a racket and not on it, and do it just once and then walk back to their starting position"). It was two pats on the tape, and then they stood there for a second and a half. Only whoever taps leaves early: their partner still looks after the ball, as before.
 - **The net gives when a racket is tapped into it**, as much as for a slow ball: from behind the court that shows better than the racket, which their own body hides.
-
-## The Spanish umpire and the commentator (1 January)
-
-- **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.
-- **The call stays English until somebody chooses Spanish, and the commentary is on**: Jesse asked for the first as an option, and for the second "right now".
-- **The commentator names no players**: every line is a recording, and there are too many names for that. This is the simple first version.
-- **The commentator says only now and then what shot it is** (`OFTEN`), and never two things within 2.6 seconds: every ball would only be noise.
-- **The umpire waits until the commentator has finished**, and a new serve ends whatever still had to be said: the match never waits for a voice.
 - **Two who both run in are overlooked twice in ten times and one still six times** (`EYES.two`, 31 December, after the test of `Rules.Eager`): Jesse called both running in "dangerous against a fake smash", and it was the best thing that a pair could do. Seeing one runner more often would mean that nobody ever gets to a smash outside, and those are the best points to watch.
 - **The fake is a bandeja or a víbora behind them, and only there does a master not prefer the smash** (`FAKE.hammer`): with somebody left at the back a ball to smash is still one to smash.
 - **Somebody of level 3 runs in more often only behind a really short lob** (`SOONER.obvious`): Jesse says "especially when the lob is really short". It hardly changes who wins there (the smasher 75 in 100 with a runner and 79 without), and for other balls a weaker player may overlook it.
@@ -973,3 +965,11 @@ One line each: what was chosen, and why.
 - **Not more than half of them**: with a bigger push it was 58 in 100 at level 0, and then everybody knows what comes.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
+
+## The Spanish umpire and the commentator (1 January)
+
+- **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.
+- **The call stays English until somebody chooses Spanish, and the commentary is on**: Jesse asked for the first as an option, and for the second "right now".
+- **The commentator names no players**: every line is a recording, and there are too many names for that. This is the simple first version.
+- **The commentator says only now and then what shot it is** (`OFTEN`), and never two things within 2.6 seconds: every ball would only be noise.
+- **The umpire waits until the commentator has finished**, and a new serve ends whatever still had to be said: the match never waits for a voice.

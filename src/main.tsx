@@ -205,20 +205,18 @@ async function boot(): Promise<void> {
     decided = phase === 'ending' && score.winner !== null && !p.practice;
     const time = phase === 'ending' ? 1100 : phase === 'stakes' || (phase === 'montage' && greeted !== p) ? 150 : 0;
     if (!time || p.practice) return;
-    // The first points may have gone by already when there is something to see.
-    const starts = greeted !== p && !score.sets.length && score.games[0] + score.games[1] === 0;
+    // Some points or games may have gone by already before there is something to see.
+    const starts = greeted !== p && p.session.save.keys.length === 0;
     greeted = p;
     const timer = setTimeout(() => {
+      if (starts) lookAhead(true, 'swing');
       // In a point that plays itself the score is not called, and nothing is said about what it is worth.
-      if (phase === 'montage') {
-        if (starts) lookAhead(true, 'swing');
-        return;
-      }
+      if (phase === 'montage') return;
       if (score.played !== called) {
         called = score.played;
         callScore(score);
       }
-      if (phase === 'stakes') lookAhead(starts, p.session.plan?.why ?? 'swing');
+      if (phase === 'stakes' && !starts) lookAhead(false, p.session.plan?.why ?? 'swing');
     }, time);
     return () => clearTimeout(timer);
   });
