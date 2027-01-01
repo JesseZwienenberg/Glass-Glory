@@ -261,7 +261,8 @@ describe('in the picture', () => {
         const [hit, there] = [b.flight?.hit ?? Infinity, b.flight?.there ?? Infinity];
         if (t > b.takes + 0.12 && t < (b.flight?.goes ?? Infinity)) expect(apart(at, palm(b.seat))).toBeLessThan(0.01);
         if (t > there) expect(apart(at, palm(b.flight!.to))).toBeLessThan(0.01);
-        if (t >= b.takes && t - dt < b.takes) expect(apart(lies(b, b.takes), palm(b.seat)), `the hand is at the ball, ${b.pickup.way}`).toBeLessThan(0.13);
+        // A ball that bounces up off the racket is usually 2 centimetres from the hand when that closes, and 13 in the worst of 40. Any other is 9 at the most.
+        if (t >= b.takes && t - dt < b.takes) expect(apart(lies(b, b.takes), palm(b.seat)), `the hand is at the ball, ${b.pickup.way}`).toBeLessThan(b.pickup.way === 'tap' ? 0.15 : 0.1);
         if (t >= hit && t - dt < hit && b.flight!.how === 'send') {
           const { figure } = troupe.actors[b.seat]!;
           const racket = new THREE.Vector3(0, figure.dims.sweet, 0).applyMatrix4(figure.bones[B.racket]!.matrixWorld);
