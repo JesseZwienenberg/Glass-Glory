@@ -10,6 +10,7 @@ import { hash, hashText } from '../sim/rng.ts';
 import { bumpsOf, strengthOf, styleFrom, type Trait } from '../sim/traits.ts';
 import { ATTRIBUTES, type Attributes, type Side, type SimPlayer } from '../sim/types.ts';
 import { withStats, type StatsByHand } from './byHand.ts';
+import type { Said } from './describe.ts';
 
 export const GROUPS = ['pros', 'own', 'random'] as const;
 export type Group = (typeof GROUPS)[number];
@@ -31,9 +32,13 @@ export interface Known {
   /** How good they turn out to be with these traits and stats, when `level` had to be something else for that: see `fit` in `src/data/professionals.ts`. Only for guesses beforehand. */
   strength?: number;
   side?: Side;
+  /** How much they want that side: 2 is always, 1 is strongly. Of two partners who want the same one, whoever wants it most gets it. */
+  insists?: number;
   leftHanded?: boolean;
   /** Place in the ranking. Two people can share one. */
   rank?: number;
+  /** The flag they play under. */
+  nation?: Nation;
   /** The id of who they play with. */
   partner?: string;
   club?: string;
@@ -43,7 +48,12 @@ export interface Known {
   /** Only what stands out, from 0 to 100 as on the screens. The rest moves a little, so that all of it together still fits the level. */
   stats?: StatsByHand;
   body?: Partial<Body>;
+  /** What was written about them in plain words. All of the above that it says something about follows from it: see `describe.ts`. Never shown. */
+  said?: Said;
 }
+
+/** As in the address of a website. */
+export type Nation = 'es' | 'ar' | 'br' | 'pt';
 
 export const levelIn = (k: Known): number => k.level ?? k.rating;
 export const strengthIn = (k: Known): number => k.strength ?? levelIn(k);

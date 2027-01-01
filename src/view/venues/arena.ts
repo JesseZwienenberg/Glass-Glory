@@ -328,6 +328,7 @@ export function arena(a: Arena): Venue {
   const { haze: _, lamp: _l, pins: _p, walls, ...lights } = light;
   return {
     ...lights,
+    accent: `rgb(${light.haze})`,
     group: place.group,
     ends: place.ends,
     heads: place.heads,

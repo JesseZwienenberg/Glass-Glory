@@ -14,9 +14,10 @@ import { Match, type MatchSetup, type PointPlan } from '../sim/match.ts';
 import { cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Director } from '../view/director.ts';
 import { freshEyes, showAgain, showMoments, watchWith, type Again } from './again.ts';
+import { endIntro, introduce } from './intro.ts';
 import { pairsFor } from './people.ts';
 import { TEMPOS, settings } from './settings.ts';
-import { ME, castFor, friendlyLevel, goHome, mateOf, myTraits, namesOf, onlyWhoJoins, pick, rivalsOf, screen, theDirector } from './state.ts';
+import { ME, castFor, friendlyLevel, goHome, lastLooks, mateOf, myTraits, namesOf, onlyWhoJoins, pick, rivalsOf, screen, theDirector } from './state.ts';
 
 /** They walk to their places, the ball is in play, the point is over, something special in it comes by once more, or I look at it again for as long as I want. */
 export type Stage = 'walk' | 'live' | 'ending' | 'encore' | 'replay';
@@ -83,8 +84,8 @@ export class Exhibition {
     return this.match.setup;
   }
 
-  /** `enter` puts the four on court, once nobody can see that. */
-  start(enter: () => void): void {
+  /** `enter` puts the four on court, once nobody can see that, and `before` shows what there is to see before the first point. */
+  start(enter: () => void, before: (then: () => void) => void = (then) => then()): void {
     const { director } = this;
     director.on = {
       ...director.on, freeze: undefined, drag: undefined, undrag: undefined, swipe: undefined,
@@ -97,7 +98,9 @@ export class Exhibition {
     this.cut(() => {
       director.me = ME;
       enter();
-      this.point(false);
+      before(() => {
+        if (!this.stopped) this.point(false);
+      });
     });
   }
 
@@ -308,8 +311,10 @@ export const shownLevel = (): number => chosen.value ?? friendlyLevel();
 let rivals: Rivals = RIVALS[0]!;
 let settles = 0;
 
-function open(): void {
+/** `again`: the same match with something else about it, so nobody has to be introduced. */
+function open(again = false): void {
   clearTimeout(settles);
+  endIntro();
   exhibition.peek()?.stop();
   const { tactic, mate, changed } = pick.peek();
   const setup = friendly(rivals, myTraits(), tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, shownLevel(), changed, mateOf(mate), settings.peek().scoring);
@@ -320,7 +325,7 @@ function open(): void {
     open();
   });
   exhibition.value = e;
-  e.start(() => castFor(setup, ME));
+  e.start(() => castFor(setup, ME), (then) => (again ? then() : introduce(setup, lastLooks(), theDirector(), then)));
 }
 
 /** From the front page: straight on court. */
@@ -344,7 +349,7 @@ export function watchAt(level: number): void {
   // Whoever comes from a group doesn't go along to another level: somebody from there takes over.
   if (rivals.players.some((p) => p.known)) rivals = rivalsOf(pairsFor(level).find((id) => rivalsOf(id).players.some((p) => p.known)) ?? RIVALS[0]!.id);
   clearTimeout(settles);
-  settles = window.setTimeout(open, SETTLES);
+  settles = window.setTimeout(() => open(true), SETTLES);
 }
 
 export function leaveExhibition(): void {

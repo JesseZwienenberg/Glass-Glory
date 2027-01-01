@@ -54,6 +54,8 @@ export interface Hall {
   readonly grade: Grade;
   /** What a ball meets around the court, in a film in which the pairs play at the other end or not: whatever can be seen now, and with `lamps` also the ones over the court. */
   around(swapped: boolean, lamps: boolean): Side;
+  /** The colour of the light of this place, for what belongs to it but stands somewhere else. */
+  readonly accent: string;
   /** By day the floor is light, and what shines needs more than its shine. */
   readonly day: boolean;
   readonly weather: Pick<Weather, 'wind' | 'update'>;
@@ -397,6 +399,9 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     get grade() {
       return venue!.grade;
     },
+    get accent() {
+      return venue!.accent ?? venue!.around[0];
+    },
     around: (now, lamps) => venue!.solids.around(now, lamps ? unseen : venue!.heads.reduce((all, _, i) => all | lampBit(i), unseen)),
     get day() {
       return venue!.day ?? false;
@@ -415,7 +420,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       scene.add(group);
       const dark = lamplight.add(f, group);
       const leave = (): void => {
-        scene.remove(group);
+        // It may be in another scene by now: see `opening`.
+        group.removeFromParent();
         dark();
         f.geometry.dispose();
         f.few.dispose();

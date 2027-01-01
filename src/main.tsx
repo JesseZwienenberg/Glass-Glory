@@ -4,11 +4,12 @@ import './ui/style.css';
 import './ui/career/career.css';
 import { change, isCalm, loadSettings, settings } from './app/settings.ts';
 import { loadPeople } from './app/people.ts';
-import { attract, begin, fresh, goHome, helpOpen, host, judgements, loadMatch, lookAgain, play, recast, screen, setDirector, settingsOpen, type Screen } from './app/state.ts';
+import { attract, begin, fresh, goHome, helpOpen, host, judgements, loadMatch, lookAgain, mateOf, play, recast, screen, setDirector, settingsOpen, type Screen } from './app/state.ts';
 import { book, loadBook } from './app/book.ts';
 import { leavePuzzles, task } from './app/puzzles.ts';
 import { exhibition, leaveExhibition, watchMatch } from './app/exhibition.ts';
 import { career, goCareer, goSlots, leaveCareer, loadSlots, lookAtCareer, bench } from './app/career.ts';
+import { intro, showsIntros } from './app/intro.ts';
 import { stayAwake } from './app/awake.ts';
 import { callLet } from './app/let.ts';
 import { LAYER, watchBack } from './app/back.ts';
@@ -26,6 +27,7 @@ import { Create } from './ui/career/Create.tsx';
 import { Slots } from './ui/career/Slots.tsx';
 import { Help } from './ui/Help.tsx';
 import { Home } from './ui/Home.tsx';
+import { Intro } from './ui/Intro.tsx';
 import { Puzzles } from './ui/Puzzles.tsx';
 import { MatchScreen } from './ui/Match.tsx';
 import { Review } from './ui/Review.tsx';
@@ -56,7 +58,9 @@ const onCourt = computed(() => play.value !== null || bench.value !== null || ex
 
 function App() {
   const s = screen.value;
+  const clip = intro.value;
   useBack(s === 'home' ? undefined : UP[s], LAYER.screen);
+  if (clip) return <main class="screen" key="intro"><Intro clip={clip} /></main>;
   return (
     <>
       <main class="screen" key={s}>
@@ -166,7 +170,8 @@ async function boot(): Promise<void> {
     if (umpire && umpireIn === 'es') invite('umpire');
     if (commentary) invite('commentator');
   });
-  effect(() => scene(screen.value === 'match' || onCourt.value));
+  // At a club the music goes on until the match starts.
+  effect(() => scene(intro.value ? intro.value.tour : screen.value === 'match' || onCourt.value));
   effect(() => {
     if (!bench.value) return;
     mood(bench.value.mood);
@@ -178,6 +183,8 @@ async function boot(): Promise<void> {
       hush();
       return;
     }
+    // Nobody says hello before they stand on court.
+    if (intro.value) return;
     const phase = e.phase.value;
     mood(phase === 'live' ? 'live' : 'between');
     if (phase === 'ending') crowd(e.shout.peek()?.good ?? false, 1);
@@ -224,7 +231,7 @@ async function boot(): Promise<void> {
   });
   guardTaps();
   watchBack();
-  stayAwake(onCourt, computed(() => exhibition.value !== null));
+  stayAwake(computed(() => onCourt.value || intro.value !== null), computed(() => exhibition.value !== null));
   addEventListener('pointerdown', () => {
     wake();
     warmUp();
@@ -245,8 +252,9 @@ async function boot(): Promise<void> {
   // Tests drive the picture themselves: ?lab gives them the handles and stops the loop.
   const ask = new URLSearchParams(location.search);
   if (ask.has('lab')) {
+    showsIntros.on = ask.has('intro');
     d.setQuality(Number(ask.get('quality') ?? 2));
-    Object.assign(window, { lab: { director: d, fetchHeads, play, begin, fresh, screen, judgements, career, goCareer, book, task, exhibition, watchMatch } });
+    Object.assign(window, { lab: { director: d, fetchHeads, play, begin, fresh, screen, judgements, career, goCareer, book, task, exhibition, watchMatch, intro, showsIntros, mateOf, settings: change } });
   } else d.start();
   document.body.dataset.ready = '1';
 }
