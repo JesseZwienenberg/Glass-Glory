@@ -40,7 +40,7 @@ const WALLS: Around = { meets: (ax, ay, _az, bx, by) => {
   }
   return null;
 } };
-const walled = [films(4, 0), films(5, 2)];
+const walled = [films(4, 0), films(5, 2), films(6, 0)];
 for (const f of walled.flat()) {
   const { path } = f.strokes.at(-1)!;
   if (path.out) path.then = meets(path, WALLS);

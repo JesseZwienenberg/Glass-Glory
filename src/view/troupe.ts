@@ -343,8 +343,10 @@ export class Troupe {
         // Whoever brushes along the fence on a walk is still on the same side of it.
         out = Math.abs(x) > HALF_WIDTH + (a.out ? -BRUSHES : BRUSHES) * smooth((Math.abs(z) - 0.8) / 0.3);
       }
+      const late = lateAt(film, seat, left, t);
+      if (late.x || late.z) ({ x, z } = clear({ x: x + late.x, z: z + late.z }, out, -looks(seat)));
       a.puppet.size = a.figure.dims.hipY / LEG;
-      c.path = (u) => {
+      const goes = (u: number): P2 => {
         if (walk) {
           walk.at(seat, t + u, ahead);
           return { x: ahead.x - onWay.x, z: ahead.z - onWay.z };
@@ -359,6 +361,10 @@ export class Troupe {
           return { x: b.x - a.x, z: b.z - a.z };
         }
         return { x: to.x - here.x, z: to.z - here.z };
+      };
+      c.path = (u) => {
+        const [by, to] = [goes(u), lateAt(film, seat, left, t + u)];
+        return { x: by.x + to.x - late.x, z: by.z + to.z - late.z };
       };
       c.strolls = walk !== null && walk.turned(seat, t);
       const strolling = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
@@ -583,20 +589,28 @@ const AT_FEET = { near: 0.8, high: 0.6, fades: 0.4 } as const;
 /** Seconds that everybody needs to see a ball at all. */
 const SEEN = 0.15;
 
-/** The ball in the air, for whoever didn't hit it themselves: until somebody hits it, or until it is dead. */
+/** The ball in the air, for whoever didn't hit it themselves: until somebody hits it, or for a while after the point is over. */
 function pastFor(film: Film, seat: number, t: number): ((u: number) => P3 | null) | null {
   const i = strokeAt(film, t);
   const s = film.strokes[i];
-  // Whoever is glad already doesn't look out for it any more.
-  if (!s || s.hitter === seat || t > Math.min(s.at + s.path.dead, overFor(film, seat))) return null;
   const next = film.strokes[i + 1];
-  const ends = next ? next.at : film.pending ? s.at + film.pending.contact.t : s.at + s.path.dead;
+  const late = !next && film.over;
+  // The last one can come back to whoever hit it.
+  if (!s || (s.hitter === seat && (!late || t < s.at + LEAVES))) return null;
+  const ends = next ? next.at : film.pending ? s.at + film.pending.contact.t : late ? late.at + AFTER : s.at + s.path.dead;
+  if (t > ends) return null;
+  // These hands are for the partner.
+  const five = late && late.winner === teamOf(seat) ? fiveOf(film) : null;
+  if (five && t > five.at - HANDS.from && t < five.at + HANDS.to) return null;
   return (u) => {
     if (t + u > ends || t + u < s.at) return null;
     const [, x, y, z] = ballOn(s.path, t + u - s.at);
     return toScene(x, y, z);
   };
 }
+
+/** Seconds before and after a high five in which no hand goes aside for a ball. */
+const HANDS = { from: 0.6, to: 0.4 } as const;
 
 /** Who is going to play the ball after stroke `i`, or -1. */
 function takerOf(film: Film, i: number): number {
@@ -753,7 +767,7 @@ function stateOf(film: Film, seat: number, left: boolean): unknown[] {
 /** Moments at which a body is exactly where its run through the gate has it: any other way would lead through the post or the wire. */
 const turnsOf = ({ from, to, gate }: Dash): number[] => (gate === null ? [] : HELD.map((u) => gate + u).filter((t) => t > from + 0.1 && t < to - 0.1));
 const HELD = [-0.36, -0.24, -0.12, 0, 0.12, 0.24, 0.36] as const;
-interface Way { state: unknown[]; course: Course; dashes: Dash[]; /** The run back in to the high five, for whoever was outside at the end. */ home: Dash | null; /** Where they step aside for a ball that they let go by, stroke by stroke. */ asides: (Aside[] | undefined)[] }
+interface Way { state: unknown[]; course: Course; dashes: Dash[]; /** The run back in to the high five, for whoever was outside at the end. */ home: Dash | null; /** Where they step aside for a ball that they let go by, stroke by stroke. */ asides: (Aside[] | undefined)[]; /** And for the last one when they already know that the point is over. */ lates: Aside[] | null }
 const courses = new WeakMap<Film, Way[]>();
 /**
  * The way of a body through a film. The engine lets somebody go from standing to running at once, but a body has weight: see `heft.ts`. At a hit it
@@ -795,7 +809,7 @@ function wayOf(film: Film, seat: number, left: boolean): Way {
   const stands = (t: number): P2 => free(led(film, seat, left, strokesNear(film, t, seat), t), t);
   const dashes = dashesOf(film, seat, stands, hits, pauseAfter(film)?.walk.begins(seat));
   const course = new Course((t) => dashes.find((d) => t > d.from && t < d.to)?.at(t) ?? stands(t), hits, free, dashes.flatMap(turnsOf));
-  return (all[seat] = { state, course, dashes, home: homeward(film, seat, course, dashes), asides: [] });
+  return (all[seat] = { state, course, dashes, home: homeward(film, seat, course, dashes), asides: [], lates: null });
 }
 /** Every time that the ball of stroke `i` comes too close to somebody who lets it go by, in film time. It isn't worked out before somebody asks for it. */
 function asidesOf(film: Film, seat: number, left: boolean, i: number): readonly Aside[] {
@@ -817,9 +831,10 @@ function asidesOf(film: Film, seat: number, left: boolean, i: number): readonly 
     ball: (u) => { const [, x, y, z] = ballOn(s.path, u); return toScene(x, y, z); }, body: (u) => course.at(s.at + u),
     end: Math.min(ends, s.path.dead, hit - LETS), hit, may: walls && SOMETIMES > chance(s.at * 41.3 + s.path.keys[1]! * 17.9 + seat),
   }).map((a): Aside => ({ ...a, t: a.t + s.at, from: a.from + s.at, to: a.to + s.at }));
-  // In the gate there is no room for it, and whoever knows that they have won doesn't care for it any more.
-  return (asides[i] = found.filter((a) => a.t < overFor(film, seat) && !dashes.some((d) => d.gate !== null && a.to > d.gate - NARROW && a.from < d.gate + NARROW)));
+  return (asides[i] = found.filter((a) => a.t < overFor(film, seat) && !narrow(a, dashes)));
 }
+/** In the gate there is no room to step aside. */
+const narrow = (a: Aside, runs: readonly Dash[]): boolean => runs.some((d) => d.gate !== null && a.to > d.gate - NARROW && a.from < d.gate + NARROW);
 const NOBODY: readonly Aside[] = [];
 /** So many seconds before and after somebody is in the gate they step aside for no ball. */
 const NARROW = 0.5;
@@ -829,6 +844,69 @@ const LETS = 0.3;
 const SOMETIMES = 0.8;
 /** Any number from 0 to 1 that stays the same for the same number. */
 const chance = (seed: number): number => { const x = Math.sin(seed) * 43758.5453; return x - Math.floor(x); };
+/**
+ * The same for the last ball once they know that the point is over: a smash that flies back over the net to whoever hit it, or a ball that bounces on. By
+ * then they walk to their partner or back to their place, so these steps come on top of that.
+ */
+function latesOf(film: Film, seat: number, left: boolean): readonly Aside[] {
+  const way = wayOf(film, seat, left);
+  if (way.lates) return way.lates;
+  const s = film.strokes.at(-1);
+  if (!s || !film.over) return NOBODY;
+  const [knows, five, tried] = [overFor(film, seat), fiveOf(film), tryOf(film, film.strokes.length - 1, seat)];
+  const meets = five && film.over.winner === teamOf(seat) ? five.at : -Infinity;
+  const from = Math.max(knows, s.hitter === seat ? s.at + LEAVES : 0, tried ? s.at + tried.u + LEAVES : 0);
+  const ball = (u: number): P3 => { const [, x, y, z] = ballOn(s.path, u); return toScene(x, y, z); };
+  const found = asidesFor({ ball, body: (u) => goesAfter(film, seat, left, s.at + u), end: film.over.at - s.at + AFTER, hit: Infinity, may: false }).filter((a) => {
+    const [b, c] = [ball(a.t - 0.02), ball(a.t + 0.02)];
+    return Math.hypot(c.x - b.x, c.z - b.z) > ROLLING * 0.04;
+  });
+  return (way.lates = found.map((a): Aside => {
+    // At a high five they are where their partner expects them. With less time for it they don't get as far.
+    const t = a.t + s.at;
+    const [first, last] = [Math.max(a.from + s.at, t > meets ? meets + 0.05 : 0), Math.min(a.to + s.at, t < meets ? meets - 0.05 : Infinity)];
+    const k = Math.min(1, Math.max(0, t - first) / (a.t - a.from), Math.max(0, last - t) / (a.to - a.t)) ** 2;
+    return { ...a, t, from: first, to: last, x: a.x * k, z: a.z * k };
+  }).filter((a) => a.t >= from && a.t > a.from && a.to > a.t && !narrow(a, way.home ? [...way.dashes, way.home] : way.dashes)));
+}
+/** So many seconds after somebody hit or missed a ball it can come by them again. */
+const LEAVES = 0.5;
+/** So many seconds after the point is over they still look out for the ball, unless it goes slower than this, in m/s: then it just rolls against a shoe. */
+const AFTER = 2.4;
+const ROLLING = 1.5;
+/** How far aside they are for such a ball. */
+function lateAt(film: Film, seat: number, left: boolean, t: number): P2 {
+  const out = { x: 0, z: 0 };
+  if (t < overFor(film, seat) - 1 || t > (film.over?.at ?? -Infinity) + AFTER + 1) return out;
+  for (const a of latesOf(film, seat, left)) {
+    if (t <= a.from || t >= a.to) continue;
+    const k = asideAt(a, t);
+    out.x += a.x * k;
+    out.z += a.z * k;
+  }
+  return out;
+}
+/** Where somebody is after a point: on their way to the high five, or back to their place. */
+function goesAfter(film: Film, seat: number, left: boolean, t: number): P2 {
+  const { course, home } = wayOf(film, seat, left);
+  const five = fiveOf(film);
+  const mine = five && film.over!.winner === teamOf(seat) ? five.pair[seat % 2]! : null;
+  const met = (t: number): P2 => {
+    const p = course.at(t);
+    return !mine ? p : home ? (t > home.from ? home.at(t) : p) : walked(five!, mine, t, p);
+  };
+  const p = met(t);
+  const walk = pauseAfter(film)?.walk;
+  const begins = walk?.begins(seat) ?? Infinity;
+  if (!walk || t <= begins) return p;
+  const its = { ...walk.at(seat, begins, along) };
+  const is = mine ?? met(begins);
+  const k = smooth((t - begins) / (0.35 + 0.8 * Math.hypot(its.x - is.x, its.z - is.z)));
+  walk.at(seat, t, along);
+  return { x: mix(p.x, along.x, k), z: mix(p.z, along.z, k) };
+}
+const along: Step = { x: 0, z: 0, vx: 0, vz: 0 };
+
 /** Everything of that at this moment. */
 const asidesAt = (film: Film, seat: number, left: boolean, t: number): Aside[] => {
   const i = strokeAt(film, t);

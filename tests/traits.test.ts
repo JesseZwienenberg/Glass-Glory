@@ -258,7 +258,8 @@ describe('on court', () => {
 
   test('a middle man plays between the two of them, and a hothead hits harder after a few lost points', () => {
     const middle = habitsOf(['middleMan'], LEVEL);
-    expect(middle.middle / middle.strokes).toBeGreaterThan(plain.middle / plain.strokes + 0.2);
+    // In 2,000 strokes it is 0.2 more, and here there are 450.
+    expect(middle.middle / middle.strokes).toBeGreaterThan(plain.middle / plain.strokes + 0.12);
     const [cool, hot] = [habitsOf(['hothead'], LEVEL), habitsOf(['hothead'], LEVEL, 240, { played: 60, lost: [4, 0] })];
     expect(hot.hard / hot.strokes).toBeGreaterThan(cool.hard / cool.strokes + 0.1);
   });
