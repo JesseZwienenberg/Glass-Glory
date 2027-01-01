@@ -93,7 +93,7 @@ export const HELP: Record<Topic, Help> = {
       { part: 'buttons', needs: 'spin', name: 'Spin', text: 'Slice stays low, topspin jumps, side spin turns off the glass to your racket side. More is harder to control, above all on a fast ball.' },
       { part: 'buttons', needs: 'spin', name: 'Smash or kick', text: 'One shot, one bar. Flat, it is hard to dig out of the corner. With topspin it becomes a kick: it jumps off the glass and over the side, if you stand close to the net.' },
       { part: 'buttons', needs: 'spin', name: 'Safe or risky', text: 'Little power and spin nearly always goes in. The better you are at a shot, the less control a risky one costs.' },
-      { part: 'buttons', needs: 'angle', name: 'Where you look from', text: 'From behind, behind your head, from above, or through your own eyes. Tap the button below the menu. That works at any time, also during the rally.' },
+      { part: 'buttons', needs: 'angle', name: 'Where you look from', text: 'From behind, from behind but low as on TV, behind your head, from above, or through your own eyes. Tap the button below the menu. That works at any time, also during the rally.' },
       { part: 'buttons', needs: 'turn', name: 'A little from the side', sign: 'turn', text: 'While time stands still, drag left or right along the bottom of the court to turn the camera. Pick the same view again to look straight.' },
       { part: 'buttons', needs: 'coach', name: 'Coach', text: 'The whistle asks for the best shot. Once in every match.' },
       { part: 'match', needs: 'swipe', name: 'Swipe up or down', text: 'While the ball flies, or before the serve. Up: you both jog to the net, ball by ball. Down: you both stay back. It holds until you swipe again or the point ends.' },

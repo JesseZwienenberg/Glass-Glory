@@ -175,6 +175,8 @@ small { font-size: 15px; line-height: 1.2; }
 .head { position: absolute; inset: calc(10px + var(--safe-top)) 10px auto; display: flex; justify-content: space-between; align-items: flex-start; }
 .tools { display: grid; gap: 6px; justify-items: end; }
 .views { display: grid; gap: 2px; }
+/* On a small phone the views take the room of the buttons below them, for as long as they are unfolded. */
+@media (max-height: 720px) { .views.open ~ .tool { display: none; } }
 .running .corner { display: flex; flex-wrap: wrap; gap: 4px; }
 .running .corner .moment { margin: 0; }
 .running .corner .moment.wind { padding: 2px 12px 2px 6px; }
@@ -543,7 +545,7 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
   /* What happened takes the place of "Replay", or the two of them stand in front of the players. */
   .replay .auto:has(+ strong) { display: none; }
   .views { gap: 1px; }
-  /* Six cameras have to fit above the words. */
+  /* Seven cameras have to fit above the words. */
   .views .named { min-height: 46px; gap: 0; }
   .views .named .icon { width: 21px; height: 21px; }
   .views .named small { font-size: 13px; }
