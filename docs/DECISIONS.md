@@ -928,11 +928,22 @@ One line each: what was chosen, and why.
 - **They also step aside for a ball that flies on after the point** (found by the tester): letting it bounce off them would need the engine or a second way of the ball for every body, and stepping aside is what people do. A slow ball at their feet may touch a shoe.
 - **A low ball right beside the body may still end at their own knee** (5 of 1,570 balls): to repair that everybody would have to stand differently for every low ball.
 
+## A lower camera, as on television (1 January)
+
+- **It is a view of its own, and the usual one stays the first**: Jesse wants to keep that camera and have this one beside it.
+- **It stands exactly where the camera of a broadcast stands, also on a tall phone**: closer by or higher would make the players bigger, but it would not look like television any more. So players are smaller here than in the usual view.
+- **It doesn't walk along with me or the ball**: the one on television doesn't either, and the whole court is in the picture anyway.
+- **"Low" in a replay, because "TV" is the film crew there.** Its sign is a court on a screen.
+- **On a small phone "Replay" and "Coach" make way while the views are unfolded**: with five of them they would stand in front of "Other shot".
+
 ## Traits and stats (31 December)
 
 - **Traits have no price** (Jesse): what a trait is worth comes off everything somebody can do alike. A price on one thing would make every Wall bad in attack, and that is what Tame is for.
 - **Traits replace the eight styles on every screen**, and `style` stays inside, because plans, rackets and bots ask for a kind of player and because people from before have nothing else.
 - **Glass Shy is a trait of its own**, next to the 31 that Jesse approved: a Tennis Player who is bad after the glass is only one kind of tennis player, the same way as with Wall and Tame.
+- **Lob Hunter is a trait of its own and not a part of Poacher** (Jesse, 1 January): a Poacher takes balls in the middle, and this is about leaving your own side for a smash on the other one.
+- **A Lob Hunter only leaves for a ball that they can really smash** (`HUNTS`): running across for a bandeja from far back leaves half the court open for nothing. Waiting closer to the middle was tried as well and left out: it cost 2 points in 100 at level 0 and brought no more smashes.
+- **Random people get Lob Hunter by a draw of its own** (`HUNTERS` in `traits.ts`): in the list of the others it would have changed what many people who are there already are known for.
 - **Whoever is drawn has one or two traits, and now and then three** (`SECOND`, `THIRD`), **but anybody can have up to six** (`MOST_TRAITS`; Jesse, 1 January: "I want to allow more than 2 traits for the professional players and for any player at all, really"): with six for everybody nobody would stand out any more. Pairs in which somebody has 3, 5 or 6 of them win 48 to 52 points in 100 at levels 0, 2, 5 and 7.6, so what they are worth together is the sum of what each is worth.
 - **Short overviews show the two that describe somebody best** (`standouts` in `src/data/traits.ts`), worked out and not written down: how much others notice of a trait (`TELLS`), how far the stats of that player go along with it, and a bit the order in the list. So whoever gets another trait on the match sheet gets the right two as well.
 - **Whoever plays by hand can't choose traits that only choose for them** (Aggressive, Net Rusher, Stationary and six more): for them it would be a label that does nothing.
@@ -975,13 +986,13 @@ One line each: what was chosen, and why.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
 
-## A lower camera, as on television (1 January)
+## The Spanish umpire and the commentator (1 January)
 
-- **It is a view of its own, and the usual one stays the first**: Jesse wants to keep that camera and have this one beside it.
-- **It stands exactly where the camera of a broadcast stands, also on a tall phone**: closer by or higher would make the players bigger, but it would not look like television any more. So players are smaller here than in the usual view.
-- **It doesn't walk along with me or the ball**: the one on television doesn't either, and the whole court is in the picture anyway.
-- **"Low" in a replay, because "TV" is the film crew there.** Its sign is a court on a screen.
-- **On a small phone "Replay" and "Coach" make way while the views are unfolded**: with five of them they would stand in front of "Other shot".
+- **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.
+- **The call stays English until somebody chooses Spanish, and the commentary is on**: Jesse asked for the first as an option, and for the second "right now".
+- **The commentator names no players**: every line is a recording, and there are too many names for that. This is the simple first version.
+- **The commentator says only now and then what shot it is** (`OFTEN`), and never two things within 2.6 seconds: every ball would only be noise.
+- **The umpire waits until the commentator has finished**, and a new serve ends whatever still had to be said: the match never waits for a voice.
 
 ## Fewer mistakes on difficult balls (1 January)
 
@@ -993,3 +1004,14 @@ One line each: what was chosen, and why.
 - **"Safe" doesn't count weak balls, the chance to land in does**: a shot that comes back as a gift isn't a safe one.
 - **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
 - **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
+
+## The arenas of Premier Padel (1 January)
+
+- **Twelve new arenas follow Jesse's pictures, and fifteen are our own idea** (1 January, Jesse: "For all tournaments without a photo, just try to think of what it would probably look like"). For those we looked up where they are played: an ice rink in Bordeaux, the Plaza Mayor in Valladolid, a desert club near the pyramids for NewGiza. For Abu Dhabi, Durban and Riyadh we found no place, so they are made up entirely.
+- **Rotterdam Ahoy is now called "Rotterdam P2"** in the list, like the other tournaments. It is the same court with the same id, so whoever chose it keeps it.
+- **The sponsors in an arena are those on its picture; the others have the sponsors of the whole tour**: a made-up local sponsor would look wrong. Names of players and logos of television channels stay out.
+- **All arenas come from one builder**: Jesse asked not to put too much effort into it, and a fault repaired once is now repaired in all of them.
+- **A list to choose from, instead of a button that goes to the next court**: with 32 of them that would take 31 taps.
+- **Only six arenas are in the open air**: Cancún, Italy, Mexico, NewGiza, Paris and Valladolid. Brussels has a tent, and that counts as a roof: no wind and no rain.
+- **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
+- **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.

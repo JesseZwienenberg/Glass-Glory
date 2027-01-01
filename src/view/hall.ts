@@ -374,7 +374,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     lamps.forEach((l, i) => { l.intensity = v.lamps[i]!.strength * (i === 0 ? sun : 1); });
     lamplight.dark(v.shadows.dark * sun);
     if (v.shade) v.shade.material.opacity = sun;
-    weather.set(e, v.day ? 'day' : e.indoor ? 'roof' : 'night');
+    weather.set(e, v.day ? 'day' : e.indoor && !v.open ? 'roof' : 'night', v.horizon);
   };
 
   /** What isn't drawn now: the end behind the camera, and the lamps that make way for it. */

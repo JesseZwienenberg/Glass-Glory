@@ -43,3 +43,9 @@ How everybody moves between two strokes: from recordings of real people in two d
 Licence of both: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
 What was changed: a small part of the recordings was chosen, without the strokes; it was smoothed, made the size of one person and fitted to the people
 in the game. The makers of the datasets have nothing to do with this game.
+
+
+The voices of the Spanish umpire and the commentator: made with Qwen3-TTS, https://github.com/QwenLM/Qwen3-TTS
+
+Copyright Alibaba Cloud. Licence: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+The model itself is not part of this game. The voices were designed from a description, and are not those of real people.
