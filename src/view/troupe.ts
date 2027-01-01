@@ -1072,7 +1072,7 @@ function lungeOf(film: Film, c: Contact, seat: number, at: P3, t: number): Lunge
   return { much: c.lunge, to: { x: x / far, z: z / far } };
 }
 /** And which way they throw themselves at it, when even that is not enough. */
-function diveOf(film: Film, c: Contact, seat: number, at: P3, t: number): Dive | undefined {
+export function diveOf(film: Film, c: Contact, seat: number, at: P3, t: number): Dive | undefined {
   if (!(c.dive > 0)) return undefined;
   place(film, seat, t, spot);
   const [x, z] = [at.x - spot.x, at.z + spot.y];
