@@ -4,7 +4,7 @@
  * How the kinds of walks differ comes from recordings (`manners.ts`), and everybody waits like a few of the tennis players in `moves.ts`.
  */
 import { hashText } from '../sim/rng.ts';
-import { FACES } from '../data/faces.ts';
+import { faceInfo } from '../data/faces.ts';
 import { seedOf, type Look } from './figure.ts';
 import { WAYS, type Walks } from './manners.ts';
 import type { N3 } from './motion.ts';
@@ -54,7 +54,7 @@ export type Sort = keyof typeof KINDS;
 
 /** What fits somebody, the best first: a belly walks otherwise than a boy of seventeen. */
 function fitting(l: Look): Sort[] {
-  const old = FACES.find((f) => f.id === l.face)?.old ?? false;
+  const old = faceInfo(l.face)?.old ?? false;
   const rest: Sort[] = ['easy', 'proud', 'swagger', 'cool', 'lively'];
   const from = Math.abs(seedOf(l)) % rest.length;
   const any = [...rest.slice(from), ...rest.slice(0, from)];

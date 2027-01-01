@@ -204,13 +204,13 @@ KEEPS = dict(far=0.12, red=0.3, near=0.42, fine=0.4)
 OLDER = dict(near=0.55, fine=0.5)
 
 
-def even(lin, skin, hairy, at, old, beard):
+def even(lin, skin, hairy, at, old, beard, keeps=None):
     """
     Skin without the light it was photographed in. On the photos the cheeks shine, there is a brown shadow under the chin, and every neck is more orange
     than the face above it. The game puts its own light on top of that, and from a few metres that is a dirty mask on somebody else's neck. This makes one
     colour of all skin, from the crown to the collar, and leaves the lips, the eyes and the brows as they are. `hairy` is how much of a place is hair.
     """
-    keep = {**KEEPS, **(OLDER if old else {})}
+    keep = {**KEEPS, **(OLDER if old else {}), **(keeps or {})}
     x, y, z = np.abs(at[..., 0]), at[..., 1], at[..., 2]
     there = np.abs(at).max(2) < 8
     soft = lambda dx, dy, cx, cy: np.clip(1.6 - np.hypot((x - cx) / dx, (y - cy) / dy), 0, 1) / 0.6 * there * (z > -0.9)
@@ -247,14 +247,14 @@ def smooth(a, lo, hi):
     return a * a * (3 - 2 * a)
 
 
-def head(library, key, where):
+def head(library, key, where, face=None, photo=None):
     """
-    The picture of a face, and what the game has to know about it. `where` has for every place on it where that is on the head (x, y, z in decimetres
+    The picture of a face, and what the game has to know about it. `photo` is another picture than that of `who`, for likeness.py. `where` has for every place on it where that is on the head (x, y, z in decimetres
     from the middle between the eyes, not a number where nothing is), and what it is: 1 the head, 2 other hair, 3 an eye, 4 the mouth.
     """
-    face = FACES[key]
+    face = face or FACES[key]
     who = face['who']
-    rgb = np.asarray(Image.open(picture(library, who, 'head_color')).convert('RGB').resize((HEAD, HEAD), Image.LANCZOS))
+    rgb = photo if photo is not None else np.asarray(Image.open(picture(library, who, 'head_color')).convert('RGB').resize((HEAD, HEAD), Image.LANCZOS))
     lin = behind_lips(alive(linear(rgb)))
     lum = lin @ GREY
     at, what = where
@@ -289,9 +289,10 @@ def head(library, key, where):
     if face.get('beard') and not face.get('old'):
         # Half of it: whoever dyes a beard keeps skin and dark hairs in it, and it has no edge.
         grow = np.where(beard & ~lips, around(like.astype(np.float32), 4) * 0.6, grow)
-    if key in HAIRLINE:
+    ends = HAIRLINE.get(face.get('hairline', key))
+    if ends:
         above = Image.new('L', (HEAD, HEAD))
-        ImageDraw.Draw(above).polygon([(0, 0), *[(x * HEAD / 1000, y * HEAD / 1000) for x, y in zip(HAIRLINE[key][::2], HAIRLINE[key][1::2])], (HEAD, 0)], fill=255)
+        ImageDraw.Draw(above).polygon([(0, 0), *[(x * HEAD / 1000, y * HEAD / 1000) for x, y in zip(ends[::2], ends[1::2])], (HEAD, 0)], fill=255)
         grow = around(np.asarray(above, np.float32) / 255, 9)
         hair = np.median(lin[on & (grow > 0.9)], 0)
     grow = np.where(on, np.clip(grow, 0, 1), np.where(what == 2, 1, 0))
@@ -302,7 +303,7 @@ def head(library, key, where):
         inside_ = Image.new('L', (HEAD, HEAD))
         ImageDraw.Draw(inside_).polygon([(x_ * HEAD / 1000, y_ * HEAD / 1000) for x_, y_ in zip(BEARDS[key][::2], BEARDS[key][1::2])], fill=255)
         hairy = np.maximum(hairy, around(np.asarray(inside_, np.float32) / 255, 5) * ~lips)
-    lin = np.where((what == 1)[..., None], even(lin, skin, around(hairy.astype(np.float32), 1.5), at, bool(face.get('old')), bool(face.get('beard'))), lin)
+    lin = np.where((what == 1)[..., None], even(lin, skin, around(hairy.astype(np.float32), 1.5), at, bool(face.get('old')), bool(face.get('beard')), face.get('keeps')), lin)
     if key == 'm08':
         # His lips are paler than his skin, and white as soon as he gets a lighter one: as dark as his skin, and redder.
         k = smooth(1.06 - np.hypot(x / 0.34, (y + 0.72) / 0.18), 0, 0.2) * on * smooth(around((lin @ GREY) / (skin @ GREY), 2), 0.6, 0.95)

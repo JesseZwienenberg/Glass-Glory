@@ -14,4 +14,18 @@ export const FACES: readonly FaceInfo[] = [
   ...row('w01 w03 w10', 'ponytail'), ...row('w07', 'ponytail', { old: true }), ...row('w02 w04 w12', 'bun'), ...row('w05 w06', 'curls'), ...row('w08 w09 w11', 'crop'), ...row('w13', 'crop', { old: true }),
 ].sort((a, b) => (a.id < b.id ? -1 : 1));
 
+/**
+ * The faces of the forty professionals of `professionals.ts`, made by `tools/bodies/likeness.py`. They belong to one person each: nobody can choose them, and nobody who is
+ * made up gets them.
+ */
+export const PRO_FACES: readonly FaceInfo[] = [
+  ...row('m-tapia m-guerrero m-galan m-chingotto m-lebron m-stupaczuk m-sanz m-paquito m-di-nenno m-alfonso m-libaak m-tello m-arce m-bergamini m-leal m-esbri m-momo', 'crop'),
+  ...row('m-coello m-augsburger m-yanguas', 'curls'),
+  ...row('w-triay w-brea w-josemaria w-ustero w-claudia-fernandez w-martina-calvo w-araujo w-jensen w-ortega w-alonso w-salazar w-osoro w-virseda w-eugenio', 'ponytail'),
+  ...row('w-bea-gonzalez w-ari-sanchez w-icardo w-guinart w-caldera w-nuria-rodriguez', 'bun'),
+];
+
+const ALL = new Map([...FACES, ...PRO_FACES].map((f) => [f.id, f]));
+export const faceInfo = (id: string | undefined): FaceInfo | undefined => (id === undefined ? undefined : ALL.get(id));
+
 export const facesOf = (woman: boolean): readonly FaceInfo[] => FACES.filter((f) => (f.id[0] === 'w') === woman);
