@@ -218,13 +218,13 @@ export function palm(lit: Props, x: number, z: number, tall: number, seed = 5, b
 /** A place to sit beside the court, for two: a plank on two blocks. */
 function bench(lit: Props, x: number, z: number, long: number, plank: string, blocks: string): void {
   lit.whole(() => {
-    lit.box(x, 0.47, z, 0.48, 0.07, long, plank);
+    lit.box(x, 0.47, z, BENCH.wide, 0.07, long, plank);
     for (const s of [-1, 1]) lit.box(x, 0.22, z + s * (long / 2 - 0.2), 0.46, 0.44, 0.36, blocks);
   });
 }
 /** Two for each side of the court, on either side of the net. */
 export function benches(lit: Props, plank: string, blocks: string): void {
-  for (const x of [-BENCH.x, BENCH.x]) for (const z of [-BENCH.z, BENCH.z]) bench(lit, x, z, 2.4, plank, blocks);
+  for (const x of [-BENCH.x, BENCH.x]) for (const z of [-BENCH.z, BENCH.z]) bench(lit, x, z, BENCH.long, plank, blocks);
 }
 
 /** Wide steps to sit on, `rows` of them, with the lowest in front. They look at negative z. */

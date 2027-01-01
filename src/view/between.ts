@@ -303,7 +303,7 @@ function toBench(at: P2 & Partial<Step>, bench: P2, end: number): P2[] {
 /** Between these the fence is beside them, and this far from the net there is an opening in it. */
 const FENCE = [HALF_WIDTH - 0.35, HALF_WIDTH + 0.35] as const;
 const OPENING = 0.9;
-const BENCH = [{ x: 5.9, z: 7.5 }, { x: 5.9, z: 8.7 }] as const;
+const BENCH = [{ x: 6.25, z: 7.5 }, { x: 6.25, z: 8.7 }] as const;
 /** Which side that is, for whoever looks from behind us: the benches stay where they are when the pairs change ends. */
 export const outOf = ({ swapped }: Pick<Film, 'swapped'>): 1 | -1 => (swapped ? -1 : 1);
 const onSide = (seat: number, side: 1 | -1, p: P2): P2 => ({ x: p.x * side, z: -p.z * looks(seat) });

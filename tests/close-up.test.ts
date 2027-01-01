@@ -75,15 +75,25 @@ test('whoever plays a ball from outside the court has it in front of them and lo
   const troupe = cast([...LEFT]);
   const out: string[] = [];
   const pushes: number[] = [];
-  let [hits, seen, n, faced, lowest] = [0, 0, 0, 0, 9];
+  let [hits, seen, n, faced, lowest, runs, backwards] = [0, 0, 0, 0, 9, 0, 0];
   for (const film of films(0)) {
     const s = film.strokes.find((q) => Math.abs(ballAt(film, q.at)[1]) > HALF_WIDTH + 0.5);
     if (!s) continue;
     if (++hits > 20) break;
     let best = 9;
     const went: THREE.Vector3[] = [];
-    watch(troupe, film, s.at - 0.6, s.at + 0.02, (t, seat, at, axis) => {
+    let was: THREE.Vector3 | null = null;
+    watch(troupe, film, s.at - 1.2, s.at + 0.02, (t, seat, at, axis) => {
       if (seat !== s.hitter) return;
+      if (t < s.at - 0.6) {
+        const here = at(B.pelvis).setY(0);
+        const goes = was ? here.clone().sub(was) : null;
+        was = here;
+        if (!goes || goes.length() * 60 < 3.5) return;
+        runs++;
+        if (axis(B.pelvis, 2).setY(0).angleTo(goes) * DEG > 110) backwards++;
+        return;
+      }
       const [, x, y, z] = ballAt(film, t);
       const ball = new THREE.Vector3(x, z, -y);
       n++;
@@ -102,8 +112,11 @@ test('whoever plays a ball from outside the court has it in front of them and lo
   expect(lowest).toBeGreaterThan(0.7);
   expect(lowest).toBeLessThan(1);
   expect(seen / n).toBeGreaterThan(0.95);
-  // Whoever runs out there faster is still turning a bit later: 96 in 100 pictures in 150 of these, and 93 to 98 in 20.
-  expect(faced / n).toBeGreaterThan(0.9);
+  // Whoever sprints out there runs on as long as they can, and only then turns to the ball: 89 to 91 in 100 pictures in 20 of these.
+  expect(faced / n).toBeGreaterThan(0.85);
+  // Who is still sprinting more than that long before the hit does it forwards, also to a ball deep outside: 0 to 2 in 100 pictures in 20 of these.
+  expect(runs).toBeGreaterThan(200);
+  expect(backwards / runs).toBeLessThan(0.04);
   // And nothing pushes the body aside on the way: now and then it was 240 metres per second squared. In 80 of these the most is 65.
   expect(Math.max(...pushes)).toBeLessThan(80);
 });

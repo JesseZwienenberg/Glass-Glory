@@ -1149,6 +1149,19 @@ function swerves(marks: readonly Mark[], until = Infinity): number | undefined {
 export const waitedFor = (p: Path, home: boolean): number | undefined => (p.out || (home && p.eager) ? undefined : swerves(p.marks, p.dead - 1e-6));
 /** When this ball clipped the tape of the net, in seconds after the hit, or undefined. */
 export const clipOf = (p: Path): number | undefined => p.marks.find((m) => m.tape && m.t < p.dead)?.t;
+/** From how little time to set themselves on, see `Contact.shaken`, a ball off the tape is to blame for a miss. */
+export const UNSET = 0.35;
+/**
+ * Whoever won this point because their ball clipped the tape of the net, or null: nobody got to it after that, or whoever did was not set for it any more and missed.
+ * A ball that was played well after the tape is an ordinary one again.
+ */
+export function luckyOf(film: Film): number | null {
+  const [before, last] = [film.strokes.at(-2), film.strokes.at(-1)];
+  if (!film.over || !last) return null;
+  if (teamOf(last.hitter) === film.over.winner) return clipOf(last.path) === undefined ? null : last.hitter;
+  const thrown = last.contact.fooled > 0 || last.contact.shaken > UNSET;
+  return before && thrown && teamOf(before.hitter) === film.over.winner && clipOf(before.path) !== undefined ? before.hitter : null;
+}
 /** Whether the wire of the fence threw this ball off, and didn't hold it. */
 export const offFence = (s: Stroke): boolean => s.path.marks.some((m) => !m.held && (m.strays ?? 0) > THROWN && m.t < s.path.dead);
 
