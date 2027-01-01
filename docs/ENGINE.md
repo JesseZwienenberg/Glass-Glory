@@ -560,7 +560,27 @@ Against the same pair without all this they win 49.6 points in 100 at level 0, 4
 | Before | 97 | 93 | 83 | 43 | 15 |
 | Now | 97 | 94 | 80 | 25 | 2 |
 
-What is still different: 65 in 100 overheads on television are a bandeja or a víbora and 24 here between professionals (16 before), partly because they are strong enough to win the point with more of them (43 in 100 from 6 to 7 metres are still smashed, and 59 before), and partly because lobs are deeper there: the middle one of the overheads is hit 6 metres from the net, and here 4.4. And everybody covers a fifth more metres on television.
+What was still different: 65 in 100 overheads on television are a bandeja or a víbora and 24 here between professionals (16 before), partly because they are strong enough to win the point with more of them (43 in 100 from 6 to 7 metres are still smashed, and 59 before), and partly because more of the overheads there come after a lob: see below.
+
+**And good players at the back go over a pair at the net more often** (`Rules.Lofts`, `LOFTS` in `policy.ts`). Lobs landed as deep as on television already (the middle one at 8.4 metres), but there were only half as many. Professionals on television send 40 in 100 of the balls from behind 6 metres high up when both of the others are at the net (in the air for more than 1.4 seconds), and here that was 26. The better somebody was, the fewer they lobbed: 13 in 100 of those balls at level 0 and 25 at level 5.
+
+- **It costs them nothing.** In 1,000 such moments at level 0 the best lob and the best other shot were played on to the end 24 times each. Off a ball that is neither easy nor hard to lob both win as much (34 and 36 in 100), but at first sight the other shots look 14 points better: there are a lot more of them to choose from, so the one that looks best is more often one that was judged too well. `LOFTS.by` is for that. Off a really easy ball another shot is still better on the whole (45 against 39), and there they lob 21 in 100 (6 before).
+- **Off a strong volley it stays as it was** (`LOFTS.pressed`, by `Contact.pressed`): there a lob wins 19 in 100 and another shot 26, and Jesse wants good volleys to be hard to lob.
+- **By how good somebody's eye is** (`Mind.sharp`), so that all levels lob about as often now: 30 to 32 in 100.
+- **And what stands ready for your own player goes along with them on a high ball** (`estimateCalmly`, `acrossFrom`): a smash stood ready on 6 in 10 overheads from 7 metres and further, where the computer players had stopped doing that. Now it is the víbora across the court and short that they play too. On the same kind of balls it wins 62 in 100 from 7 to 8 metres (55 before), and 56 from further (45). A lob stands ready a little more often too (19 in 100 balls from the back instead of 17). Playing what stands ready at level 0 still wins 44 points in 100.
+
+| Between professionals, in rallies of 18 strokes and more | television | before | now |
+| --- | --- | --- | --- |
+| Balls from behind 6 metres to a pair at the net that are in the air for more than 1.4 seconds, in 100 | 40 | 26 | 32 |
+| Where those are played back, metres from the net (the middle one) | 3.9 | 3.5 | 3.9 |
+| Where the overheads are hit (all rallies) | 6 | 4.4 | 4.9 |
+| A bandeja or a víbora, in 100 overheads (all rallies) | 65 | 22 | 29 |
+| Times a minute that a pair gets to the net or loses it | 14.4 | 10.9 | 12.3 |
+| Metres from the net there (the middle one) | 3.4 | 2.9 | 3.0 |
+
+Against the same pair without it they win 50.4 points in 100 at level 0, 50.3 at 1, 49.8 at 2, 49.7 at 3 and 50.0 at 5, give or take 0.3. At level 0 misses without pressure went from 8.0 to 7.8 in 100 points.
+
+Everybody still covers 15 in 100 more metres on television, most of all at the back of the court, and more lobs don't change that. (It looked like a fifth, but a part of that was the trembling of the measurement: over steps of 0.6 seconds it is 1.55 and 1.31 metres a second.)
 
 **Who earns the net** (Jesse: "How do the opponents get the net so easily. I did fast volleys, but they returned it comfortably and I am the first one to block the ball high over the net in a way that can be punished"; `midwayOf` in `contact.ts`, `Contact.midway`, dials in `CRAFT.midway`, `EARNED` in `rally.ts`, `Rules.Earned`). Whoever walked up took a hard volley out of the air 5 metres from their own net, put it back at the feet of the two at the net with hardly a mistake, and walked on. Behind such a ball, and behind nearly every other one, a pair went to the net without looking at what they had hit.
 
