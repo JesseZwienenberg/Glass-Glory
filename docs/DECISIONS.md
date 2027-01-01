@@ -971,6 +971,20 @@ One line each: what was chosen, and why.
 - **Not more than half of them**: with a bigger push it was 58 in 100 at level 0, and then everybody knows what comes.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
+
+## Fewer mistakes on difficult balls (1 January)
+
+- **A miss becomes a weak ball instead of the spread getting smaller** (`weak.ts`): with a smaller spread a difficult ball would come back as well as an easy one, and then pressure is worth nothing. This way it still loses the point, one ball later.
+- **It is decided on the ball that goes wrong, and not by another kind of error**: only that makes "half of the misses" a dial of its own, and leaves every ball that was good exactly where it was.
+- **Level 0 the most, level 8 half as much**: Jesse saw it most at level 0, and a beginner should miss. Per stroke it is still a third less at 7.6, because Jesse sees it there "a bit" too.
+- **An easy ball that goes wrong comes back less often than a difficult one** (4 and 7 in 10): there it is a mistake and not trouble. But it does happen, because Jesse asked for fewer mistakes as a whole.
+- **Computer players don't know about it when they choose**: with it they took more risks and lost to the same pair without it.
+- **"Safe" doesn't count weak balls, the chance to land in does**: a shot that comes back as a gift isn't a safe one.
+- **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
+- **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
+
+## The arenas of Premier Padel (1 January)
+
 - **Twelve new arenas follow Jesse's pictures, and fifteen are our own idea** (1 January, Jesse: "For all tournaments without a photo, just try to think of what it would probably look like"). For those we looked up where they are played: an ice rink in Bordeaux, the Plaza Mayor in Valladolid, a desert club near the pyramids for NewGiza. For Abu Dhabi, Durban and Riyadh we found no place, so they are made up entirely.
 - **Rotterdam Ahoy is now called "Rotterdam P2"** in the list, like the other tournaments. It is the same court with the same id, so whoever chose it keeps it.
 - **The sponsors in an arena are those on its picture; the others have the sponsors of the whole tour**: a made-up local sponsor would look wrong. Names of players and logos of television channels stay out.

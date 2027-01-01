@@ -316,7 +316,8 @@ describe('who goes after it', () => {
       expect(most).toBeLessThan(1.45);
       if (most > 1.35) quick++;
     }
-    expect(quick / fetched.length).toBeLessThan(0.06);
+    // Here there are only 30 to 40 of them, so two can happen.
+    expect(quick / fetched.length).toBeLessThan(0.09);
   });
 
   test('most of those that are fetched come back in, and the lob over the fence is the usual way', () => {
