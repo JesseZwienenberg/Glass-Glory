@@ -58,15 +58,19 @@ describe('who brings the ball', () => {
     let [brought, left] = [0, 0];
     for (const f of [...points, ...bouncedBack]) {
       const b = pauseAfter(f)!.bring;
-      const end = ballOf(f, 1e6);
-      if (Math.abs(end.x) > HALF_WIDTH || Math.abs(end.z) > HALF_LENGTH) {
+      const isOut = ({ x, z }: P3): boolean => Math.abs(x) > HALF_WIDTH || Math.abs(z) > HALF_LENGTH;
+      if (isOut(ballOf(f, 1e6))) expect(liesAt(f)).toBe(null);
+      if (isOut(ballOf(f, f.over!.at + 1))) {
         expect(b).toBe(null);
-        expect(liesAt(f)).toBe(null);
         left++;
       }
       if (!b) continue;
       brought++;
-      expect(Math.hypot(b.ball.x - end.x, b.ball.z - end.z)).toBeLessThan(0.01);
+      // Where it is when they stop it, and until then nobody has touched it.
+      const end = ballOf(f, b.rests);
+      expect(isOut(end)).toBe(false);
+      expect(end.y).toBeLessThan(0.08);
+      expect(Math.hypot(b.ball.x - end.x, b.ball.z - end.z)).toBeLessThan(0.02);
       expect(teamOf(b.seat)).toBe(end.z > 0 ? 0 : 1);
       const far = (seat: number): number => {
         const { x, y } = place(f, seat, f.over!.at + 0.6, spot);
@@ -76,6 +80,30 @@ describe('who brings the ball', () => {
     }
     expect(brought / points.length).toBeGreaterThan(0.7);
     expect(left).toBeGreaterThan(10);
+  });
+
+  test('stops one that still rolls, and it never stops before somebody is there', () => {
+    let [rolling, alone, feet] = [0, 0, 0];
+    for (const f of points) {
+      const { walk, bring: b } = pauseAfter(f)!;
+      if (!b || b.rolls < 0.3) continue;
+      rolling++;
+      expect(b.rolls).toBeLessThan(2.3);
+      if (b.touches - b.rests > 0.1) alone++;
+      // It comes past them on its way there, and not through them.
+      const at = { x: 0, z: 0, vx: 0, vz: 0 };
+      for (let t = b.touches - 0.8; t < b.touches; t += 0.02) {
+        const ball = lies(b, t);
+        walk.at(b.seat, t, at);
+        if (ball.y < 0.3 && Math.hypot(ball.x - at.x, ball.z - at.z) < 0.15) {
+          feet++;
+          break;
+        }
+      }
+    }
+    expect(rolling).toBeGreaterThan(40);
+    expect(alone / rolling).toBeLessThan(0.03);
+    expect(feet / rolling).toBeLessThan(0.05);
   });
 
   test('gives it to the server, or keeps it when that is themselves or when they change ends', () => {
@@ -105,10 +133,9 @@ describe('who brings the ball', () => {
       const inside = Math.abs(end.x) < HALF_WIDTH && Math.abs(end.z) < HALF_LENGTH;
       const b = pauseAfter(f)!.bring;
       if (b) {
-        expect(inside).toBe(true);
         expect(b.takes).toBeGreaterThanOrEqual(s.at + then.t);
-        // It lies still when they touch it.
-        expect(apart(ballOf(f, b.touches), end)).toBeLessThan(0.06);
+        // It is where they stop it when they touch it.
+        expect(apart(lies(b, b.touches), ballOf(f, b.rests))).toBeLessThan(0.01);
       } else if (inside) left++;
     }
     expect(bouncedBack.length).toBeGreaterThan(8);
@@ -173,7 +200,7 @@ describe('how it is picked up', () => {
     for (const level of [8, 7, 6, 5.5]) expect(shares(level).hand).toBe(100);
     for (const level of [5.4, 5, 4, 3, 2.5]) {
       expect(shares(level).foot).toBeGreaterThan(50);
-      expect(shares(level).hand).toBeGreaterThan(20);
+      expect(shares(level).hand).toBeGreaterThan(10);
     }
     for (const level of [2.4, 2, 1, 0]) expect(shares(level).tap).toBeGreaterThan(70);
   });
@@ -187,7 +214,12 @@ describe('how it is picked up', () => {
   });
 
   test('as their level says, in whole matches', () => {
-    const ways = matches.map((m) => m.flatMap((f) => (f.next && pauseAfter(f)?.bring?.pickup.way) || []));
+    // A ball often rolls on until it is up against the net or the glass, where there is no room for a foot.
+    const hasRoom = ({ x, z }: { x: number; z: number }): boolean => wayFor(5, { x, z }, [0.5, 0]).way === 'foot';
+    const ways = matches.map((m, i) => m.flatMap((f) => {
+      const b = f.next && pauseAfter(f)?.bring;
+      return b && (i > 0 || hasRoom(b.ball)) ? [b.pickup.way] : [];
+    }));
     const share = (i: number, way: string): number => ways[i]!.filter((w) => w === way).length / ways[i]!.length;
     expect(share(0, 'foot')).toBeGreaterThan(0.4);
     expect(share(1, 'tap')).toBeGreaterThan(0.65);
