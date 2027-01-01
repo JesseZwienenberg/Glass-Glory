@@ -394,17 +394,17 @@ The rulo is left as it is: at full power it wins 63 from far back at level 0, 18
 
 **An overhead that is no real chance to score is most often a víbora across the court** (Jesse, 31 December: "For overheads, there are not really point scoring opportunities. I think a bigger percentage needs to be a Vibora cross-court than it is right now"; `chanceOf` and `CHANCE` in `contact.ts`, `CROSS` in `policy.ts`, `Rules.Crossed`). How real a chance is, is how often a hard smash with topspin ends the point at once: at level 0 for whoever is ready 88 in 100 from within 4 metres, 60 from 5.5 and 18 from 8, half of that or less for whoever isn't, and at level 3 no more than 12 from 5 metres and further. Two things came of it:
 
-- **Computer players play it.** They chose a kick or a smash for nearly half of those balls at level 0 and for three quarters at level 3, and only 4 or 5 of 100 of those ended the point. Now a víbora across the court counts more for them when there is no real chance, and a smash less. It fades from a level 3 on, because it takes skill, and from 6.6 metres back, because a víbora is for closer to the net than that.
+- **Computer players play it.** They chose a kick or a smash for more than half of those balls at level 0 and for four in five at level 3, and only 4 of 100 of those ended the point. Now a víbora across the court counts more for them when there is no real chance, and a smash less. It fades from a level 3 on, because it takes skill, and from 6.6 metres back, because a víbora is for closer to the net than that.
 - **The others stay back** (`DASH.sure` and `DASH.chance`). One of them ran in for every overhead from within 6.7 metres, also for one that hardly ever ends the point, and it is the one across the court who runs: a víbora went right into their racket, and won 34 points in 100 where it wins 47 when nobody runs in. From more than 5.5 metres they only go now when it is a real chance. From closer by nothing changed: there one of them runs in as often as before (87 of 100 smashes that somebody has some time for).
 
 | Overheads without a real chance (`chanceOf` below 0.25), before / now | Level 0 | Level 1 | Level 2 | Level 3 | Level 4 | Level 6 |
 | --- | --- | --- | --- | --- | --- | --- |
-| In 100 points | 43 / 39 | 56 / 50 | 68 / 57 | 72 / 60 | 82 / 70 | 78 / 74 |
-| Of 100 a víbora across the court | 6 / 33 | 4 / 31 | 2 / 31 | 1 / 31 | 0 / 18 | 0 / 1 |
-| Of 100 a kick or a smash | 46 / 26 | 56 / 31 | 65 / 34 | 74 / 40 | 81 / 55 | 86 / 82 |
-| Points in 100 against the same pair without all this | 49.6 | 49.4 | 49.3 | 49.6 | 49.6 | 50.3 |
+| In 100 points | 49 / 44 | 60 / 54 | 75 / 65 | 80 / 68 | 85 / 79 | 90 / 87 |
+| Of 100 a víbora across the court | 5 / 27 | 3 / 29 | 1 / 27 | 0 / 23 | 0 / 11 | 0 / 0 |
+| Of 100 a kick or a smash | 57 / 37 | 66 / 40 | 75 / 45 | 82 / 52 | 87 / 64 | 89 / 86 |
+| Points in 100 against the same pair without all this | 49.2 | 49.4 | 49.3 | 49.5 | 49.7 | 50.0 |
 
-At level 0 that is 15 víboras across the court in 100 points instead of 3, from all overheads together 14 in 100. What is a real chance is smashed as before, short lobs are punished as before (a lob taken overhead with some time from within 5.5 metres wins 83 to 90 points in 100), and a smash wins 77 instead of 74, because the hopeless ones are gone. Rallies are as long as they were and the server's pair wins as often.
+At level 0 that is 12 víboras across the court in 100 points instead of 2 or 3, and 14 with the better chances included: 12 in 100 of all overheads. What is a real chance is smashed as before, short lobs are punished as before (a lob taken overhead with some time from within 5.5 metres wins 83 to 90 points in 100), and a smash wins 75 instead of 72, because the hopeless ones are gone. Rallies are as long as they were and the server's pair wins as often.
 
 **Who earns the net** (Jesse: "How do the opponents get the net so easily. I did fast volleys, but they returned it comfortably and I am the first one to block the ball high over the net in a way that can be punished"; `midwayOf` in `contact.ts`, `Contact.midway`, dials in `CRAFT.midway`, `EARNED` in `rally.ts`, `Rules.Earned`). Whoever walked up took a hard volley out of the air 5 metres from their own net, put it back at the feet of the two at the net with hardly a mistake, and walked on. Behind such a ball, and behind nearly every other one, a pair went to the net without looking at what they had hit.
 
