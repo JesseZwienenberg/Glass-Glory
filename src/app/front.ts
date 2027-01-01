@@ -5,54 +5,45 @@ import type { CourtId } from '../data/courts.ts';
 import { NAME, type Clothes } from '../data/outfits.ts';
 import { PROFESSIONALS } from '../data/professionals.ts';
 import { looksOf, type Known } from '../players/known.ts';
-import { Scout, filmOf, saysOf, type Clip } from '../match/reel.ts';
+import { filmOf, pickOf, saysOf, type Clip } from '../match/reel.ts';
 import { fetchHeads } from '../view/bodies.ts';
 import type { Director } from '../view/director.ts';
 import { faceOf } from '../view/faces.ts';
 import { isWoman } from '../view/figure.ts';
 import { faceThere } from '../view/skin.ts';
 import { takesOf } from '../view/trailer.ts';
-import type { Wish } from './trailer.worker.ts';
 
 /** What there is to read next to the highlight: what happens, and who plays. */
 export const caption = signal<{ what: string; who: string } | null>(null);
 /** Where it is played. Only the front page goes there, every other page has the court from the settings. */
 export const arena = signal<CourtId | null>(null);
 
-// ---- Finding them --------------------------------------------------------------------------
+// ---- Which ones ----------------------------------------------------------------------------
 
-const seed = (): number => (Date.now() ^ (Math.random() * 0x7fffffff)) | 0;
-let helper: Worker | null = null;
-/** Without a helper they are found here, which takes the picture a moment. */
-let alone: Scout | null = null;
-let answer: ((c: Clip) => void) | null = null;
-
-const search = (): Clip => (alone ??= new Scout(PROFESSIONALS, seed())).next();
-
-function ask(): Promise<Clip> {
-  if (!helper && !alone) {
-    try {
-      helper = new Worker(new URL('./trailer.worker.ts', import.meta.url), { type: 'module' });
-      helper.onmessage = (e: MessageEvent<Clip>) => answer?.(e.data);
-      helper.onerror = () => {
-        helper?.terminate();
-        helper = null;
-        const late = answer;
-        late?.(search());
-      };
-    } catch {
-      helper = null;
-    }
+/**
+ * Until Jesse is satisfied with the clips, the front page goes through all of them and says which one it is. After that this can go: three of them keep repeating
+ * (`PICKS`), others every time, and without a word.
+ */
+const JUDGING = true;
+/** Where it was in the list, so that somebody who comes back sees the rest as well. */
+const PLACE = 'glass-glory-clip';
+const placeIn = (list: readonly Clip[]): number => {
+  try {
+    return (Number(localStorage.getItem(PLACE)) || 0) % list.length;
+  } catch {
+    return 0;
   }
-  return new Promise((done) => {
-    answer = (c) => {
-      answer = null;
-      done(c);
-    };
-    if (helper) helper.postMessage({ seed: seed() } satisfies Wish);
-    else setTimeout(() => answer?.(search()), 0);
-  });
-}
+};
+const keepPlace = (i: number): void => {
+  try {
+    localStorage.setItem(PLACE, String(i));
+  } catch {
+    // Then it starts from the first one again.
+  }
+};
+
+/** The list is only fetched for the front page. */
+const clips = async (): Promise<readonly Clip[]> => (await import('../data/clips.json')).default as unknown as readonly Clip[];
 
 // ---- Who and where -------------------------------------------------------------------------
 
@@ -72,31 +63,28 @@ const KITS: readonly (readonly [Clothes, Clothes])[] = [[ORANGE, WHITE], [WHITE,
 /** Milliseconds that the front page waits for heads that have to be fetched. */
 const PATIENCE = 6000;
 
-/** What is ready to be shown: the clip with the heads of everybody in it. A head that doesn't come is replaced by one that is there. */
-interface Ready { clip: Clip; people: Known[]; film: ReturnType<typeof filmOf> }
-async function prepare(): Promise<Ready> {
-  const clip = await ask();
+/** What is ready to be shown: the clip with the heads of everybody in it, and its place in the list. A head that doesn't come is replaced by one that is there. */
+interface Ready { clip: Clip; place: number; people: Known[]; film: ReturnType<typeof filmOf> }
+async function prepare(clip: Clip, place: number): Promise<Ready> {
   const people = seatsOf(clip);
   await Promise.race([fetchHeads(bodiesOf(people).map((b) => b.face)).catch(() => false), new Promise((done) => setTimeout(done, PATIENCE))]);
-  return { clip, people, film: filmOf(clip) };
+  return { clip, place, people, film: filmOf(clip) };
 }
 
 // ---- Showing them --------------------------------------------------------------------------
 
-let coming: Promise<Ready> | null = null;
 /** Counts how often somebody came to the front page: whatever was on its way for an earlier time is not shown any more. */
 let visit = 0;
-/** The match whose people and place are in the picture, and how many there have been. */
-let shown: unknown = null;
-let matches = 0;
+/** The clip whose people and arena are in the picture, and during which visit they came there. */
+let shown = '';
 
-async function show(d: Director, { clip, people, film }: Ready, stays: () => boolean): Promise<void> {
-  const key = `${clip.setup.seed} ${visit}`;
+async function show(d: Director, { clip, place, people, film }: Ready, stays: () => boolean): Promise<void> {
+  const key = `${place} ${visit}`;
   const s = film.strokes[clip.stroke]!;
   const who = people.map((k) => k.last);
   if (key !== shown) {
     shown = key;
-    const kits = KITS[matches++ % KITS.length]!;
+    const kits = KITS[place % KITS.length]!;
     const looks = bodiesOf(people).map((b, i) => ({ ...dress(who[i]!, b, i < 2, kits[i < 2 ? 0 : 1]), wearer: who[i]! }));
     // It stays dark until everybody has their face and hair: those are pictures, which take a moment.
     d.blackout();
@@ -109,7 +97,10 @@ async function show(d: Director, { clip, people, film }: Ready, stays: () => boo
     await Promise.all(looks.map((x) => faceThere(faceOf(x, isWoman(x)))));
     if (!stays()) return;
   }
-  caption.value = { what: `${who[s.hitter]}, ${saysOf(clip.feat, s.speed)}`, who: `${who[0]} & ${who[1]} v ${who[2]} & ${who[3]}` };
+  if (JUDGING) {
+    caption.value = { what: `${place + 1}. ${who[s.hitter]}, ${saysOf(clip.feat, s.speed)}`, who: `${who[0]} & ${who[1]} v ${who[2]} & ${who[3]}` };
+    keepPlace(place);
+  }
   d.covered = false;
   d.trailer(film, (aspect) => takesOf(film, clip.stroke, clip.feat, aspect, people[s.hitter]!.woman === true, d.still));
 }
@@ -117,19 +108,34 @@ async function show(d: Director, { clip, people, film }: Ready, stays: () => boo
 /** Starts the highlights. They go on until `stays` says that the front page isn't there any more. */
 export function attract(d: Director, stays: () => boolean): void {
   const mine = ++visit;
+  const here = (): boolean => mine === visit && stays();
   d.on = { ...d.on, freeze: undefined, over: undefined, drag: undefined, again: undefined, end: undefined };
   d.setTags([]);
   d.blackout();
   caption.value = null;
   arena.value = null;
-  const next = async (): Promise<void> => {
-    const ready = await (coming ??= prepare());
-    if (mine !== visit || !stays()) return;
-    coming = null;
-    d.on.end = () => void next();
-    // The next one is looked for while this one plays.
-    coming = prepare();
-    await show(d, ready, () => mine === visit && stays());
-  };
-  void next();
+  void (async () => {
+    const list = await clips();
+    const order = JUDGING ? list.map((_, i) => i) : pickOf(list.length, Math.random);
+    let turn = JUDGING ? placeIn(list) : 0;
+    const following = async (): Promise<Ready | null> => {
+      // A clip that can't be played any more, or has somebody in it who isn't on the tour any more, is left out.
+      for (let i = 0; i < order.length; i++) {
+        const place = order[turn++ % order.length]!;
+        const ready = await prepare(list[place]!, place).catch(() => null);
+        if (ready) return ready;
+      }
+      return null;
+    };
+    let coming = following();
+    const next = async (): Promise<void> => {
+      const ready = await coming;
+      if (!here() || !ready) return;
+      d.on.end = () => void next();
+      // The next one gets ready while this one plays.
+      coming = following();
+      await show(d, ready, here);
+    };
+    await next();
+  })();
 }
