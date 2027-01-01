@@ -83,10 +83,10 @@ def row(teeth, upper, place, edge, arc, front, deep, longer=1.0):
     return np.array(pos), np.array(uv) / 1024, np.array(tri)
 
 
-def grow(upper, lower, rows=ROWS, gap=0.05, deep=2.4):
+def grow(upper, lower, rows=ROWS, down=0.0, gap=0.05, deep=2.4):
     """
     Both rows, for lips as they are in a big smile: `upper` and `lower` are points along the edge of each. Gives corners (from between the eyes), places on the picture,
-    triangles, and how much light gets there.
+    triangles, and how much light gets there. `down` is how much lower both stand, for lips that would show the lower row.
     """
     mid = (upper[:, 0].min() + upper[:, 0].max() + lower[:, 0].min() + lower[:, 0].max()) / 4
     near = lambda p, c: float(np.interp(mid, *p[np.argsort(p[:, 0])][:, [0, c]].T))
@@ -94,13 +94,13 @@ def grow(upper, lower, rows=ROWS, gap=0.05, deep=2.4):
     both = np.concatenate([upper, lower])
     turn = np.polyfit(both[:, 0] - mid, both[:, 2], 2)[1]
     turn = float(np.clip(turn, -0.1, 0.1))
-    edge, front = near(lower, 1) + 0.014, min(near(upper, 2), near(lower, 2)) - gap
+    edge, front = near(lower, 1) + 0.014 - down, min(near(upper, 2), near(lower, 2)) - gap
     wide = np.abs(lower[:, 0] - mid)
     arc = np.clip(np.median(((lower[:, 1] - near(lower, 1)) / np.maximum(1e-3, wide ** 2))[wide > 0.12]), 0.3, 1.6) if (wide > 0.12).any() else 1
     # The gums stay behind the upper lip, also when somebody looks up at them.
     longer = float(np.clip((near(upper, 1) + 0.025 - edge) / ABOVE[0][1], 1, 1.35))
     out, n = [], 0
-    for teeth, up, place, e, z in ((ABOVE, True, rows[0], edge, front), (BELOW, False, rows[1], edge - 0.014, front - 0.04)):
+    for teeth, up, place, e, z in ((ABOVE, True, rows[0], edge, front), (BELOW, False, rows[1], edge - 0.014 - down, front - 0.04)):
         pos, uv, tri = row(teeth, up, place, e, arc if up else arc * 0.5, z, deep, longer if up else 1.0)
         light = (0.66 if up else 0.42) - 0.3 * np.clip((np.abs(pos[:, 0]) - 0.1) / 0.2, 0, 1)
         pos = np.stack([pos[:, 0] + mid, pos[:, 1], pos[:, 2] + turn * pos[:, 0]], 1)
