@@ -1671,7 +1671,7 @@ export class Rally {
   /** Their own smash is about to be caught at the net: one of them is on the way out of the court already for the tap out that is coming, and the other one covers the whole court. See `VENTURE`. */
   private venture(team: Team, o: Contact): void {
     const { bodies, ctx } = this;
-    if (o.barely || Math.abs(o.x) < VENTURE.side) return;
+    if (o.barely) return;
     const side = Math.sign(o.x) || 1;
     const dir = facing(team);
     const at = flight.wallT + VENTURE.sees;
@@ -1684,7 +1684,7 @@ export class Rally {
     }) as [Goer, Goer];
     const k = on[0].gate <= on[1].gate ? 0 : 1;
     const { i, gate } = on[k];
-    if (gate > o.t - VENTURE.gate) return;
+    if (gate > o.t + VENTURE.gate) return;
     if (i !== this.steerable && (hash(this.seed, this.strokes, 17) >>> 0) / 2 ** 32 >= ctx.seats[i]!.alert * VENTURE.often) return;
     const { then: stays } = on[1 - k]!;
     [stays.tx, stays.ty] = [side * VENTURE.covers.x, -dir * VENTURE.covers.y];
