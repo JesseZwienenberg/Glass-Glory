@@ -7,7 +7,7 @@ import { Session, newSave } from '../src/match/session.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, teamOf } from '../src/sim/court.ts';
 import { NOW } from '../src/sim/craft.ts';
-import { STRETCH } from '../src/sim/movement.ts';
+import { STRETCH, isOutside } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
@@ -36,8 +36,8 @@ const early = all.filter((f) => f.over!.early !== undefined);
 const theirs = (f: Film): boolean => teamOf(f.strokes.at(-1)!.hitter) === f.over!.winner;
 const won = early.filter(theirs);
 const out = early.filter((f) => !theirs(f));
-/** Their ball bounced and then flew out of the court, over the side or through the gate. */
-const leaves = all.filter((f) => theirs(f) && f.strokes.at(-1)!.path.out);
+/** Their ball bounced and then flew out of the court, over the side or through the gate. Without those that somebody had run out for before they were hit: see `venture.test.ts`. */
+const leaves = all.filter((f) => theirs(f) && f.strokes.at(-1)!.path.out && !f.strokes.at(-1)!.after.some((b, k) => teamOf(k) !== f.over!.winner && isOutside(b.tx)));
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
 
 /** Metres past the nearest line at which a ball would have come down that never got there. */
