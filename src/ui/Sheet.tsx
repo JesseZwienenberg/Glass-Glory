@@ -3,10 +3,13 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { watchMatch } from '../app/exhibition.ts';
 import { letGo, odds } from '../app/odds.ts';
+import { wantFaces } from '../app/portraits.ts';
 import { settings } from '../app/settings.ts';
+import { wide } from '../app/shape.ts';
 import { askOdds, bendsTo, choose, fourNow, friendlyLevel, giveUp, goHome, newMatch, onSheet, pick, placeOf, saved, showFour, stuck, theDirector } from '../app/state.ts';
 import { courtOf } from '../data/courts.ts';
 import { TACTIC_TEXT } from '../data/shots.ts';
+import { knownFor } from '../data/traits.ts';
 import { FRIENDLY_LEVELS, USUAL, YOU, type Four } from '../match/friendly.ts';
 import type { Trait } from '../sim/traits.ts';
 import type { Tactic } from '../sim/types.ts';
@@ -15,7 +18,7 @@ import { CourtSlip } from './Courts.tsx';
 import { Back, Eye, Next, Pad } from './icons.tsx';
 import { NextOutfit } from './Outfits.tsx';
 import { PlayersSlip } from './Players.tsx';
-import { FaceOf, Spotlight, brief } from './Spotlight.tsx';
+import { FaceOf, Spotlight, brief, standingOf } from './Spotlight.tsx';
 
 const MY_TACTICS: Tactic[] = ['balanced', 'netEarly', 'lobFirst', 'playMiddle', 'slowDown', 'protectPartner'];
 
@@ -97,6 +100,29 @@ function Names({ four, go }: { four: Four; go: (place: number) => void }) {
   );
 }
 
+/** The four once more beside the court, for a wide window: who they are, and a button to put somebody else there. */
+function Lineup({ four, go }: { four: Four; go: (place: number) => void }) {
+  const people = onSheet();
+  useEffect(() => wantFaces(four), [four.join()]);
+  return (
+    <div class="lineup">
+      <div>
+        {[0, 2].map((from) => (
+          <div key={from} class={from ? 'them' : 'us'} role="group" aria-label={from ? 'The pair at the back' : 'The pair in front'}>
+            {people.slice(from, from + 2).map(({ player, name }) => (
+              <button type="button" key={player.id} aria-label={`Change ${name}`} onClick={() => go(four.indexOf(player.id))}>
+                <FaceOf id={player.id} />
+                <span><strong>{name}</strong><small>{standingOf(player.id) ?? `Level ${friendlyLevel()}`}</small><small class="for">{knownFor(player)}</small></span>
+                <em>Change<Next /></em>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** How likely it is that the pair in front wins, and so the other one. */
 function Chances() {
   const now = odds.value;
@@ -143,10 +169,11 @@ export function Sheet() {
     <div class="sheet">
       <div class="top">
         <button type="button" class="tool" aria-label="Front page" onClick={goHome}><Back /></button>
-        <h1>Friendly match<small>Tap a player to change them</small></h1>
+        <h1>Friendly match<small>{wide.value ? 'Click' : 'Tap'} a player to change them</small></h1>
         <button type="button" class="where" aria-haspopup="dialog" onClick={() => setOpen('court')}><span><small>Court</small>{court.name}</span><Next /></button>
       </div>
       <Names four={four} go={setPlace} />
+      {wide.value && <Lineup four={four} go={setPlace} />}
       <div class="rows">
         <Chances />
         <div class="ways two" role="group" aria-label="Play or simulate">

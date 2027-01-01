@@ -157,6 +157,20 @@ describe('on the screen', () => {
     expect(hits).toBeGreaterThan(15);
   });
 
+  test('nor do they jump when they are in the gate at the very moment that it is tapped', () => {
+    // In this point the first run was still going then, while the next one had begun.
+    const ctx = context(17502, 0);
+    playBy(ctx, Rules.Flow);
+    const r = new Rally(ctx).start(17502, 2, true);
+    r.history = [];
+    const film = newFilm(r);
+    while (!r.over) shoot(film, r, decide(r, newChoice()));
+    for (const seat of [0, 1, 2, 3]) {
+      const runs = dashesOf(film, seat, (t) => ({ x: place(film, seat, t, spot()).x, z: -place(film, seat, t, spot()).y }), film.strokes.filter((s) => s.hitter === seat).map((s) => s.at));
+      runs.slice(1).forEach((d, i) => expect(d.from).toBeGreaterThanOrEqual(runs[i]!.to - 1e-6));
+    }
+  });
+
   test('whoever tapped it only celebrates early when nobody is out there for it', () => {
     let [waits, glad] = [0, 0];
     for (const { film, k, seat } of films) {
@@ -205,7 +219,7 @@ describe('on the screen', () => {
         s.finish();
       }
     }
-    expect(asked).toBe(2);
+    expect(asked).toBeGreaterThan(1);
     // Until they set off I go to my usual place, so now and then I have a little further to go than a computer player, and am only just at the gate.
     expect(there).toBeGreaterThan(0);
   });

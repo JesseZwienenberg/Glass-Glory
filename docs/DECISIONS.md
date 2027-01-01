@@ -1031,6 +1031,10 @@ One line each: what was chosen, and why.
 - **They take about half a second to turn around afterwards** (a quarter of a second at first, which looked as if somebody spun them around): a guess, because there is no film to measure it on. Their own next ball came after 1.7 seconds at the earliest in 75 of these shots, so there is time for it.
 - **With the face to the net the racket comes from behind the thigh on its own side**: from the front it can't swing forward through the legs. That is how it is played.
 - **Who gets to which ball and what it does is the same**: only `src/view` changed.
+- **Under the leg is a whole movement as well** (Jesse, the same day: "the volleys between the legs look strange, like the racket goes through the leg"): it was the last one made of a few poses, and its racket went straight through the lifted thigh. Kept as a trick and built again, not taken out, because Jesse asked to fix it.
+- **A skirt is simulated, and not only shorter** (Jesse: "the ball just goes straight through their skirt and the racket as well"): a shorter one on the same two thighs still hung between wide legs. Cloth that hangs on the waist goes up with them by itself, and it also looks right in a dive, a sprint and a deep ball.
+- **The shirt is tucked into a skirt**: over it, patches of shirt came through the skirt whenever that moved by itself, and many players on the tour wear it like that.
+- **A ball makes a skirt swing back out of its way**: a front tweener can go up so steeply that it went through the hem in 1 of 6 of them, and a real skirt would give way too.
 
 ## The groups of players (31 December)
 
@@ -1234,6 +1238,9 @@ One line each: what was chosen, and why.
 - **A ball touches the tape from 5.5 centimetres above it instead of 4** (`TAPE.to`): balls that go higher clipped it less, 0.9 in 100 at level 0, and Jesse asked for 1 to 2. Now it is 1.2 to 1.6.
 - **Going for the line on a hard ball still wins less than a safe shot**: measured by hand at level 0 before this was chosen, because an error that costs nothing would make full power the answer to everything.
 - **No lob ready out of the air that could land anywhere, also when they can volley the plain volley at ease**: the ring went over the whole court then, at the very moment that Jesse wants a bit of control. With the volley ready as many points are won by hand (43 in 100).
+- **A long rally makes all four a little better, a bit more with every stroke from the tenth to the twentieth** (`Rules.Flow`, Jesse: "starting at, I think, 10 shots"): a step at one stroke would be a moment that somebody can notice, and with 4 in 10 points that get to ten strokes at level 0, ten alone is nothing special there.
+- **The ring on the floor and the chances go along with it**, although nothing may show it (Jesse: "This should in no way be visible"): a ring that says something else than the truth would be worse, and 8% less of it nobody sees.
+- **Cool moves are dives, balls between the legs and the strokes for show**, and not balls fetched outside or jumps at the net: how often those are there decides what a smash is worth.
 - **Only what Jesse's list asks for** (1 January): clear and sports glasses, tattoos in the neck only, and three kinds of facial hair. More kinds can follow when somebody has them.
 - **Glasses, moustaches and tattoos never come by chance**: on somebody Jesse knows they would be wrong, and the faces of people who are made up stay as careers know them.
 - **A backhand with two hands changes nothing about the ball**: Jesse said how people play it, not that it is better or worse. What is good or bad about a backhand is in the stats.
@@ -1257,6 +1264,7 @@ Jesse asked for a menu like the team selection of FIFA, with a search, suggested
 - **The small faces are one baked picture** (140 kB) and not drawn on the phone: a hundred faces would take seconds while somebody swipes.
 - **Chances show after 50 matches of the computer** (from the test): before that the number jumped up to 20 points and looked as certain as the last one.
 - **My own pair is complete after one choice** (from the test): two taps on the same big button put somebody else in my place.
+- **On a computer the four are buttons in the menu as well** (Jesse: "the left side is so empty here"): with a mouse you look for what to press in the menu, and not on court. A phone has no room for it and stays as it was.
 - **A last name is found although only its letter is shown** (from the test): in a list of hundreds with the same first name there is no other way, and it gives nothing away to whoever doesn't know the name.
 
 ## A smash keeps its speed off the glass (1 January)
@@ -1272,6 +1280,7 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **A tattoo around the whole neck is one piece of flowers and leaves with dark between them** (Jesse, 1 January: "so his entire neck is covered"): from the other side of the court it has to read as covered, and loose drawings don't.
 - **A tattoo is only around the whole neck when that was said**: "neck tattoo" stays the small ones on both sides.
 - **The compression sleeve is black when nobody says a colour**, and so are those of Tapia and Augsburger: a black one is sold with Tapia's name on it. It ends above the elbow, like the ones players wear against injuries. It is only a look.
+- **Whoever Jesse described without a skin colour or a nationality is white** (Jesse, 1 January). People of their database who aren't described stay a mix, like everybody who is made up: about them nothing was said.
 
 ## Nobody who is up the court walks back behind a good ball (1 January)
 

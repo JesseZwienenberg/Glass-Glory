@@ -33,6 +33,8 @@ export interface Occasion {
   shot: Shot;
   /** Metres the hitter ran back for it. */
   back: number;
+  /** How much more often they feel like it than usual, see `FLOW` in `src/sim/rally.ts`. */
+  daring?: number;
 }
 
 const HANDS: ReadonlySet<Shot> = new Set<Shot>(['ground', 'chiquita', 'lob', 'volley', 'block', 'drop', 'bajada']);
@@ -61,7 +63,7 @@ export function trickFor(flair: number, o: Occasion, lucky: boolean): Trick | nu
   let seed = hash(Math.round(c.x * 1e4), Math.round(c.y * 1e4), Math.round(c.t * 1e4));
   for (const trick of tricksFor(o)) {
     seed = hash(seed, 41);
-    if ((seed >>> 0) / 2 ** 32 < flair * DARE[trick] * (lucky ? 2.5 : 1)) return trick;
+    if ((seed >>> 0) / 2 ** 32 < flair * DARE[trick] * (lucky ? 2.5 : 1) * (o.daring ?? 1)) return trick;
   }
   return null;
 }

@@ -178,9 +178,9 @@ test('a wall next door gives way to a camera that looks through it at somebody b
 describe('in a match', () => {
   /** Points in which a ball leaves over the side and nobody gets to it. */
   const films: Film[] = [];
-  for (let seed = 1; films.length < 12; seed++) {
+  for (let seed = 1; films.length < 18; seed++) {
     const m = new Match(setupFor(seed, 0));
-    while (!m.over && films.length < 12) {
+    while (!m.over && films.length < 18) {
       const r = m.rally;
       r.history = [];
       m.startPoint();
@@ -218,7 +218,7 @@ describe('in a match', () => {
       expect(touchesOf(path).every((m) => Math.abs(m.x) < HALF_WIDTH + 0.6)).toBe(true);
     }
     expect(met).toBeGreaterThan(3);
-    expect(heard).toBeGreaterThan(8);
+    expect(heard).toBeGreaterThan(10);
   });
 
   test('the line of a shot that I aim stops at the first thing it meets', () => {
