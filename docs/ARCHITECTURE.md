@@ -423,6 +423,16 @@ Everything above is what the film crew does (`Watch` is 'film', "TV" on screen).
 
 `tests/replay.test.ts` runs every scene of a handful of matches, and asks for every point of a few more: short, slow around the hit, no jumps, the player and the ball in the picture, upright and wide. `standsAt` in `troupe.ts` tells the cameras where a body is going to stand at the hit, on the right side of the fence. After a change to the cameras look at strips as well.
 
+## The front page
+
+Jesse chose the design "Trailer" (1 January): a film with highlights of the best pairs in the world against each other, as if out of an action movie, and the menu below it. In a wide window the film fills everything and the menu is the dark side of it.
+
+- **What is shown** comes from `Scout` in `src/match/reel.ts`: it plays match after match between real pairs of `src/data/professionals.ts`, and stops at every point with a smash that leaves the court, a trick or a dive that works. A `Clip` is the match just before that point and the number of the stroke, so the page plays the point again and nothing is stored that a new engine could break. That is about one point in five, and takes a tenth of a second on a computer; `src/app/trailer.worker.ts` does it in the background while the last one plays, or the page itself when there is no worker.
+- **`src/app/front.ts`** puts the four in bright shirts with their names on the back, in another arena of the tour for every match, and shows one clip after the other until somebody leaves the page. The court of the settings comes back then (`arena`, and `court` in `main.tsx`). The groups that are switched off in the settings don't matter here.
+- **The cameras** are in `src/view/trailer.ts`: one or two `Take`s per clip, each with its own slow motion, tilted horizon and distance that is sharp. They try several places and take the one where nobody and no net is in the way. Nobody is filmed from below in a skirt.
+- **The look of a film** is `Post.cinema` in `src/view/post.ts`, in its own targets, so a match is drawn as before: what is out of focus is blurred on a picture of half the size, lamps leave a line of light, and dark is a little blue where light is a little warm. On a phone that can't keep up first the blur goes and then the rest (`plainer` in the director), and only after that the quality of the game itself. On the lowest quality there is none of it.
+- **The size**: `--film` is what the menu leaves of the height of an upright phone (`useFilm` in `src/ui/Home.tsx`), and `#stage` is only that high there.
+
 ## A smash that flies back
 
 What the engine does with it stands in `docs/ENGINE.md`, "A smash that flies back over the net". On screen:

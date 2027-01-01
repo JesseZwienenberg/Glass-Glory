@@ -389,10 +389,6 @@ button.pair { width: 100%; min-height: 44px; padding: 0; background: none; }
 .bout .won { font-weight: 800; }
 .round { font-size: 30px !important; }
 
-.friendly { display: flex; justify-content: center; }
-.friendly .quiet { flex: 1; padding: 0 4px; font-size: 19px; line-height: 1.1; }
-.friendly small { display: block; color: var(--soft); font-size: 15px; font-weight: 600; }
-
 @media (max-height: 700px) {
   .tile { min-height: 50px; padding-block: 3px 5px; }
   .tile b { margin: 2px 0 3px; font-size: 20px; }
