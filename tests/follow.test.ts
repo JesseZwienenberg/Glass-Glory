@@ -76,7 +76,9 @@ describe('whoever has run in for a smash', () => {
     expect(gets(far)).toBeGreaterThan(0.03);
     // And since `Rules.Sprints` they run faster out there: 22 in 100 over 6,000 points, and 15 without it.
     expect(gets(far)).toBeLessThan(0.3);
-    expect(share(far, (s) => s.got < 0)).toBeGreaterThan(0.6);
+    // Since `Rules.Blocks` whoever stays back blocks more of them before the glass when the runner can't be in time: over 7,500 points 17 in 100 (2 before), so 57 in 100 are gone (71), and the runner still gets to 25.
+    expect(share(far, (s) => s.got < 0)).toBeGreaterThan(0.45);
+    expect(share(far, (s) => s.got < 0)).toBeGreaterThan(2 * share(far, (s) => s.got >= 0 && s.got !== s.runner));
   });
 
   test('is the one who runs out after it when nobody gets there, and never beside the ball while it drops', () => {
