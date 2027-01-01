@@ -12,6 +12,7 @@ import { bumpsOf, strengthOf, styleFrom, type Trait } from '../sim/traits.ts';
 import { ATTRIBUTES, type Attributes, type Side, type SimPlayer } from '../sim/types.ts';
 import { withStats, type StatsByHand } from './byHand.ts';
 import type { Said } from './describe.ts';
+import { plainLook } from './plain.ts';
 
 export const GROUPS = ['pros', 'own', 'random'] as const;
 export type Group = (typeof GROUPS)[number];
@@ -130,5 +131,5 @@ export function personFrom(k: Known): SimPlayer {
   return { ...withStats(made, k.stats ?? {}), rating: k.rating, ...(level === k.rating ? {} : { level }), ...(k.strength === undefined ? {} : { strength: k.strength }) };
 }
 
-/** How somebody looks, as far as that was said. */
-export const looksOf = (k: Known): Partial<Body> => ({ ...(k.woman === undefined ? {} : { woman: k.woman }), ...k.body });
+/** How somebody looks, as far as that was said. Whoever comes out of the database looks plain in everything else. */
+export const looksOf = (k: Known): Partial<Body> => ({ ...(k.group === 'own' ? plainLook(k.id, k.woman === true, k.body) : {}), ...(k.woman === undefined ? {} : { woman: k.woman }), ...k.body });
