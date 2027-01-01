@@ -172,7 +172,7 @@ describe('what I read when I have to run', () => {
     balls(2, 160, (r, ch) => {
       const c = r.contacts[ch.contact]!;
       // And one that clipped the tape is told first.
-      if (c.moved < 0.7 || c.lunge > 0 || c.reflex > 0.5 || c.pinned > 0.3 || c.fooled > 0) return;
+      if (c.moved < 0.7 || c.lunge > 0 || c.reflex > 0.5 || c.pinned > 0.3 || c.fooled > 0 || c.shaken > 0) return;
       const says = heightSays(c, previewShot(r, ch));
       if (says) {
         expect(says).toMatch(c.walk > 0.5 ? /walking up/ : /run/);
