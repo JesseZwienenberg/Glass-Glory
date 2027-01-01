@@ -116,7 +116,7 @@ export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: numbe
       const at = { ...b.caught, y: b.caught.y - 0.08 * smooth((t - b.takes) / SOFT) };
       const reaches = t < b.takes ? smooth((t - b.takes + 0.34) / 0.28) : picks;
       if (reaches > 0) out.grips.push({ at, much: reaches, wrist: seen(way, 0.15, -0.35, -0.9), thumb: seen(way, -0.8, 0.5, 0) });
-    } else if (picks > 0) out.grips.push({ at: t < b.takes ? ball : { ...b.ball, y: FLOOR }, much: picks, wrist: seen(way, 0.05, 0.82, -0.56), thumb: seen(way, -0.7, 0, 0.7) });
+    } else if (picks > 0) out.grips.push({ at: { ...b.ball, y: FLOOR }, much: picks, wrist: seen(way, 0.05, 0.82, -0.56), thumb: seen(way, -0.7, 0, 0.7) });
     if (!flight || t < b.takes - (lift ? EARLY : 0)) return out;
     const { how: gives, goes, hit } = flight;
     const there = flight.yaw;
