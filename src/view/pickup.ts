@@ -42,6 +42,9 @@ const BALL = 0.06;
 const HALF = 0.021;
 const SWEET = 0.27;
 const TO_WALL = 0.16;
+/** From the hand to the end of a racket, and how near that gets to one after the hit. */
+const LONG = 0.44;
+const END = 0.14;
 /** How the racket is at a hit from above: how far it points down, and across to the other side, in radians; and how much further than its middle the ball is, and to the inside of it, in metres. */
 const FLAT = { down: 0.58, across: 0.35, further: 0.05, inside: 0.045 } as const;
 /** How far its head goes up before that, in radians, and the hand, in metres; how much of that between two hits; and seconds that it takes to come down. */
@@ -53,6 +56,48 @@ const BESIDE = { side: 0.108, back: 0.055 } as const;
 /** How far the toes point to the inside, on the floor and at the top, in radians: the knee goes along, out of the way of the ball. And seconds in which that foot is back on the floor. */
 const TURNED = { first: -0.1, top: 0.45 } as const;
 const DOWN = 0.28;
+
+/**
+ * What sticks out of somebody who bends down for it with their hand, seen from where they stand as in `LIES`: the end of the racket, and the head, with how wide those are, in metres.
+ * With less room than this around a ball they don't turn to it as they come.
+ */
+const STICKS_OUT = { racket: { x: -0.62, z: -0.32, wide: 0.12 }, head: { x: 0.27, z: 0.52, wide: 0.1 } } as const;
+const AROUND = 1.1;
+/** What a centimetre in the glass counts for, in radians that they turn further, and in which steps they look. */
+const IN_GLASS = 0.3;
+const LOOKS = 0.1;
+
+/**
+ * How somebody turns for a ball that lies beside the glass, the fence or the net, when they would be turned to `yaw` for it in the open: as little further as they can with the racket
+ * and their head on this side of it. `off` is how far they stand away from there, so that they don't have their head in it. `fits` says what other reasons there are against it, in radians.
+ */
+export function besideWall(ball: P2, yaw: number, left: boolean, fits: (yaw: number) => number): { yaw: number; off: P2 } {
+  const walls = ([[HALF_WIDTH - Math.abs(ball.x), Math.sign(ball.x), 0], [HALF_LENGTH - Math.abs(ball.z), 0, Math.sign(ball.z)], [Math.abs(ball.z), 0, -Math.sign(ball.z)]] as const).filter(([room]) => room < AROUND);
+  let best = { yaw, off: { x: 0, z: 0 } };
+  if (!walls.length) return best;
+  let least = Infinity;
+  for (let i = 0; i <= 2 * Math.floor(Math.PI / LOOKS); i++) {
+    const further = Math.ceil(i / 2) * LOOKS * (i % 2 ? 1 : -1);
+    const p = { way: 'hand', hits: 0, yaw: yaw + further, left } as const;
+    const off = { x: 0, z: 0 };
+    let cost = Math.abs(further) + fits(p.yaw);
+    for (const [room, x, z] of walls) {
+      /** How far that is in the glass. */
+      const inside = (part: { x: number; z: number; wide: number }): number => {
+        const at = seen(p, part.x - LIES.hand.aside, 0, part.z - LIES.hand.ahead);
+        return Math.max(0, at.x * x + at.z * z + part.wide - room);
+      };
+      const head = inside(STICKS_OUT.head);
+      off.x -= x * head;
+      off.z -= z * head;
+      cost += (100 * Math.max(0, inside(STICKS_OUT.racket) - head)) * IN_GLASS;
+    }
+    if (cost >= least) continue;
+    least = cost;
+    best = { yaw: p.yaw, off };
+  }
+  return best;
+}
 
 /** Which way somebody of that level does it. `lots` are two numbers from 0 to 1 that decide it, and `ball` is where it lies. */
 export function wayFor(level: number, ball: P2, lots: readonly [number, number]): Pick<Pickup, 'way' | 'hits'> {
@@ -78,6 +123,9 @@ const plus = (a: P3, b: P3, k = 1): P3 => ({ x: a.x + k * b.x, y: a.y + k * b.y,
 const dot = (a: P3, b: P3): number => a.x * b.x + a.y * b.y + a.z * b.z;
 const unit = (a: P3): P3 => plus({ x: 0, y: 0, z: 0 }, a, 1 / (Math.hypot(a.x, a.y, a.z) || 1));
 const UP: P3 = { x: 0, y: 1, z: 0 };
+
+/** Which way they look who pick it up with their hand: to where the ball is. */
+export const facesIt = ({ yaw, left }: Pickup): number => yaw + Math.atan2(left ? -LIES.hand.aside : LIES.hand.aside, LIES.hand.ahead);
 
 /** Where the other hand gets it, for somebody who stands there. */
 export const caughtAt = (p: Pickup, stand: P2): P3 | null => {
@@ -152,8 +200,14 @@ function taps(l: Lift, t: number): Held {
   const inside = seen(p, 1, 0, 0);
   const across = unit(plus(plus(inside, points, -dot(inside, points)), looks, -dot(inside, looks)));
   const turned = plus(plus({ x: 0, y: 0, z: 0 }, looks, Math.cos(away * AWAY.opens)), across, -Math.sin(away * AWAY.opens));
+  const at = plus(plus(plus(middle, dir, -SWEET), UP, up * RAISED.hand), seen(p, AWAY.x, AWAY.y, AWAY.z), away);
+  // Beside the net or the glass the end of it doesn't go out of the way through that.
+  const end = plus(at, points, LONG);
+  const own = Math.sign(ball.z);
+  at.x += away * (clamp(end.x, END - HALF_WIDTH, HALF_WIDTH - END) - end.x);
+  at.z += away * (own * clamp(own * end.z, END, HALF_LENGTH - END) - end.z);
   return {
-    at: plus(plus(plus(middle, dir, -SWEET), UP, up * RAISED.hand), seen(p, AWAY.x, AWAY.y, AWAY.z), away), dir: points, face: unit(turned),
+    at, dir: points, face: unit(turned),
     much: smooth((t - first + 0.4) / 0.28) * (1 - smooth((t - last - 0.12) / 0.38)),
   };
 }

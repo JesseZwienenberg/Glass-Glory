@@ -233,6 +233,8 @@ const RACKET = [0, 0.15, 0.3, 0.4, 0.47] as const;
 /** How fast it lets go of that again, in metres per second. */
 const LETS_GO = 1;
 const THICK = 0.055;
+/** For whoever picks up a ball right beside the net, the glass or the fence and turns around with it: how far the middle of the racket stays away from there, from how many metres before that the arm bends, and how quickly. */
+const KEEPS = { wide: 0.08, from: 0.18, quick: 45 } as const;
 /** How near a hand gets to its own shoulder, as a part of the arm. */
 const FOLDS = 0.36;
 /** So many metres before the post of the gate a hand begins to give way to the fence behind it. */
@@ -549,7 +551,7 @@ function looksOut(f: Figure, p: Puppet, a: Cue): void {
     const by = path(u);
     if (Math.hypot(at.x - a.x - by.x, at.z - a.z - by.z) > LOOKS.near) continue;
     const then: Puppet = Object.assign(Object.create(Object.getPrototypeOf(p) as object) as Puppet, p, {
-      dt: 0, turn: p.soon(u), sides: [new Map(), new Map()] satisfies Puppet['sides'], holds: [...p.holds], clear: { is: { ...p.clear.is }, by: { ...p.clear.by } },
+      dt: 0, turn: p.soon(u), sides: [new Map(), new Map()] satisfies Puppet['sides'], holds: [...p.holds], clear: { is: { ...p.clear.is }, by: { ...p.clear.by } }, kept: { is: { ...p.kept.is }, by: { ...p.kept.by } },
     });
     pose(f, then, { ...a, t: a.t + u, x: a.x + by.x, z: a.z + by.z }, false, (parts, local) => {
       const balls = [-0.5, -0.25, 0, 0.25, 0.5].flatMap((q) => {
@@ -1286,6 +1288,41 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     h.x += x;
     h.z += z;
   };
+  /** And whoever picks up a ball there and turns around with it bends that arm before the racket goes through something. */
+  const keeps = (h: THREE.Vector3, grip: THREE.Vector3): void => {
+    const { is, by } = p.kept;
+    const wants = { x: 0, z: 0 };
+    if (a.does && !a.out) {
+      /** How much further away it has to be from what is `far` away. */
+      const back = (far: number): number => (far < KEEPS.from ? KEEPS.from * Math.exp(far / KEEPS.from - 1) - far : 0);
+      for (const u of RACKET) {
+        const at = tmp.a.copy(h).sub(grip).addScaledVector(j.dir, u * D.s);
+        const [dx, dz] = toWorld(at.x, at.z);
+        const [x, z] = [dx + a.x, dz + a.z];
+        const side = smooth((Math.abs(z) - GATE) / OPENS + 1) * back(HALF_WIDTH - KEEPS.wide - Math.abs(x));
+        const net = smooth((netHeight(x) + 0.1 - at.y) / 0.1) * back(Math.sign(a.z) * z - KEEPS.wide);
+        const glass = back(HALF_LENGTH - KEEPS.wide - Math.abs(z));
+        if (side > Math.abs(wants.x)) wants.x = -Math.sign(x) * side;
+        if (Math.max(net, glass) > Math.abs(wants.z)) wants.z = Math.sign(a.z) * (net > glass ? net : -glass);
+      }
+      // At the hit the racket has to be on the ball, and when it takes one off the floor as well.
+      const free = (1 - scoops) * smooth((a.swings.reduce((least, s) => Math.min(least, Math.abs(t - s.t)), 9) - 0.03) / 0.15);
+      wants.x *= free;
+      wants.z *= free;
+    }
+    const e = Math.exp(-KEEPS.quick * p.dt);
+    for (const i of ['x', 'z'] as const) {
+      const off = is[i] - wants[i];
+      const step = (by[i] + KEEPS.quick * off) * p.dt;
+      is[i] = wants[i] + e * (off + step);
+      by[i] = e * (by[i] - KEEPS.quick * step);
+      if (Math.abs(is[i]) + Math.abs(by[i]) < 1e-6) is[i] = by[i] = 0;
+    }
+    if (!is.x && !is.z) return;
+    const [x, z] = toLocal(is.x, is.z);
+    h.x += x;
+    h.z += z;
+  };
   const Qs = { fore: Q(), hand: Q(), arm: Q(), d: Q() };
   /** Puts an arm and its hand in place. A turn of the hand is spread over the forearm, and one of the elbow over the upper arm. */
   const arm = (side: 1 | -1, shoulder: THREE.Vector3, elbow: THREE.Vector3, wrist: THREE.Vector3, l: Loose, turned: THREE.Matrix4 | null, much: number): void => {
@@ -1370,6 +1407,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   }
   gives(j.handR);
   stops(j.handR, wanted);
+  keeps(j.handR, wanted);
   // Whoever taps the net has often just turned around to it, right in front of it: until then the racket stays on their side, and the arm bends for that.
   const taps = a.swings.find((s) => s.kind === 'tap' && t < s.t);
   if (taps) {

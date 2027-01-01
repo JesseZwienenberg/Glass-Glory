@@ -7,7 +7,7 @@ import { ballAt, ballOn, place, type Film } from '../match/film.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight } from '../sim/court.ts';
 import type { Spot } from '../sim/movement.ts';
 import { clear } from './gate.ts';
-import { LIES, caughtAt, hitsOf, lasts, rises, wayFor, type Lift, type Pickup } from './pickup.ts';
+import { LIES, besideWall, caughtAt, hitsOf, lasts, rises, wayFor, type Lift, type Pickup } from './pickup.ts';
 import { clamp, toScene, wrap, type P2, type P3 } from './space.ts';
 
 /** What somebody has to do on their way to the next point. Times are in seconds of the film, or of the walk it belongs to. */
@@ -158,17 +158,20 @@ export function errandOf(film: Film, from: (seat: number) => P2 & { at: number; 
     return Math.hypot(x - ball.x, -y - ball.z) + (out ? OUTSIDE : 0);
   };
   /** Who goes to a ball that is there, which way they turn for it, and when they are ready for it. */
-  const goesTo = (ball: Rolls): { seat: number; yaw: number; turned: number; there: number } => {
+  const goesTo = (ball: Rolls): { seat: number; pickup: Pickup; off: P2; turned: number; there: number } => {
     const [a, b] = facing(0) * -ball.z > 0 ? [2, 3] as const : [0, 1] as const;
     const seat = far(a, ball) <= far(b, ball) ? a : b;
     const start = startOf(seat);
     const way = Math.hypot(ball.x - start.x, ball.z - start.z);
     const to = way > 0.15 ? Math.atan2(ball.x - start.x, ball.z - start.z) : ball.z > 0 ? Math.PI : 0;
     // One that rolls away from them they stop from beside its way, or it would go through their feet.
-    const off = wrap(to - ball.yaw);
-    const yaw = ball.rolls > SLOWLY && Math.abs(off) < BESIDE ? wrap(ball.yaw + (off < 0 ? -BESIDE : BESIDE)) : to;
+    const away = wrap(to - ball.yaw);
+    const side = ball.rolls > SLOWLY && Math.abs(away) < BESIDE ? wrap(ball.yaw + (away < 0 ? -BESIDE : BESIDE)) : to;
+    const left = film.left[seat]!;
+    const how = wayFor(film.levels?.[seat] ?? 8, ball, [lot(ball, 1), lot(ball, 2)]);
+    const { yaw, off } = how.way === 'hand' ? besideWall(ball, side, left, (y) => (ball.rolls > SLOWLY ? 9 * Math.max(0, BESIDE - 0.01 - Math.abs(wrap(y - ball.yaw))) : 0)) : { yaw: side, off: { x: 0, z: 0 } };
     // Whoever has only a step to go still has to turn around for it.
-    return { seat, yaw, turned: start.at + Math.abs(wrap(yaw - start.yaw)) / TURNS + SWAYS, there: start.at + walks(Math.max(0, way - LIES.hand.ahead)) + TOUCHES.foot };
+    return { seat, pickup: { ...how, yaw, left }, off, turned: start.at + Math.abs(wrap(yaw - start.yaw)) / TURNS + SWAYS, there: start.at + walks(Math.max(0, way - LIES.hand.ahead)) + TOUCHES.foot };
   };
   const ball = rollsOf(film).find((b) => {
     if (b.rolls < STILL) return true;
@@ -177,13 +180,12 @@ export function errandOf(film: Film, from: (seat: number) => P2 & { at: number; 
     return Math.max(turned, there) <= b.from;
   });
   if (!ball || ball.from - over.at > PATIENCE) return null;
-  const { seat, yaw, turned } = goesTo(ball);
-  const left = film.left[seat]!;
-  const pickup = { ...wayFor(film.levels?.[seat] ?? 8, ball, [lot(ball, 1), lot(ball, 2)]), yaw, left };
+  const { seat, pickup, off, turned } = goesTo(ball);
+  const { yaw, left } = pickup;
   const { ahead, aside } = LIES[pickup.way];
   const side = left ? -aside : aside;
   const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-  const stand = clear({ x: ball.x - side * cos - ahead * sin, z: ball.z + side * sin - ahead * cos }, false, Math.sign(ball.z));
+  const stand = clear({ x: ball.x - side * cos - ahead * sin + off.x, z: ball.z + side * sin - ahead * cos + off.z }, false, Math.sign(ball.z));
   const { server, places } = next;
   const gives = seat !== server && !next.change;
   const [dx, dz] = [places[server]!.x - stand.x, -places[server]!.y - stand.z];

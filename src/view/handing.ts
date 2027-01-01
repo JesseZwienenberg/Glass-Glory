@@ -4,7 +4,7 @@
  */
 import { EARLY, knocks, liftOf, type Bring } from './bring.ts';
 import type { Swing } from './motion.ts';
-import { footAt, racketAt, type Held, type Stepped, type Technique } from './pickup.ts';
+import { facesIt, footAt, racketAt, type Held, type Stepped, type Technique } from './pickup.ts';
 import { baseYaw, clamp, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 
 /** Where the free hand goes. */
@@ -75,7 +75,6 @@ export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: numbe
   const { flight } = b;
   const hand = left ? -1 : 1;
   const base = baseYaw(seat);
-  const to = (p: P2): number => Math.atan2(p.x - me.x, p.z - me.z);
   /** What is `x` to the side of the free hand and `z` ahead of somebody who is turned to `yaw`. */
   const seen = (yaw: number, x: number, y: number, z: number): P3 =>
     ({ x: x * hand * Math.cos(yaw) + z * Math.sin(yaw), y, z: -x * hand * Math.sin(yaw) + z * Math.cos(yaw) });
@@ -98,7 +97,7 @@ export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: numbe
     const up = how === 'tap' ? knocks(b).at(-1)! : b.touches;
     const stoop = t < up ? smooth((t - b.touches + DOWN[how]) / DOWN[how]) : 1 - smooth((t - up) / UP[how]);
     const out: Handling = { stoop, way: how, grips: [], full: smooth((t - b.touches + 0.3) / 0.25) * (flight ? 1 - smooth((t - flight.goes) / 0.3) : 1) };
-    const way = lift ? b.pickup.yaw : to(b.ball);
+    const way = lift ? b.pickup.yaw : facesIt(b.pickup);
     if (lift && t < b.takes + 0.4) {
       const [racket, foot] = [racketAt(lift, t), footAt(lift, t)];
       if (racket.much > 0) out.racket = racket;
