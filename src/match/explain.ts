@@ -38,8 +38,10 @@ const WEAKLY = { often: 0.12, hard: 0.25 };
 /** What becomes of this ball when it goes wrong (`Rules.Kept`), as it really is: it comes back more often than not, or it doesn't. */
 export function weakSays(ch: Choice, { chanceIn, weak }: Pick<ShotPreview, 'chanceIn' | 'weak'>): string {
   if (weak < WEAKLY.often) return '';
-  if (weak > 1 - chanceIn) return 'Difficult ball: when it goes wrong it mostly still comes back, but high or short.';
-  return powerOf(ch) >= WEAKLY.hard ? 'With this much power a ball that goes wrong is mostly a miss. A softer swing saves more.' : 'Difficult ball: when it goes wrong it is a miss, or it comes back high or short.';
+  // A volley stays a volley: it never becomes a short lob.
+  const how = ch.shot === 'volley' ? 'high' : 'high or short';
+  if (weak > 1 - chanceIn) return `Difficult ball: when it goes wrong it mostly still comes back, but ${how}.`;
+  return powerOf(ch) >= WEAKLY.hard ? 'With this much power a ball that goes wrong is mostly a miss. A softer swing saves more.' : `Difficult ball: when it goes wrong it is a miss, or it comes back ${how}.`;
 }
 
 /** From how hard a ball it is worth a word that it goes another way. */

@@ -399,11 +399,13 @@ export interface Stroke {
   hurried: number;
   /** See `ShotSpec.rough`. */
   rough: readonly [number, number, number];
+  /** How high it goes at the most, in metres: for a volley, see `CALM`. */
+  tops: number;
 }
 /** Every other stroke. */
 const FINE = [1, 1, 1] as const;
 
-export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, over: 0, cut: 0, drive: 0, gentle: 0, daring: 0, lent: 0, hurried: 1, rough: FINE });
+export const newStroke = (): Stroke => ({ spec: SHOT_SPECS.ground, pace: 0, margin: 0, apex: 0, spread: 1, absorb: 1, top: 0, side: 0, spin: 1, pull: 0, read: 1, recovery: 0, dip: 0, wobble: 1, heavy: 0, hand: 0, most: Infinity, far: 0, through: 0, extra: 0, over: 0, cut: 0, drive: 0, gentle: 0, daring: 0, lent: 0, hurried: 1, rough: FINE, tops: Infinity });
 
 /** What this swing becomes in these hands. `soft` says whether a drive with hardly any power is a drop shot, see `dropsFrom`. */
 export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft = false): Stroke {
@@ -467,6 +469,7 @@ export const LENT = { share: 0.5, none: SPINS.smash.usual * SPINS.smash.top, all
 /** What this swing becomes in these hands with this very ball: `strokeOf`, a drive that is so soft that it is a drop shot from here, and the spin that the ball has already. */
 export function strokeAt(k: Skills, ch: Swing, c: Contact, out: Stroke = newStroke()): Stroke {
   strokeOf(k, ch, out, dropsFrom(c));
+  if (ch.shot === 'volley') out.tops = c.tops;
   if (c.lent > 0 && smashed(ch.shot)) {
     out.lent = LENT.share * c.lent * unit((out.top - LENT.none) / (LENT.all - LENT.none));
     out.top += out.lent / out.spin;
@@ -540,6 +543,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.daring = 0;
   out.lent = 0;
   out.rough = spec.rough ?? FINE;
+  out.tops = Infinity;
   return out;
 }
 
@@ -589,6 +593,7 @@ function punchOf(skills: Skills, power: number, nerve: number, out: Stroke): voi
   out.over = 0;
   out.extra = Math.max(0, 1 - (skills.pace[SHOT_SPECS.volley.id]! * punches[2]!.pace) / out.pace);
   out.rough = FINE;
+  out.tops = Infinity;
 }
 
 /** Standard deviation of one stroke at skill 50 on a comfortable ball. */
@@ -771,6 +776,8 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   c.loose = 0;
   c.hasty = 0;
   c.floats = 0;
+  c.calm = 0;
+  c.tops = Infinity;
   c.moved = 0;
   c.flair = flairOf(p);
   if (c.kind === Kind.Serve) return c;
@@ -837,6 +844,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
     if (c.reflex > 0) {
       const much = c.reflex ** reflex.bend;
       c.loose = reflex.wide * much * Math.exp(-reflex.block * blocking) * (1 + dials.beat.loose * beaten);
+      if (rules >= Rules.Surer && !c.smashed) c.loose *= 1 - CALM.loose.less * unit(1 - green / CALM.green) * unit((CALM.loose.to - c.speed) / (CALM.loose.to - CALM.loose.from));
       c.rise = Math.max(c.rise, reflex.rise * rise.most * (1 + rise.more * green) * much * Math.exp(-rise.block * blocking));
     }
     if (c.fooled > 0) c.loose = Math.max(c.loose, FOOLED.least + (FOOLED.wide - FOOLED.least) * c.fooled);
@@ -923,6 +931,13 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   if (side < 0.4) m *= 1 + 0.5 * (0.4 - side);
   if (!c.forehand && !now) m *= 1 + p.backhandGap;
   c.trouble = m;
+  if (rules >= Rules.Surer && calms(c)) {
+    c.calm = unit(1 - green / CALM.green) * (1 - CALM.worn * unit(c.worn - WORN.first));
+    const much = c.calm * unit((m * c.room - CALM.from) / (CALM.to - CALM.from));
+    c.floats = Math.max(c.floats, CALM.up * much);
+    c.rise = Math.max(c.rise, CALM.rise * much);
+  }
+  if (rules >= Rules.Surer && c.kind === Kind.Volley) c.tops = Math.max(CALM.volley.top, z + CALM.volley.over);
   if (p.racket) {
     // A big sweet spot forgives. It cannot make an easy ball easier.
     const left = 1 - p.racket.sweet;
@@ -1011,8 +1026,42 @@ function signed(c: Contact, { ball, net }: Flair): number {
   }
 }
 
+/**
+ * What good players do with a ball that is difficult, but not crazy (Jesse: "Level 0 players should be way better accuracy on a bit difficult balls [...] on strong volleys the spread was across the entire field. Like on some crazy volleys that
+ * are hard and not where I am standing, I get it. But on just good volleys, the spread should be a bit lower. It is just that the balls should be a bit higher over the net, so it can easily be punished"): they don't go for more than there is
+ * in it, and keep it under control by giving it height.
+ *
+ * Of the trouble between `from` and `to` only `keep` counts for where the ball goes, and of what a crazy ball has on top of that `beyond`. What a harder swing or a lot of slice costs on top of the ball itself stays what it was. Instead it goes up to `up` metres higher over the net every time,
+ * and `rise` more now and then, both in full at `to`. A reflex on a ball of up to `loose.from` m/s is `loose.less` more accurate, and one on a ball of `loose.to` not at all. Whoever is as `green` as this has none of it yet, and a level 0 all.
+ * From the third strong ball in a row on (`WORN`) they are too late for it, and the share `worn` is gone.
+ *
+ * And a volley stays a volley ("they were kind of looking like lobs instead of volleys. Like that should not happen"): `volley.up` and `volley.rise` are the most that one goes higher over the net than it was meant, and none gets higher
+ * than `volley.top` metres, or than `volley.over` above the racket for one that is hit up there.
+ */
+export const CALM = {
+  from: 1.5, to: 9, keep: 0.42, beyond: 0.15, up: 0.4, rise: 0.55, green: 0.7, worn: 0.5,
+  loose: { less: 0.35, from: 15, to: 25 },
+  volley: { up: 0.6, rise: 1, top: 2.7, over: 0.8 },
+};
+/** The balls that it goes for: the ones that they play from the back, and volleys. A hard smash stays as hard as it is. */
+const calms = (c: Contact): boolean => !c.smashed && (c.kind === Kind.Volley || c.kind === Kind.Ground || c.kind === Kind.Glass);
+/** What is left of the trouble `t`. */
+function calmed(t: number, calm: number): number {
+  const { from, to, keep, beyond } = CALM;
+  return t <= from ? t : t - calm * ((Math.min(t, to) - from) * (1 - keep) + Math.max(0, t - to) * (1 - beyond));
+}
+
 /** The trouble a ball gives for one particular shot. 1 is a training ball. */
-export const troubleFor = (c: Contact, { spec, absorb, through, cut, drive }: Pick<Stroke, 'spec' | 'absorb' | 'through' | 'cut' | 'drive'>): number =>
+export function troubleFor(c: Contact, s: Pick<Stroke, 'spec' | 'absorb' | 'through' | 'cut' | 'drive'>): number {
+  const all = allTrouble(c, s);
+  // A lob has all the height that there is already, and a boast first has to find their own glass.
+  if (c.calm === 0 || s.spec.name === 'lob' || s.spec.name === 'boast' || s.spec.name === 'sidewall') return all;
+  // What a harder swing or more slice costs on top of that is their own choice, and that still costs as much.
+  const ball = allTrouble(c, { spec: s.spec, absorb: s.absorb, through: 0, cut: 0, drive: 0 });
+  return calmed(ball, c.calm) * (all / ball);
+}
+/** All of the trouble of a ball, also what they keep under control. */
+export const allTrouble = (c: Contact, { spec, absorb, through, cut, drive }: Pick<Stroke, 'spec' | 'absorb' | 'through' | 'cut' | 'drive'>): number =>
   c.trouble *
   (spec.name === 'lob' ? 1 : paid(c.eased, through)) *
   // Swinging at a hard ball with everything there is.
@@ -1046,6 +1095,8 @@ export interface Spread {
   dip: number;
   /** See `Stroke.most`. */
   most: number;
+  /** See `Stroke.tops`. */
+  tops: number;
 }
 
 /**
@@ -1082,7 +1133,7 @@ export function turnOf(c: Pick<Contact, 'x' | 'y' | 'vx' | 'vy'>, tx: number, ty
   return Math.max(0, Math.min(1.5, (Math.acos(Math.max(-1, Math.min(1, cos))) / DEG - from) / (to - from)));
 }
 
-export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'wobble' | 'most' | 'rough'> = PLAINLY): Spread {
+export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'wobble' | 'most' | 'rough' | 'tops'> = PLAINLY): Spread {
   // Past a certain point a worse ball leads to a worse swing, not to a random one.
   const f = factor < 2.6 ? factor : 2.6 + (factor - 2.6) * 0.4;
   out.speed = SPEED_SIGMA * f * s.rough[0];
@@ -1091,9 +1142,10 @@ export function spreadOf(factor: number, out: Spread, s: Pick<Stroke, 'dip' | 'w
   out.spin = SPIN_SIGMA * f * s.wobble;
   out.dip = s.dip;
   out.most = s.most;
+  out.tops = s.tops;
   return out;
 }
-const PLAINLY = { dip: 0, wobble: 1, most: Infinity, rough: FINE };
+const PLAINLY = { dip: 0, wobble: 1, most: Infinity, rough: FINE, tops: Infinity };
 
 /** The same on the backhand in points from before `Rules.Unaided`: only for a bajada, and for every ball the same. */
 const HIGH_BACKHAND = 0.78;
@@ -1266,12 +1318,13 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
 /** A ball that goes off the own side glass first may not float higher than this after a few strong volleys in a row (see `WORN`), or it only gets to the wire above that glass. */
 const UNDER_THE_FENCE = 0.8;
 /** How many metres higher over the net this stroke goes every time: see `Contact.floats`. */
-export const floatOf = (c: Contact, s: Stroke): number => (s.apex > 0 ? 0 : s.spec.name === 'sidewall' && c.worn > 0 ? Math.min(c.floats, UNDER_THE_FENCE) : c.floats);
+export const floatOf = (c: Contact, s: Stroke): number =>
+  s.apex > 0 ? 0 : s.tops < Infinity ? Math.min(c.floats, CALM.volley.up) : s.spec.name === 'sidewall' && c.worn > 0 ? Math.min(c.floats, UNDER_THE_FENCE) : c.floats;
 /** How much higher over the net than it was meant this stroke comes up, in metres, for a standard normal draw. */
 export const comesUp = (c: Contact, s: Stroke, luck: number): number => {
   const soft = Math.max(s.gentle, s.spec.name === 'ground' || s.spec.name === 'return' ? CRAFT.pressed.drive : 0);
   const rise = c.pressed > 0 && c.kind !== Kind.Outside ? Math.max(c.rise, CRAFT.pressed.up * c.pressed * soft) : c.rise;
-  return rise === 0 || s.apex > 0 ? 0 : Math.min(HIGHEST_RISE, floatOf(c, s) + rise * (1 - CRAFT.rise.through * s.through) * Math.max(0, luck));
+  return rise === 0 || s.apex > 0 ? 0 : Math.min(s.tops < Infinity ? CALM.volley.rise : HIGHEST_RISE, floatOf(c, s) + rise * (1 - CRAFT.rise.through * s.through) * Math.max(0, luck));
 };
 /** How many metres further than it was meant this ball comes down, for a standard normal draw: a lob off a ball that keeps coming falls short, and a soft ball goes long. See `CRAFT.pressed`. */
 export const strays = (c: Contact, s: Stroke, luck: number): number =>
@@ -1404,6 +1457,7 @@ export function perturb(l: Launch, s: Spread, eSpeed: number, eLift: number, eAi
   l.vx = h * Math.sin(aim);
   l.vy = h * Math.cos(aim);
   l.vz = speed * Math.sin(lift);
+  if (s.tops < Infinity) l.vz = Math.min(l.vz, Math.sqrt(2 * G * Math.max(0, s.tops - l.z)));
   const k = Math.max(0, 1 + s.spin * eSpin);
   l.wx *= k;
   l.wy *= k;

@@ -171,7 +171,7 @@ describe('a ball from outside the court', () => {
         const ch: Choice = { contact: Kind.Outside, shot: name, risk: 'normal', power: 0, spin: 0, tx, ty, px: NaN, py: NaN };
         const real = previewShot(r, ch).chanceIn;
         const s = strokeOf(r.ctx.seats[r.hitter]!.skills, ch, newStroke());
-        off.push(estimateIn(c, tx, ty, flightTime(c, s, tx, ty), spreadOf(spreadFactor(s, c, 0), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity }, s), s.top * s.spin) - real);
+        off.push(estimateIn(c, tx, ty, flightTime(c, s, tx, ty), spreadOf(spreadFactor(s, c, 0), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity, tops: Infinity }, s), s.top * s.spin) - real);
       }
     }
     const mean = off.reduce((a, b) => a + b, 0) / off.length;

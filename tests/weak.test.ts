@@ -113,6 +113,7 @@ describe('how often it comes back', () => {
     const r = m.startPoint();
     r.play(decide(r, newChoice()));
     const c = r.contacts.find((k) => k.ok && k.kind !== Kind.Serve)!;
+    c.calm = 0;
     const { skills } = r.ctx.seats[r.hitter]!;
     const drive = (power: number) => strokeOf(skills, { shot: 'ground', risk: 'normal', power, spin: 0 }, newStroke());
     const usual = drive(0);

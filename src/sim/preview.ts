@@ -87,7 +87,7 @@ const nominal = newLaunch();
 const varied = newLaunch();
 /** What is meant with this much luck: see `LUCK`. */
 const lucky = newLaunch();
-const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity };
+const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity, tops: Infinity };
 const trial = new Flight();
 const stroke = newStroke();
 const rng = new Rng();
