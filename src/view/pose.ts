@@ -722,12 +722,13 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
 const WEIGHT = 0.24;
 /** Seconds from a hit from which the hips begin to do that, and in which all of it comes: on the ball they are exactly where the stroke wants them. */
 const FREES = { from: 0.1, time: 0.25 } as const;
-/** How much the hips go from one foot over the other: not in a stroke, because there the ball says where they are. */
+/** How much the hips go from one foot over the other: not in a stroke or for a ball that they pick up, because there the ball says where they are. */
 function shifts(f: Figure, p: Puppet, a: Cue): Cue {
   const { balance } = p;
   const { path } = a;
   const size = f.dims.hipY / LEG;
-  const free = (u: number): number => a.swings.reduce((least, s) => Math.min(least, smooth((Math.abs(a.t + u - s.t) - (a.t + u > s.t && s.falls ? TUMBLE_LASTS - 0.3 : s.lunge || s.dive || s.swings || goesBetween(s) ? 0.6 : FREES.from)) / FREES.time)), 1);
+  const upright = 1 - (a.does?.stoop ?? 0);
+  const free = (u: number): number => a.swings.reduce((least, s) => Math.min(least, smooth((Math.abs(a.t + u - s.t) - (a.t + u > s.t && s.falls ? TUMBLE_LASTS - 0.3 : s.lunge || s.dive || s.swings || goesBetween(s) ? 0.6 : FREES.from)) / FREES.time)), upright);
   if (path && p.feet && p.flow) {
     balance.step(p.dt, { path: (u) => { const { x, z } = path(u); return { x: a.x + x, z: a.z + z }; }, weight: p.weight, feet: p.feet, free, size });
   } else balance.reset();
