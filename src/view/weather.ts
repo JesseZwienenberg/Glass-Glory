@@ -23,10 +23,12 @@ const LEAVES = 34;
 const ROOM = { x: 9, y: 9, z: 27 };
 
 /** What is overhead: nothing to see, or the sky. */
+/** The trees of an autumn in the Netherlands. */
+const WOOD: readonly [[number, number, number], [number, number, number]] = [[0.075, 0.1, 0.03], [0.23, 0.15, 0.04]];
 export type Sky = 'roof' | 'night' | 'day';
 
 export interface Weather {
-  set(e: Evening, sky: Sky): void;
+  set(e: Evening, sky: Sky, horizon?: readonly [string, string]): void;
   /** In the scene, in m/s. It turns around when the players change ends. */
   wind(x: number, z: number): void;
   /** The players have changed ends, so we look at the other half of the sky. */
@@ -45,6 +47,8 @@ export function buildWeather(scene: THREE.Scene): Weather {
   const uWind = { value: new THREE.Vector2() };
   const uDamp = { value: 0 };
   const uDay = { value: 0 };
+  /** What grows along the horizon by day. */
+  const uWoods = { value: WOOD.map((c) => new THREE.Color(...c)) };
   /** From 1 while the ball flies to 0.35 while I aim: the court comes first then. Leaves are gone. */
   const uShow = { value: 1 };
   const group = new THREE.Group();
@@ -58,10 +62,10 @@ export function buildWeather(scene: THREE.Scene): Weather {
 
   // Sky: stars and a moon, or clouds, above the trees behind the club.
   const sky = new THREE.Mesh(new THREE.SphereGeometry(75, 24, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { uDamp, uDay, uCalm: shared.uCalm, uChill: shared.uChill },
+    side: THREE.BackSide, depthWrite: false, uniforms: { uDamp, uDay, uWoods, uCalm: shared.uCalm, uChill: shared.uChill },
     vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */ `
-      uniform float uDamp, uDay, uCalm; uniform vec3 uChill; varying vec3 vD;
+      uniform float uDamp, uDay, uCalm; uniform vec3 uChill; uniform vec3 uWoods[2]; varying vec3 vD;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float soft(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -87,7 +91,7 @@ export function buildWeather(scene: THREE.Scene): Weather {
           c *= 1.0 - 0.3 * uDamp;
         }
         // Far trees: black at night, all colours of autumn by day.
-        vec3 wood = mix(vec3(0.075, 0.100, 0.030), vec3(0.230, 0.150, 0.040), soft(vec2(a * 14.0, d.y * 40.0))) * (0.7 + 2.0 * d.y) * (1.0 - 0.35 * uDamp);
+        vec3 wood = mix(uWoods[0], uWoods[1], soft(vec2(a * 14.0, d.y * 40.0))) * (0.7 + 2.0 * d.y) * (1.0 - 0.35 * uDamp);
         c = mix(uDay > 0.5 ? wood : vec3(0.004, 0.010, 0.020), c, smoothstep(trees, trees + 0.006, d.y));
         gl_FragColor = vec4(c, 1.0);
         ${CALM_GLSL}
@@ -200,8 +204,9 @@ export function buildWeather(scene: THREE.Scene): Weather {
   };
   show();
   return {
-    set(e, kind) {
+    set(e, kind, horizon) {
       now = e;
+      uWoods.value.forEach((c, i) => (horizon ? c.set(horizon[i]!) : c.setRGB(...WOOD[i]!)));
       above = kind;
       uDamp.value = e.indoor ? 0 : e.damp;
       uDay.value = kind === 'day' ? 1 : 0;

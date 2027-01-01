@@ -81,9 +81,11 @@ const ASIDE = 0.85;
 /** How much higher good players get to a smash that comes back over the net than to any other ball: see `LEAP` in the engine. */
 const LEAPS = 0.4;
 /** Metres from the net and beside the ball in which somebody taps the net, how fast they may still go, and how many seconds after the ball has flown over them. */
-const TAPS = { deep: 1.9, wide: 2.5, fast: 2.5, late: 0.34 } as const;
+const TAPS = { deep: 1.9, wide: 2.5, fast: 2.5, late: 0.38 } as const;
 /** Metres under the top of the net where the middle of the racket hits it: all of the head is under the tape. */
-const IN_NET = 0.25;
+const IN_NET = 0.27;
+/** And how much later or earlier, and higher or lower, one tap is than the other. */
+const NOT_ALIKE = { late: 0.07, high: 0.02 } as const;
 /** Metres before the net that they are under a ball which comes from behind when they can still see it. */
 const UNDER = 0.3;
 
@@ -143,10 +145,12 @@ function comesHome(p: Passing, over: number): Try | null {
     return { u, how: 'jump', ball, at: { x: inside(me.x + beside, HALF_WIDTH), y: me.y + dy, z: top }, short, much: 0, home: true, knows: 0 };
   }
   if (!p.masters || Math.abs(dx) > TAPS.wide) return null;
-  const then = u + TAPS.late;
+  // Every ball is another one, so how far they were short serves as the dice.
+  const dice = (by: number): number => ((short * by) % 1) * 2 - 1;
+  const then = u + TAPS.late + NOT_ALIKE.late * dice(97);
   const stands = p.me(then);
   if (Math.abs(stands.y) > TAPS.deep || Math.hypot(stands.vx, stands.vy) > TAPS.fast) return null;
-  return { u: then, how: 'tap', ball, at: { x: stands.x, y: 0, z: netHeight(stands.x) - IN_NET }, short, much: 0, home: true, knows: 0 };
+  return { u: then, how: 'tap', ball, at: { x: stands.x, y: 0, z: netHeight(stands.x) - IN_NET + NOT_ALIKE.high * dice(61) }, short, much: 0, home: true, knows: 0 };
 }
 
 /** Seconds before and after that moment in which the ball doesn't go through the racket either. */

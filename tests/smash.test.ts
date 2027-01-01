@@ -206,9 +206,9 @@ describe('the list', () => {
 });
 
 test('says that a kick can also come home, to strong players close to the net who have time for it', () => {
-  const share = (level: number, near: number, far: number): number => {
+  const share = (level: number, near: number, far: number, points = 300): number => {
     let [n, home] = [0, 0];
-    for (const { r, at } of smashes(level, 300, true)) {
+    for (const { r, at } of smashes(level, points, true)) {
       const c = r.contacts[at]!;
       if (Math.abs(c.y) < near || Math.abs(c.y) > far || c.unready > 0.3 || c.walls > 0) continue;
       n++;

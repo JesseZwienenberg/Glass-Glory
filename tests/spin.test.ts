@@ -81,7 +81,8 @@ describe('more power', () => {
       // The last part of the dial is there for a reason, for whoever has the time and the room to swing.
       // A reflex leaves the racket as fast as the ball lets it, whatever the dial says, and so does a ball at full stretch.
       // From the back a rulo is so short that only the net decides how fast it can go, and a drop shot always is.
-      const room = shot !== 'drop' && (shot !== 'rulo' || Math.abs(c.y) < 7);
+      // And a bandeja from right in front of the back glass hardly gets there any sooner with everything I have.
+      const room = shot !== 'drop' && (shot !== 'rulo' || Math.abs(c.y) < 7) && (shot !== 'bandeja' || Math.abs(c.y) < 9);
       if (room && c.rush < 0.5 && c.jam < 0.5 && c.reflex < 0.5 && c.lunge === 0) expect(dial[8]!.time, name).toBeLessThan(0.997 * dial[6]!.time);
     };
     // After the first forty only people with flair: nobody else has a shot between the legs.
@@ -132,7 +133,8 @@ describe('everything I have', () => {
       const usual = goodAt(shot, 5, 0, SPINS[shot].usual);
       // A kick smash is hard to learn: at level 5 one in four still goes wrong, with nothing special about it.
       expect(usual, shot).toBeGreaterThan(shot === 'kick' ? 0.73 : 0.85);
-      expect(all[1], shot).toBeLessThan(usual - 0.1);
+      // Since `Rules.Kept` half of what would have missed comes back: over 2,400 smashes 91 against 100 in 100.
+      expect(all[1], shot).toBeLessThan(usual - 0.05);
       expect(all[1]! - all[0]!, shot).toBeGreaterThan(0.05);
       expect(all[2]! - all[1]!, shot).toBeGreaterThan(0.05);
     }

@@ -126,7 +126,8 @@ describe('a point that is clearly over before the ball is dead', () => {
     expect(chased.length).toBeGreaterThan(8);
     for (const f of letGo) {
       const s = f.strokes.at(-1)!;
-      expect(fiveOf(f)!.glad).toBeLessThan(s.at + s.path.out!.t + 0.25);
+      // A bit later when somebody still reached for it on its way out.
+      expect(fiveOf(f)!.glad).toBeLessThan(s.at + s.path.out!.t + 0.35);
       expect(runsOut(f)).toBeLessThan(0.1);
       for (const seat of [0, 1, 2, 3]) expect(place(f, seat, f.over!.at, spot).out ?? false).toBe(false);
     }
@@ -220,7 +221,7 @@ test('only the hand without the racket closes, and nothing else', () => {
 
 test('a ball that clearly flies out is nobody\'s any more, and I have nothing left to call', () => {
   let n = 0;
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+  for (let seed = 1; seed <= 24; seed++) {
     const s = new Session(newSave(setupFor(seed, 1), 0));
     for (;;) {
       s.skip();
