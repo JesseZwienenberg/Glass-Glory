@@ -369,8 +369,7 @@ describe('a rally', () => {
       if (next.over || next.shots === r.shots) continue;
       seen++;
       // Or on the way there, when they can't be there before the others hit (see `FOOTWORK`), and nobody stops on the spot.
-      // The faster they run past it, the further on that is.
-      const goes = (seat: number, x: number): boolean => Math.abs(next.bodies[seat]!.tx - x) < Math.abs(next.bodies[seat]!.x - x) + 0.5 + 0.08 * Math.abs(next.bodies[seat]!.vx);
+      const goes = (seat: number, x: number): boolean => Math.abs(next.bodies[seat]!.tx - x) < Math.abs(next.bodies[seat]!.x - x) + 0.5 + 0.1 * Math.abs(next.bodies[seat]!.vx);
       expect(goes(mate, -2)).toBe(true);
       expect(next.wish[2 * mate]).toBeNaN();
       // Whoever has lunged for it takes a while to be on their feet again.

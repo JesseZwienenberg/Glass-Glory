@@ -1,4 +1,6 @@
 /** What a body is doing: its swings as a few poses each, and where it turns and looks. `pose.ts` makes a body of it. */
+import type * as THREE from 'three';
+import { HALF_WIDTH } from '../sim/court.ts';
 import { Kind, type Contact } from '../sim/contact.ts';
 import { tapAim } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
@@ -388,9 +390,15 @@ const AT_FEET = 0.4;
  * really went, when that is known.
  */
 export const across = (c: Contact, left: boolean, goes = 0): boolean => (goes || tapAim(c)[0] - c.x) > 0 === c.y > 0 !== left;
+/**
+ * A ball that left the court comes off the back glass, so from behind somebody who looks at the net. Beside the court nobody stands like that: they face the ball
+ * with a shoulder to the court, and then it is on their other side.
+ */
+export const facesBall = (c: Contact): boolean => Math.abs(c.x) > HALF_WIDTH;
 /** The swing that goes with a shot, from the ball it is played on, for somebody with the racket in the right hand or in the `left` one. */
 export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null, left = false, goes = 0): SwingKind {
   if (trick === 'under' || trick === 'tweener' || trick === 'front' || trick === 'back') return trick;
+  const forehand = c.forehand !== facesBall(c);
   switch (shot) {
     case 'serve': return 'serve';
     case 'smash': return 'overhead';
@@ -401,11 +409,11 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null, left
     case 'tapout': return across(c, left, goes) ? 'fhtap' : shot;
     case 'tweener': case 'front': case 'touch': return shot;
     case 'hook': return c.forehand ? 'hook' : 'bhhook';
-    case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : c.forehand ? 'lob' : 'bhlob';
+    case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : forehand ? 'lob' : 'bhlob';
     case 'volley': case 'block': case 'drop':
-      if (c.kind === Kind.Volley && c.reflex >= NO_SWING && c.z > AT_FEET) return c.forehand ? 'block' : 'bhblock';
-      return c.kind === Kind.Volley ? (c.forehand ? 'vol' : 'bhvol') : c.forehand ? 'fh' : 'bh';
-    default: return c.z < 0.42 ? (c.forehand ? 'dig' : 'bhdig') : c.forehand ? 'fh' : 'bh';
+      if (c.kind === Kind.Volley && c.reflex >= NO_SWING && c.z > AT_FEET) return forehand ? 'block' : 'bhblock';
+      return c.kind === Kind.Volley ? (forehand ? 'vol' : 'bhvol') : forehand ? 'fh' : 'bh';
+    default: return c.z < 0.42 ? (forehand ? 'dig' : 'bhdig') : forehand ? 'fh' : 'bh';
   }
 }
 
@@ -484,8 +492,17 @@ export function stanceFor(seat: number, left: boolean, s: Swing, skill: number):
 
 /** How far somebody turns to the glass beside them for a ball they play off it. */
 const INTO_GLASS = 0.6;
-/** Which way that is, for a ball at this place along the scene's x axis. */
-export const yawFor = (shot: Shot, seat: number, x: number): number => (shot === 'sidewall' ? INTO_GLASS * Math.sign(x) * looks(seat) : 0);
+/**
+ * From beside the court every ball goes back in over the fence or through the gate: whoever plays one is turned to the middle of the other half, so many metres
+ * behind the net, and not to the trees next to it. Further than `most` nobody turns for it, in radians.
+ */
+const BACK_IN = { deep: 2.5, most: 1.4 } as const;
+/** How far somebody is turned from the net at the hit, for a ball at this place in the scene: to the glass beside them, or to the court when they stand outside it. */
+export const yawFor = (shot: Shot | null, seat: number, { x, z }: P2): number => {
+  if (shot === 'sidewall') return INTO_GLASS * Math.sign(x) * looks(seat);
+  const out = Math.abs(x) > HALF_WIDTH ? smooth((Math.abs(x) - HALF_WIDTH) / 0.3) : 0;
+  return out && out * clamp(wrap(Math.atan2(-x, looks(seat) * BACK_IN.deep - z) - baseYaw(seat)), -BACK_IN.most, BACK_IN.most);
+};
 
 /** Everything the body needs to know about this moment. */
 export interface Cue {
@@ -599,6 +616,9 @@ export class Puppet {
   /** How far the chest opens up to what they look at, and how fast that changes. */
   open = 0;
   private opening = 0;
+  /** How much less the shoulders turn away from the ball than their stroke has them, because the head could not see it any more, in radians from the left. */
+  shoulders = 0;
+  private shouldering = 0;
   /** How far the head is bent, down is more. */
   nod = 0;
   /** The head as it is on court, however the body turns under it, and how fast both of these change: it is heavy. */
@@ -606,6 +626,10 @@ export class Puppet {
   private readonly heads = { yaw: 0, pitch: 0 };
   /** Where the elbows stick out, the free arm first, which way the face of the racket looks, and on which side of the handle both wrists are: none of that spins around in one picture. */
   readonly holds: (N3 | null)[] = [null, null, null, null, null];
+  /** On which side of the racket the free hand is, 1 for behind its face and -1 for in front of it, and 0 when that is not known yet. */
+  behind = 0;
+  /** Where that hand is and how it is turned, seen from the racket, and how fast both change. */
+  cradle: { way: 1 | -1; at: N3; by: N3; turn: [number, number, number, number]; spin: N3 } | null = null;
   /** How the free hand is turned in its wrist during a high five, as a quaternion. */
   palm: [number, number, number, number] | null = null;
   /** From 0 to 1: how far the racket is out of the way for a high five. */
@@ -629,6 +653,10 @@ export class Puppet {
   readonly knees: [N3, N3] = [[0.1, 0.5, 0.05], [-0.1, 0.5, 0.05]];
   /** How far a knee opens or closes to make room for a ball that they hit right there, in radians, and how fast that changes: the left one first. */
   readonly opens = [{ is: 0, by: 0 }, { is: 0, by: 0 }];
+  /** Hip, knee and ankle of both legs in the picture before, without what a knee opened. */
+  readonly limbs: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
+  /** How far a foot goes aside to get past the other leg, in metres, and how fast that changes: the left one first. */
+  readonly rounds = [{ x: 0, z: 0, vx: 0, vz: 0 }, { x: 0, z: 0, vx: 0, vz: 0 }];
   /** How far the arms and the trunk are out of the way of a ball that goes by. */
   readonly aways = new Aways();
   /** How far the eyes look past where the head points. */
@@ -736,6 +764,8 @@ export class Puppet {
     this.settle = 0;
     this.goes = [];
     this.holds.fill(null);
+    this.behind = 0;
+    this.cradle = null;
     this.palm = null;
     this.away = 0;
     this.sinks = 0;
@@ -1095,14 +1125,20 @@ export class Puppet {
     const off = Math.hypot(eyes.x - c.x, eyes.z - c.z);
     const look = wrap(to(eyes) - this.turn);
     // A neck turns from where the shoulders are.
-    const mid = (this.left ? -1 : 1) * (this.last?.twist ?? 0);
-    const past = wrap(look - mid);
+    let mid = (this.left ? -1 : 1) * (this.last?.twist ?? 0);
+    let past = wrap(look - mid);
     /** For a ball right behind them, over which shoulder they look: on the side where it will come from when they are going to hit it, and else the one they were looking over. */
     let shoulder = 0;
     if (Math.abs(past) > SIDES) {
       const way = eyes === c.ball && c.comes && c.comes.t > c.t ? comes - (along !== null && this.follow ? this.turn - this.follow.front : wrap(this.turn)) - mid : 0;
       shoulder = Math.abs(way) > SIDES ? Math.sign(way) : (Math.abs(look) > 2.9 && Math.sign(this.gaze - mid)) || Math.sign(look);
     }
+    // Nobody turns away from a ball so far that they can't see it: until the racket goes to it, the shoulders wait for it.
+    const strained = swing && !away && eyes === c.ball && off >= 0.3 ? (shoulder ? shoulder * Math.PI : past) : 0;
+    const waits = Math.sign(strained) * clamp(Math.abs(strained) - STRAINS.from, 0, STRAINS.most) * (1 - smooth((c.t - (swing?.t ?? 0) + STRAINS.until) / STRAINS.time));
+    [this.shoulders, this.shouldering] = this.fresh ? [waits, 0] : springs(this.shoulders, this.shouldering, waits, 16, dt);
+    mid += this.shoulders;
+    past = wrap(look - mid);
     const seen = off < 0.3 ? 0 : mid + (shoulder ? shoulder * NECK : clamp(past, -NECK, NECK));
     const down = -Math.atan2(eyes.y - 1.5, Math.max(0.6, off));
     if (this.fresh) {
@@ -1153,7 +1189,7 @@ export class Puppet {
 /** Radians a second: no head turns faster. */
 const TWISTS = 12;
 /** One picture of a spring that never goes too far, from `is` with speed `by` to `to`: where it is then, and how fast it goes. */
-function springs(is: number, by: number, to: number, quick: number, dt: number): [number, number] {
+export function springs(is: number, by: number, to: number, quick: number, dt: number): [number, number] {
   if (dt <= 0) return [is, by];
   const [y, off] = [quick * dt, is - to];
   const e = Math.exp(-y);
@@ -1229,6 +1265,8 @@ const SETS_OFF = 0.35;
 /** How far hips and legs turn away from the chest to run somewhere. */
 const LEGS = 1.3;
 export const NECK = 1.35;
+/** How far a head turns on the shoulders before these come along, how far they do at the most, in radians, and when they go with the racket after all, in seconds before the hit. */
+const STRAINS = { from: 1.15, most: 1.1, until: 0.36, time: 0.24 } as const;
 /** From how far around a ball is right behind the shoulders. */
 const SIDES = 2.6;
 /** How far the chest opens up to what somebody looks at, for a head that is turned so far: that is how people look over their shoulder. */

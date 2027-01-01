@@ -734,7 +734,7 @@ One line each: what was chosen, and why.
 - **Whoever would still be more than 6 metres from the net at the hit doesn't run in any more** (`Rules.Prompt`): Jesse wrote that they can both stay back when it is clearly too late, and with 6 metres one still runs in behind 7 in 10 short lobs. With 5.6 it was 6 in 10.
 - **Whoever is at the back at the hit doesn't run out of the court for a kick**: that is the same as walking to the net after it, which "can never happen".
 - **A kick that I don't aim myself goes to the side where nobody runs**: they see that on the screen anyway, and the side of the runner won 20 points in 100 less.
-- **When a smash home is over the net again, everybody lets it go**: they ran to where it would have died on their own half, for a ball that was gone.
+- **When a smash home is over the net again, everybody lets it go**: they ran to where it would have died on their own half, for a ball that was gone. Since 1 January that is also so for whoever was on their way to the back of the court, which was one in 300.
 - **Newly trained weights lost again** (`Rules.Prompt`): at level 0 the present ones win 52 points in 100 against them, at the other levels 49 to 50, and new weights for the overheads were no better either (50). All of them stay.
 - **A good volley is answered low, and no longer with a lob or a chiquita** (Jesse, 30 December: "it is difficult to do a good lob or good chiquita after those volleys. And the thing is to then wait on a relatively easy volley to lob or chiquita and walk up"; `Rules.Patient`): how short a lob landed didn't depend on the volley before it at all. A drive is hardly touched, because there has to be something left to wait with.
 - **Such a lob falls short and doesn't get a wider circle**: it is wide enough already off a low ball, and a lob that goes out ends the point at once, while a short one is something to punish.
@@ -968,6 +968,16 @@ One line each: what was chosen, and why.
 - **At level 0 a habit that costs points is weaker** (`HABIT` in `traits.ts`) instead of making up for it with better hands: with every stat near 100 a Stationary still lost 6 points in 100 too many there.
 - **The tap on the net goes by somebody's level and not by their hands** (`MASTERS` in `film.ts`): a Stationary of level 1 has the arm of a level better, so that a level stays an even match, and Jesse wants that tap only at level 0.
 - **Time never makes a ball off the glass harder** (`gauge` in `shots.ts`): with time to spare it became as easy as a normal ball, and for a Glass Whisperer, a Wall or a Stationary that was a step back from what they can do on the run. Only for people with traits, so that old points stay what they were; on who wins it has no effect that can be measured.
+
+## Animations from close by (1 January)
+
+- **Outside the court the picture turns the player around and not the ball** (Jesse: "the movements the players make are very wonky"): the ball always comes off the back glass there, and nobody can hit that while they look at the net. Changing the engine would have changed who wins, for something that is only looks.
+- **So a forehand of the engine is a backhand in the picture out there**: the other way was a body that bends over backwards. The options still say what the engine has, because its chances belong to that side.
+- **At that hit the body may be up to 1.8 m from the engine's place**: with 0.95 m the ball was still behind them in 56 of 121 hits. Nobody sees where the engine has them, and everybody sees a ball behind a back.
+- **The head may turn up to 83 degrees out there** (it was 60): they have to look back at the ball, as people do, and turning the whole body further took the shoulder away from the court.
+- **The racket is fixed in the hand**: with a wrist that is free to go anywhere each pose was easy to make, but the handle came out of the fingers. It costs nothing at the hit, because the arm takes up the difference.
+- **The free hand touches the racket with its fingertips and doesn't close around the throat**: for that its fingers would have to bend by themselves, and real players do both.
+- **The fingers are bent once, by a script, and not at every picture**: the bodies have no bones in their fingers, and the hand hardly changes its grip during a point.
 
 ## The groups of players (31 December)
 

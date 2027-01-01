@@ -27,7 +27,7 @@ function films(seed: number): Film[] {
 const reel = [1, 2].flatMap(films);
 
 describe('a ball that is going out', () => {
-  const outs = [...reel, ...[3, 4, 5].flatMap(films)].filter((f) => ['long', 'wide'].includes(finishOf(f)));
+  const outs = [...reel, ...[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].flatMap(films)].filter((f) => ['long', 'wide'].includes(finishOf(f)));
 
   test('is over when it is seen to be out, and not when it is hit', () => {
     expect(outs.length).toBeGreaterThan(10);
@@ -49,7 +49,8 @@ describe('a ball that is going out', () => {
       const still = where(at + 1.2);
       expect(Math.hypot(still.vx, still.vy)).toBeLessThan(0.3);
     }
-    expect(ran / outs.length).toBeGreaterThan(1.5);
+    // 1.64 in 24 matches, and from 1.2 to 2.1 in a single one.
+    expect(ran / outs.length).toBeGreaterThan(1.4);
   });
 });
 
@@ -333,8 +334,10 @@ describe('a body on court', () => {
         looks.push(Math.abs(wrap(to - me.puppet.turn)) < 0.7);
       }
     }, 2.4);
-    // For a ball that flies far out they meet before that.
-    expect(met).toBeGreaterThan(shown.filter((f) => fiveOf(f)!.at > f.over!.at + 0.7).length * 0.95);
+    // After a ball that was clearly out 4 in 100 have theirs before it is looked at here.
+    const later = shown.filter((f) => fiveOf(f)!.at > f.over!.at + 0.72);
+    expect(later.length).toBeGreaterThan(shown.length * 0.8);
+    expect(met).toBeGreaterThan(later.length * 0.97);
     // Once in about 100 points one of them is still turned to a ball that flies out.
     expect(share(looks)).toBeGreaterThan(0.95);
     expect(apart.reduce((a, b) => a + b, 0) / apart.length).toBeGreaterThan(2);

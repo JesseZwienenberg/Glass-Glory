@@ -25,6 +25,7 @@ const SLOW: Readonly<Record<string, number>> = {
   'aim': 40,
   'rise': 35,
   'takes': 30,
+  'close-up': 30,
   'tries': 40,
   'traits': 30,
   'home': 30,
