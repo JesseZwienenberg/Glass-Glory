@@ -565,6 +565,8 @@ export interface Incoming {
 
 /** The same landing, with the feet closer together or further apart. */
 const wider = (l: Landing, by: number): Landing => ({ ...l, x: l.x * by, next: l.next && { ...l.next, x: l.next.x * by } });
+/** And so many metres further to its own side. */
+const aside = (l: Landing, by: number): Landing => ({ ...l, x: l.x + by, next: l.next && { ...l.next, x: l.next.x + by } });
 
 /** Which way around the chest the racket hand and the free one go, and which way the racket turns, and how many radians that changes in this picture at the most. */
 export interface Sides { r: N3 | null; d: N3 | null; l: N3 | null; most: number }
@@ -922,7 +924,7 @@ export class Puppet {
       habit: habitOf(c.skill, calm, this.manner, this.tired), whose: this.manner.whose.reduce((all, name) => all | whoIs(name), 0), calm, split: next === undefined || this.leapt === next ? null : next + SPLIT_TOP - c.t, sprints: this.sprints,
     });
     if (next !== undefined && this.mover.splits) this.leapt = next;
-    this.flow = this.asThey(this.mover.flow(), calm, Math.hypot(c.vx, c.vz) / this.size, dt);
+    this.flow = this.asThey(this.mover.flow(), calm, Math.hypot(c.vx, c.vz) / this.size, dt, c);
     return by * hand;
   }
 
@@ -937,9 +939,21 @@ export class Puppet {
     return v > from && soon > from && way < most;
   }
 
-  /** The recording, as they would do it: on a walk everybody has their own way. */
-  private asThey({ moment, going }: Flow, calm: number, v: number, dt: number): Flow {
-    if (this.sprinting > 0) moment = { ...moment, pitch: moment.pitch + SPRINT.leans * smooth(this.sprinting) };
+  /** The recording, as they would do it: in a rally like professionals do, and on a walk everybody has their own way. */
+  private asThey({ moment, going }: Flow, calm: number, v: number, dt: number, { skill, z }: Cue): Flow {
+    const sprints = smooth(this.sprinting);
+    if (skill > 0 && calm < 1) {
+      const plays = skill * (1 - calm) * (1 - sprints);
+      const by = RALLIES.wide * plays * mix(1, RALLIES.deep, smooth((Math.abs(z) - RALLIES.net[0]) / RALLIES.net[1])) * (1 - smooth((v - RALLIES.slow) / (RALLIES.fast - RALLIES.slow)));
+      const [a, b] = moment.feet;
+      moment = {
+        ...moment, hip: mix(moment.hip, RALLIES.low + RALLIES.bobs * (moment.hip - RALLIES.low), plays),
+        pitch: moment.pitch + RALLIES.leans * plays * (1 - smooth((moment.pitch - RALLIES.bent[0]) / RALLIES.bent[1])),
+        feet: [{ ...a, x: a.x + by }, { ...b, x: b.x - by }],
+      };
+      going = { root: going.root, feet: [aside(going.feet[0], by), aside(going.feet[1], -by)] };
+    }
+    if (sprints > 0) moment = { ...moment, pitch: moment.pitch + SPRINT.leans * sprints };
     if (calm <= 0.01) return { moment, going };
     wayOf(this.manner.walks, this.tired, this.mover.round, smooth((v - 0.25) / 0.7), this.wayTo);
     const soon = this.fresh ? 1 : 1 - Math.exp(-12 * dt);
@@ -1262,6 +1276,13 @@ const BEFORE_GLASS = 0.6;
  * after a smash or through the gate and on any other one, with how far the way may be from where they look at the `most`, in radians. `takes`: seconds until all of it is there, `leans`: how far they lean forward, in radians, for which the people who were recorded at one pace had no reason.
  */
 const SPRINT = { starts: { from: [2, 4], most: 0.7 }, stops: { from: [1.5, 3], most: 1.1 }, ahead: 0.3, takes: 0.25, leans: 0.28 } as const;
+/**
+ * What professionals do between their strokes in a rally on television, and the people who were recorded don't, because they waited for a serve: see "How they wait in a rally" in
+ * `docs/ARCHITECTURE.md`. They lean further forward by `leans` radians, also on the way, unless they are `bent` already (from there, and all the way so much later). Each foot stands further
+ * to its own side: `wide` metres at the net and `deep` as much at the back (from there, and so many metres on), less for whoever goes faster than `slow` m/s and nothing at `fast`. And they
+ * stay low: the hips go up and down `bobs` as much around `low`, as a part of how high they are when they stand up.
+ */
+const RALLIES = { leans: 0.26, bent: [0.4, 0.45], wide: 0.09, deep: 0.4, net: [4.5, 2], slow: 1.2, fast: 4.5, low: 0.93, bobs: 0.5 } as const;
 /** Seconds after which the way of a run says over which shoulder they turn to go there. */
 const FURTHER = 0.7;
 /** Radians: further than this somebody turns the other way around, behind the back. */
