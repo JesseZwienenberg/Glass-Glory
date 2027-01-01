@@ -7,7 +7,7 @@
 import { place, tryOf, type Film, type Next, type Path } from '../match/film.ts';
 import { HALF_WIDTH, facing, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
-import { bringOf, doneAt, errandOf, leavesAt, liesAt, type Bring, type Errand } from './bring.ts';
+import { SLOWLY, bringOf, doneAt, errandOf, leavesAt, liesAt, type Bring, type Errand } from './bring.ts';
 import { pastPost } from './dash.ts';
 import { fiveOf } from './five.ts';
 import { clear } from './gate.ts';
@@ -309,6 +309,16 @@ export function pauseAfter(film: Film): Pause | null {
     had.then = then;
     return had.pause;
   }
+  const pause = planned(film, -AGAIN.sooner);
+  known.set(next, { pause, then, lies });
+  return pause;
+}
+
+/** They hope to be at the ball this much sooner than it looks. When it still rolls and they turn out to be more than `late` seconds too late for it, they go to where it is by then, up to `most` seconds later. */
+const AGAIN = { sooner: 0.3, late: 0.05, most: 1.5 } as const;
+/** The walk itself. `late`: so many seconds later than it looks they are at the ball. */
+function planned(film: Film, late: number): Pause {
+  const { over, next } = film as Film & { over: NonNullable<Film['over']>; next: Next };
   const five = fiveOf(film)!;
   const side = outOf(film);
   const wins = (seat: number): boolean => over.winner === teamOf(seat);
@@ -325,7 +335,7 @@ export function pauseAfter(film: Film): Pause | null {
     const is = out || Math.abs(x) < HALF_WIDTH ? { x, z: -y } : clear({ x, z: -y }, false, facing(teamOf(seat)));
     return { ...is, vx: vx * k, vz: -vy * k, out };
   };
-  const errand = errandOf(film, (seat) => ({ ...startOf(seat, ready(seat)), at: ready(seat), yaw: baseYaw(seat) + (wins(seat) ? five.pair[seat % 2]!.turn : 0) }));
+  const errand = errandOf(film, (seat) => ({ ...startOf(seat, ready(seat)), at: ready(seat), yaw: baseYaw(seat) + (wins(seat) ? five.pair[seat % 2]!.turn : 0) }), (metres) => walks(metres) + late);
   // Whoever stands nearest to the way out goes first, and to the end of the bench. But not whoever fetches the ball.
   const nearest = [0, 2].map((a) => {
     const x = (seat: number): number => (seat === errand?.seat ? -9 : place(film, seat, over.at + 0.6, spot).x * side);
@@ -370,10 +380,13 @@ export function pauseAfter(film: Film): Pause | null {
     if (!next.change) return { start, from, via: roundMate(via, { x: mate.x, z: -mate.y }, end), pace: pace(start, via) };
     return { start, from, via, pace: pace(start, via) };
   }));
-  const pause = { walk, bring: errand && broughtOn(errand, walk) };
-  known.set(next, { pause, then, lies });
-  return pause;
+  const bring = errand && broughtOn(errand, walk);
+  const longer = bring && bring.rolls > SLOWLY ? bring.touches - bring.rests : 0;
+  return longer > AGAIN.late && late < AGAIN.most ? planned(film, late + longer) : { walk, bring };
 }
+/** How fast they go to the ball, and how many seconds that takes them. */
+const fetchesAt = (metres: number): number => clamp(metres / FETCH, PACE[0], FETCHES);
+const walks = (metres: number): number => metres / fetchesAt(metres) + (fetchesAt(metres) * (1 / SETS_OFF + 1 / HALTS)) / 2;
 
 /** How fast they go back from the ball. */
 const homeFor = (hurry: number) => (at: P2, on: readonly P2[]): number => Math.min(clamp(wayOf(at, on) / RETURN, PACE[0], RETURNS) * hurry, FETCHES);
@@ -382,7 +395,7 @@ const homeFor = (hurry: number) => (at: P2, on: readonly P2[]): number => Math.m
 function fetching(e: Errand, start: Step, from: number, gate: readonly P2[], on: readonly P2[], pace: (at: P2, on: readonly P2[]) => number, hurry = 1): Way {
   const to = [...gate, e.stand];
   const then = pace(e.stand, on);
-  e.pace ??= clamp(wayOf(start, to) / FETCH, PACE[0], FETCHES);
+  e.pace ??= fetchesAt(wayOf(start, to));
   let done = Infinity;
   return {
     start, from, via: [...to, ...on], pace: Math.min(e.pace * hurry, FETCHES),
