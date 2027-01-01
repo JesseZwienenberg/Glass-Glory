@@ -369,6 +369,9 @@ export class Troupe {
         return { x: by.x + to.x - late.x, z: by.z + to.z - late.z };
       };
       c.strolls = walk !== null && walk.turned(seat, t);
+      // Until they have the ball they look out for it.
+      c.starts = seat === serverOf(film) && t < (film.strokes[0]?.at ?? Infinity) && !(bring?.flight?.to === seat && t < bring.flight.there);
+      c.shoulder = (film.over ? film.next?.server : serverOf(film)) === seat ? shoulderOf(seat, left, bring) : 0;
       const strolling = walk === null ? 0 : walk === after ? smooth((t - after.begins(seat)) / 0.6) : 1 - smooth((t - walk.ends(seat) + 0.7) / 0.7);
       // For a high five the racket hangs down as well, and it stays down when the next film takes over.
       const carry = Math.max(strolling, five && mine ? smooth((t - five.glad) / 0.5) : 0);
@@ -419,7 +422,7 @@ export class Troupe {
       c.mood = film.over && !mine ? (after ? smooth((t - after.begins(seat)) / 0.9) : 0) - 1 : 0;
       c.endAt = film.over ? film.over.at + 0.35 : Infinity;
       c.ball = loose;
-      const does = bring && handling(bring, seat, t, c, { s: a.puppet.size, left, ball: loose });
+      const does = bring && handling(bring, seat, t, c, { s: a.puppet.size, left, ball: loose, turn: a.puppet.wound });
       a.stoop = cut ? (does?.stoop ?? 0) : a.stoop + clamp((does?.stoop ?? 0) - a.stoop, -BENDS * dt, BENDS * dt);
       a.way = does?.way ?? a.way;
       a.full = cut ? (does?.full ?? 0) : a.full + clamp((does?.full ?? 0) - a.full, -BENDS * dt, BENDS * dt);
@@ -546,6 +549,16 @@ interface Near extends Swing {
   missed?: boolean;
 }
 
+/**
+ * Over which shoulder the next server would rather turn around: where the ball comes from when somebody gives it to them, and otherwise the one of the racket. Then they turn
+ * back to the net the other way, and the wind-up of the serve doesn't go on in the same direction.
+ */
+function shoulderOf(seat: number, left: boolean, bring: Bring | null): number {
+  const from = bring?.flight?.to === seat ? wrap(bring.flight.yaw + Math.PI - baseYaw(seat)) : 0;
+  return Math.abs(from) > FROM_SIDE ? Math.sign(from) : left ? 1 : -1;
+}
+/** From this many radians on a ball comes from the side, and nobody can catch it turned to the other one. */
+const FROM_SIDE = 0.9;
 /** Who serves in the first point of a film. */
 const serverOf = (film: Film): number => film.strokes[0]?.hitter ?? film.pending?.hitter ?? -1;
 

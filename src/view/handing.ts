@@ -81,8 +81,8 @@ function fromWalls(ball: P2, wrist: P3): P3 {
   return { x: wrist.x - Math.sign(ball.x) * near(HALF_WIDTH - Math.abs(ball.x)), y: wrist.y, z: wrist.z + end * (near(Math.abs(ball.z)) - near(HALF_LENGTH - Math.abs(ball.z))) };
 }
 
-/** `me` is where somebody is and how fast they go, `s` how big they are, `left` whether they play with the left hand, and `ball` where the ball is. */
-export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: number; vz: number }, { s, left, ball }: { s: number; left: boolean; ball: P3 }): Handling | null {
+/** `me` is where somebody is and how fast they go, `s` how big they are, `left` whether they play with the left hand, `ball` where the ball is, and `turn` how far around from the net they are turned. */
+export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: number; vz: number }, { s, left, ball, turn }: { s: number; left: boolean; ball: P3; turn: number }): Handling | null {
   const { flight } = b;
   const hand = left ? -1 : 1;
   const base = baseYaw(seat);
@@ -96,7 +96,10 @@ export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: numbe
   /** As far to somebody as they have to turn, when they are on their way somewhere else. */
   const turned = (yaw: number, most: number): number => {
     const goes = Math.hypot(me.vx, me.vz) > 0.5 ? Math.atan2(me.vx, me.vz) : yaw;
-    return wrap(yaw + clamp(wrap(goes - yaw), -most, most) - base);
+    const off = wrap(goes - yaw);
+    // When that is behind them, they come from the side to which they are turned, and don't go on around.
+    const side = Math.abs(off) > Math.PI / 2 ? Math.sign(turn - wrap(yaw - base)) * Math.abs(off) : off;
+    return wrap(yaw + clamp(side, -most, most) - base);
   };
 
   if (seat === b.seat) {
