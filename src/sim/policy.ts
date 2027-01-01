@@ -12,6 +12,7 @@ import { insight, lookAtBall, lookAtOption } from './insight.ts';
 import { foreseeReply, reply, soft, type Arc } from './reply.ts';
 import { Rng, hash } from './rng.ts';
 import {
+  HARD_FLAT,
   RISK_SPECS,
   SERVE_TARGETS,
   AIM_SIGMA,
@@ -570,7 +571,7 @@ function firstLook(r: Rally, ch: Choice): number {
  * would do: a boast off the own side glass is for when there is nothing better (`sidewall`), and a high ball that they have the time for close to the net is one to smash (`hammer`, up to where `ON_IT` says), and hard (`full`),
  * and an easy volley at the net is not one to let go by for the glass (`leaves`).
  */
-export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.12, sidewall: 0.05, hammer: 0.08, full: 1, leaves: 0.06, punch: 0.08 };
+export const SHARP = { noise: 0.015, sight: 0.95, look: 1, within: 0.12, sidewall: 0.05, hammer: 0.08, full: 1, leaves: 0.06, punch: 0.08, flat: { by: 0.06, near: 2.8, far: 3.8 } };
 const mateSpot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 /** Has `insight.ts` look at a ball, after `foresee` for the same moment. */
 function watch(r: Rally, c: Contact): void {
@@ -595,10 +596,15 @@ export function notice(r: Rally, ch: Choice): boolean {
   return true;
 }
 
+/** How much this is a ball to smash flat and hard, see `SHARP.flat`: 1 for somebody who is ready for it really close to the net. */
+function flatFor(r: Rally, c: Contact): number {
+  return c.kind === Kind.Overhead && r.ctx.rules >= Rules.Bullet ? (1 - c.unready) * (1 - between(Math.abs(c.y), SHARP.flat.near, SHARP.flat.far)) : 0;
+}
 /** What somebody would rather do or not do than what wins the most, see `SHARP`. */
 function rather(r: Rally, c: Contact, spec: ShotSpec, power: number): number {
   let by = spec === SHOT_SPECS.sidewall ? -SHARP.sidewall : 0;
   if (c.kind === Kind.Overhead && HAMMERS.includes(spec.name)) by += SHARP.hammer * (nobodyBack ? FAKE.hammer : 1) * (1 + SHARP.full * power) * (1 - c.unready) * (1 - between(Math.abs(c.y), ON_IT.near, ON_IT.far));
+  if (spec === SHOT_SPECS.smash) by += SHARP.flat.by * (2 * Math.min(1, power) - 1) * flatFor(r, c);
   if (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High) by -= SHARP.leaves * easyOf(r);
   if (spec === SHOT_SPECS.volley && c.kind === Kind.Volley) by += SHARP.punch * power * easyOf(r);
   if (stroke.lent > 0) by += spunHome(stroke);
@@ -843,6 +849,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         const idea = ideas[n]!;
         // Whoever knows only one way to hit has one kind of volley.
         if (only !== undefined && n > 0) break;
+        if (idea === HARD_FLAT && flatFor(r, c) < 0.5) continue;
         strokeAt(seat.skills, only !== undefined ? { ...idea, power: only } : manner ? { ...idea, spin: spinOf(manner, idea.shot, idea.spin!) } : idea, c, stroke);
         const strain = strainOf(r, seat, 0);
         const taste = seat.taste[idea.as.id]! + shotNoise[idea.as.id]! + moment;

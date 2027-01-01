@@ -91,8 +91,10 @@ describe('where a ball may go', () => {
     expect(side.bounced).toBe(true);
     expect(side.end).toBe(End.LeftCourt);
     expect(losesPoint(side.end)).toBe(false);
-    // It takes topspin to climb the glass: without it the same ball stays in.
-    expect(hit(ball).end).toBe(End.SecondBounce);
+    // It takes topspin to climb the glass: without it the same ball stays in, unless it is as fast as this one (`Rules.Bullet`).
+    expect(hit(through([0, -2.5, 2.8], [2.8, 7, 0.033], 0.3)).end).toBe(End.SecondBounce);
+    expect(simulate(new Flight(), { ...vacuum, drives: false }, 0, ball, new Rng(1)).end).toBe(End.SecondBounce);
+    expect(hit(ball).end).toBe(End.LeftCourt);
   });
 
   test('a ball with topspin that bounces in and flies back over the net wins the point too, and a flat one does not', () => {
