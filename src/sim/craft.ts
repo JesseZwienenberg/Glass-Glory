@@ -219,9 +219,11 @@ export const Rules = {
   Measured: 93,
   /** And a pair at the net stays there when their own smash comes back off the glass, unless the others can hit it down: see `COMES_UP` in `rally.ts`. */
   Braves: 94,
+  /** The first pane of the side glass is glass to the top, as on the courts of today: see `sideGlassHeight` in `court.ts`. */
+  Clear: 102,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Braves;
+export const NOW: Rules = Rules.Clear;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
