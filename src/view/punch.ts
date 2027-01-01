@@ -80,28 +80,34 @@ export function volleyOf(contact: Key, side: 1 | -1, to: P2, punch: number, chop
   const hips = contact.hips ?? 0;
   /** A soft volley with slice is a shorter one. */
   const full = Math.max(punch, mix(0.55, 1, punch) * chop);
+  const above = clamp(y + RISES, 1.18, Math.max(side > 0 ? 1.62 : 1.58, y + 0.1));
   const back: N3 = side > 0
-    ? [Math.min(x * 0.55 - mix(0.2, 0.04, chop), -0.3) - 0.1 * way.x, mix(mix(y, 1.3, 0.35) + 0.1, clamp(y + RISES, 1.18, 1.62), chop), z - 0.46 * mix(1, 0.8, chop) * full]
-    : [Math.max(x * 0.6 + 0.16, 0.24) - 0.1 * way.x, mix(mix(y, 1.24, 0.35) + 0.08, clamp(y + RISES, 1.18, 1.58), chop), z - 0.36 * mix(1, 0.85, chop) * full];
+    ? [Math.min(x * 0.55 - mix(0.2, 0.04, chop), -0.3) - 0.1 * way.x, mix(mix(y, 1.3, 0.35) + 0.1, above, chop), z - 0.46 * mix(1, 0.8, chop) * full]
+    : [Math.max(x * 0.6 + 0.16, 0.24) - 0.1 * way.x, mix(mix(y, 1.24, 0.35) + 0.08, above, chop), z - 0.36 * mix(1, 0.85, chop) * full];
   /** How far the hand can go down after the ball. */
   const down = clamp(y - 0.42, 0.05, FALLS + 0.6 * Math.max(0, y - 1.2));
   const on: N3 = [x + 0.34 * way.x * mix(1, 0.7, chop) + side * 0.12, mix(mix(y, 1.15, 0.2) - 0.03, y - down, chop), z + 0.3 * way.z * mix(1, 0.75, chop)];
   const ends: N3 = [side * mix(0.08, -0.1, chop) + 0.2 * way.x, mix(mix(y, 1.15, 0.7), clamp(y - down - 0.04, 0.62, 1), chop), 0.52];
   const free: N3 = side > 0 ? [0.2, 1.28, 0.46] : [0.36, 1.3, 0.1];
+  /** And where the free one is by then. In a chop it has hardly any time to get there, so at the ball it is halfway. */
+  const away: N3 = side > 0 ? [0.38, 1.12, 0.12] : [0.58, 1.12, -0.24];
+  const between = (a: N3, b: N3, k: number): N3 => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
+  const lets = between(contact.l, side > 0 ? [0.28, 1.22, 0.32] : [0.46, 1.22, 0.05], chop);
+  const aside = between(lets, away, mix(1, 0.35, chop));
   const low = contact.low + 0.05 * chop;
   return {
     prep: [{
       ...contact, u: mix(-0.16, -0.14, chop), r: back, d: [mix(-0.28, -0.2, chop) * side, mix(0.82, 0.95, chop), mix(-0.5, -0.24, chop)], l: free, hold: side > 0 ? 0 : 1,
       twist: clamp(contact.twist + 0.75 * turn * full, -1.45, 1.45), hips: hips + 0.35 * turn * full, low: contact.low, pitch: contact.pitch * 0.6, flat: OPENS.before * chop,
     }],
-    hit: { ...contact, flat: OPENS.at * chop },
+    hit: { ...contact, l: lets, flat: OPENS.at * chop },
     after: [
       {
-        ...contact, u: mix(0.1, 0.09, chop), r: on, d: [mix(0.1 * side + 0.5 * way.x, -0.5 * side + 0.3 * way.x, chop), mix(0.42, -0.12, chop), 0.85], l: side > 0 ? [0.38, 1.12, 0.12] : [0.58, 1.12, -0.24], hold: 0,
+        ...contact, u: mix(0.1, 0.09 * Math.max(1, down / FALLS) ** 0.6, chop), r: on, d: [mix(0.1 * side + 0.5 * way.x, -0.5 * side + 0.3 * way.x, chop), mix(0.42, -0.12, chop), 0.85], l: aside, hold: 0,
         twist: contact.twist - 0.4 * turn * full, hips: hips - 0.22 * turn * full, pitch: contact.pitch + 0.08, low, flat: OPENS.after * chop,
       },
       {
-        ...contact, u: mix(0.26, 0.3, chop), r: ends, d: [mix(0.35, -0.12, chop) * side, mix(0.62, 0.22, chop), mix(0.62, 0.9, chop)], l: side > 0 ? [0.36, 1.08, 0.1] : [0.5, 1.08, -0.1], hold: 0,
+        ...contact, u: mix(0.26, CHOPPED, chop), r: ends, d: [mix(0.35, -0.12, chop) * side, mix(0.62, 0.22, chop), mix(0.62, 0.9, chop)], l: side > 0 ? [0.36, 1.08, 0.1] : [0.5, 1.08, -0.1], hold: 0,
         twist: contact.twist - 0.6 * turn * full, hips: hips - 0.3 * turn * full, pitch: contact.pitch, low, flat: OPENS.after * chop,
       },
     ],
@@ -110,5 +116,7 @@ export function volleyOf(contact: Key, side: 1 | -1, to: P2, punch: number, chop
 /** Metres that the hand is above where it meets the ball before a chop, and how far it goes down after it: further for a high ball, or the racket ends in front of the face. */
 const RISES = 0.28;
 const FALLS = 0.32;
+/** Seconds after the ball at which a chop has ended. */
+export const CHOPPED = 0.3;
 /** How far the face of the racket opens up to the sky in a chop: 1 is flat. */
 const OPENS = { before: 0.2, at: 0.26, after: 0.42 } as const;
