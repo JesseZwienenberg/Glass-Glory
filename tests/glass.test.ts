@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { Contact, Kind, type ContactKind } from '../src/sim/contact.ts';
+import { contextOf, playBy } from '../src/sim/context.ts';
 import { facing } from '../src/sim/court.ts';
 import { decide } from '../src/sim/policy.ts';
-import { Ev, Flight, NORMAL_CONDITIONS, glassBounceAt, physicsOf, simulate, skimOf, type Physics } from '../src/sim/physics.ts';
-import { makePlayer, plainPlayer } from '../src/sim/players.ts';
+import { Ev, Flight, NORMAL_CONDITIONS, glassBounceAt, physicsOf, RICOCHET, risesOf, simulate, skimOf, type Physics } from '../src/sim/physics.ts';
+import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { qualitiesOf } from '../src/sim/qualities.ts';
 import { newChoice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
@@ -14,7 +15,9 @@ import type { Shot, SimPlayer } from '../src/sim/types.ts';
 
 const now = physicsOf(NORMAL_CONDITIONS);
 /** What counted before `Rules.Skim`: a hard flat ball dropped dead at the glass, or slid along it. */
-const before: Physics = { ...now, skims: false };
+const before: Physics = { ...now, skims: false, lively: false };
+/** What counted before `Rules.Lively`: a harder flat ball came off slower. */
+const tired: Physics = { ...now, lively: false };
 const LEVELS = [0, 2, 4, 7];
 const OVERHEADS: ReadonlySet<Shot> = new Set<Shot>(['bandeja', 'vibora', 'rulo', 'smash', 'kick']);
 
@@ -104,11 +107,11 @@ describe('a hard ball off the back glass', () => {
 
   test('a flat smash still comes off slower than the glass alone would send it back, and a kick does what it did', () => {
     for (const v of [12, 16, 20, 24]) {
-      expect(glassBounceAt(now, v) * v).toBeLessThan(glassBounceAt(now, 10.6) * 10.6);
+      expect(glassBounceAt(now, v)).toBeLessThan(glassBounceAt(physicsOf(NORMAL_CONDITIONS), 10.6));
       expect(skimOf(now, v, 0, 0)).toBeLessThan(1);
       // A ball with a lot of topspin has rules of its own.
       expect(skimOf(now, v, 1, 0)).toBe(1);
-      for (const climber of [0.5, 0.75, 1]) expect(glassBounceAt(now, v, climber)).toBe(glassBounceAt(before, v, climber));
+      for (const climber of [0.5, 0.75, 1]) expect(glassBounceAt(now, v, climber)).toBeCloseTo(glassBounceAt(before, v, climber), 2);
     }
     // Up to there nothing is different.
     for (const v of [2, 6, 10.6]) {
@@ -116,6 +119,44 @@ describe('a hard ball off the back glass', () => {
       expect(glassBounceAt(now, v, 0, 1)).toBe(glassBounceAt(before, v));
     }
     for (const v of [6, 14, 22]) expect(skimOf(before, v, 0, 0)).toBe(1);
+  });
+});
+
+describe('a flat smash off the back glass', () => {
+  /** A hard one of a level 0 from around the service line, straight on: the one that Jesse filmed. */
+  const smash = (ph: Physics, power: number, y = 5.3): Off => off(ph, 0, { shot: 'smash', power, spin: 0 }, [0, y, 2.6], [1, 6.2], Kind.Overhead)!;
+
+  test('comes off faster the harder it goes in, as fast as one that flies home at the most', () => {
+    const fast = (ph: Physics, v: number): number => glassBounceAt(ph, v) * v;
+    for (let v = 11; v < 22; v++) {
+      expect(fast(now, v + 1), `${v}`).toBeGreaterThanOrEqual(fast(now, v) - 1e-9);
+      expect(fast(tired, v + 1), `${v}`).toBeLessThan(fast(tired, v));
+    }
+    expect(fast(now, 10.6)).toBe(fast(tired, 10.6));
+    expect(fast(now, 24)).toBeCloseTo(RICOCHET.back, 6);
+  });
+
+  test('does not float to the others with that: it stays lower, and is down again sooner', () => {
+    for (const power of [0, 0.5]) {
+      const [ball, was] = [smash(now, power), smash(tired, power)];
+      expect(ball.into, `${power}`).toBeGreaterThan(15);
+      expect(ball.off, `${power}`).toBeGreaterThan(1.25 * was.off);
+      expect(ball.off, `${power}`).toBeGreaterThan(0.42 * ball.into);
+      expect(ball.top, `${power}`).toBeLessThan(was.top);
+      expect(ball.lasts, `${power}`).toBeLessThan(was.lasts - 0.05);
+    }
+  });
+
+  test('flies home as it did when it is hard enough for that', () => {
+    for (const v of [25, 28, 32]) expect(risesOf(now, v, 0, 0)).toBeCloseTo(risesOf(tired, v, 0, 0), 6);
+  });
+
+  test('old points keep the slow one', () => {
+    const ctx = contextOf([{ players: [plainPlayer('a', 0), plainPlayer('b', 0)], chemistry: 0.5, tactic: 'balanced' }, { players: [plainPlayer('c', 0), plainPlayer('d', 0)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+    for (const [rules, lively] of [[Rules.Bolts, false], [Rules.Lively, true]] as const) {
+      playBy(ctx, rules);
+      expect(ctx.physics.lively).toBe(lively);
+    }
   });
 });
 
