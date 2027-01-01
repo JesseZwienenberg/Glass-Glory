@@ -24,6 +24,6 @@ describe('what the graphics card calculates', () => {
     // Everything that reads the picture of the court looks at it with this first.
     const post = files.find(([f]) => f === 'post.ts')![1];
     const reads = [...post.matchAll(/vec3 (\w) = (?:texture2D|texelFetch)\(map, (?!vUv\).rgb \*).*\n?.*valid\(\1\)/g)];
-    expect(reads.length).toBe(3);
+    expect(reads.length).toBe(4);
   });
 });

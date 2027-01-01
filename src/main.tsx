@@ -9,6 +9,7 @@ import { book, loadBook } from './app/book.ts';
 import { leavePuzzles, task } from './app/puzzles.ts';
 import { exhibition, leaveExhibition, watchMatch } from './app/exhibition.ts';
 import { career, goCareer, goSlots, leaveCareer, loadSlots, lookAtCareer, bench } from './app/career.ts';
+import { arena } from './app/front.ts';
 import { stayAwake } from './app/awake.ts';
 import { callLet } from './app/let.ts';
 import { LAYER, watchBack } from './app/back.ts';
@@ -151,7 +152,8 @@ async function boot(): Promise<void> {
     feed: (seat: number, x: number, y: number, speed: number) => onCourt.peek() && knock(seat, x, y, speed),
     quality: (level: number) => change({ found: level }),
   });
-  const court = computed(() => settings.value.court);
+  // The front page goes from arena to arena, and every other page is where I like to play.
+  const court = computed(() => (screen.value === 'home' && arena.value) || settings.value.court);
   effect(() => d.place(court.value));
   const outfit = computed(() => settings.value.outfit);
   effect(() => {

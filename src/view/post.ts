@@ -1,4 +1,4 @@
-/** One small post chain: bloom from bright parts, or a tilt-shift blur, plus grading. */
+/** One small post chain: bloom from bright parts, or a tilt-shift blur, plus grading. And the look of a film for the front page: `cinema`. */
 import * as THREE from 'three';
 
 /** What makes a place look like itself. */
@@ -20,7 +20,88 @@ export const VALID = /* glsl */ `
   bool valid(vec3 c) { return all(lessThan(floatBitsToUint(c) & uvec3(0x7fffffffu), uvec3(0x42800000u))); }
 `;
 
+/** How a film is shot: metres to what is sharp, and how quickly the rest gets blurred; 0 keeps everything sharp. */
+export interface Lens { focus: number; aperture: number }
+
+/** Points that are looked at around every point of a blurred background, and how far away they are at the most, as a part of the height. */
+const TAPS = 28;
+const BLUR = 0.018;
+/** And how much grain a film has. */
+const GRAIN = 0.028;
+
+/**
+ * What a film camera adds. The background is blurred by how far it is from what is sharp, and whatever is sharp never spreads over it. Lamps
+ * leave a line of light to either side, and dark is a little blue where light is a little warm.
+ */
+const CINEMA = {
+  head: /* glsl */ `
+      uniform sampler2D depth; uniform vec2 range, size; uniform float focus, aperture;
+      float away(vec2 p) { float d = texture2D(depth, p).r * 2.0 - 1.0; return 2.0 * range.x * range.y / (range.y + range.x - d * (range.y - range.x)); }
+      float soft(float z) { return clamp(aperture * abs(1.0 / focus - 1.0 / z) - 0.1, 0.0, 1.0); }`,
+  blur: /* glsl */ `
+        if (aperture > 0.0) {
+          float z = away(vUv), own = soft(z), n = 1.0;
+          for (int i = 1; i < ${TAPS}; i++) {
+            float r = sqrt(float(i) / ${TAPS}.0), turn = float(i) * 2.39996;
+            vec2 p = vUv + vec2(cos(turn) * size.y / size.x, sin(turn)) * r * ${BLUR};
+            vec3 d = texture2D(map, p).rgb;
+            if (!valid(d)) continue;
+            float there = away(p), k = soft(there);
+            float counts = smoothstep(r - 0.12, r + 0.02, there < z ? k : min(k, own));
+            c += min(d, vec3(6.0)) * counts;
+            n += counts;
+          }
+          c /= n;
+        }`,
+  flare: /* glsl */ `
+        vec3 line = vec3(0.0);
+        float jump = hash(gl_FragCoord.xy) - 0.5;
+        for (int i = -16; i <= 16; i++) { float x = (float(i) + jump) / 16.5; line += texture2D(a, vUv + vec2(x * 0.33, 0.0)).rgb * (1.0 - abs(x)); }
+        c += line / 16.5 * vec3(0.2, 0.36, 0.78);`,
+  tone: /* glsl */ `
+        float light = dot(c, vec3(0.3, 0.59, 0.11));
+        c = mix(vec3(light), c, 0.94) * mix(vec3(0.84, 0.98, 1.1), vec3(1.08, 1.0, 0.9), smoothstep(0.05, 0.7, light));
+        c = clamp(c, 0.0, 1.0);
+        c = mix(c, c * c * (3.0 - 2.0 * c), 0.45);`,
+};
+
 const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+/** The last step: everything together, with the colours of the place. */
+const mixer = (film: boolean): string => /* glsl */ `
+      uniform sampler2D map, a, b; uniform float bloom, exposure, vignette, grain, aspect; uniform vec4 tilt; uniform vec3 lift; varying vec2 vUv;${VALID}
+      vec3 film(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+${film ? CINEMA.head : ''}
+      void main() {
+        // Exactly this point: between two points, a bad one would shine through in the one next to it.
+        ivec2 last = textureSize(map, 0) - 1, at = min(ivec2(gl_FragCoord.xy), last);
+        vec3 c = texelFetch(map, at, 0).rgb;
+        if (!valid(c)) {
+          // Such a point looks like the ones around it.
+          float n = 0.0;
+          c = vec3(0.0);
+          for (int i = 0; i < 9; i++) {
+            vec3 d = texelFetch(map, clamp(at + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), last), 0).rgb;
+            if (valid(d)) { c += d; n += 1.0; }
+          }
+          c /= max(n, 1.0);
+        }
+${film ? CINEMA.blur : ''}
+        vec3 s = texture2D(a, vUv).rgb;
+        vec3 w = texture2D(b, vUv).rgb;
+        float t = max(smoothstep(tilt.x, tilt.x - tilt.z, vUv.y), smoothstep(tilt.y, tilt.y + tilt.z, vUv.y)) * tilt.w;
+        c = mix(c, mix(s, w, t * 0.6), smoothstep(0.0, 0.35, t));
+        c += (s * 0.55 + w * 0.75) * bloom;
+${film ? CINEMA.flare : ''}
+        vec2 q = (vUv - 0.5) * vec2(mix(1.0, aspect, 0.4), 1.0);
+        c *= 1.0 - vignette * smoothstep(0.25, 0.95, length(q) * 1.45);
+        c = film(c * exposure + lift * 0.02);
+${film ? CINEMA.tone : ''}
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+        gl_FragColor.rgb += (hash(gl_FragCoord.xy) - 0.5) * grain;
+      }`;
 
 export class Post {
   readonly target: THREE.WebGLRenderTarget;
@@ -31,8 +112,13 @@ export class Post {
   private readonly down: THREE.ShaderMaterial;
   private readonly blur: THREE.ShaderMaterial;
   private readonly mix: THREE.ShaderMaterial;
+  /** Only there while a film is shown, because it needs to know how far away everything is. */
+  private film: { target: THREE.WebGLRenderTarget; mix: THREE.ShaderMaterial } | null = null;
+  readonly lens: Lens = { focus: 5, aperture: 0 };
   private readonly o: PostOptions;
   soft = true;
+  /** Whether what is out of focus in a film is blurred: that is the most work of all of it. */
+  blurs = true;
 
   constructor(o: PostOptions) {
     this.o = o;
@@ -57,43 +143,43 @@ export class Post {
         c += (texture2D(map, vUv + step * 3.231).rgb + texture2D(map, vUv - step * 3.231).rgb) * 0.0703;
         gl_FragColor = vec4(c, 1.0);
       }`);
-    this.mix = mat({
-      map: { value: null }, a: { value: null }, b: { value: null }, bloom: { value: o.bloom }, exposure: { value: o.exposure },
-      tilt: { value: new THREE.Vector4(o.tilt?.low ?? -9, o.tilt?.high ?? 9, o.tilt?.soft ?? 1, 0) },
-      vignette: { value: o.vignette }, grain: { value: o.grain }, lift: { value: new THREE.Color(o.lift) }, aspect: { value: 1 },
-    }, /* glsl */ `
-      uniform sampler2D map, a, b; uniform float bloom, exposure, vignette, grain, aspect; uniform vec4 tilt; uniform vec3 lift; varying vec2 vUv;${VALID}
-      vec3 film(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-      void main() {
-        // Exactly this point: between two points, a bad one would shine through in the one next to it.
-        ivec2 last = textureSize(map, 0) - 1, at = min(ivec2(gl_FragCoord.xy), last);
-        vec3 c = texelFetch(map, at, 0).rgb;
-        if (!valid(c)) {
-          // Such a point looks like the ones around it.
-          float n = 0.0;
-          c = vec3(0.0);
-          for (int i = 0; i < 9; i++) {
-            vec3 d = texelFetch(map, clamp(at + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), last), 0).rgb;
-            if (valid(d)) { c += d; n += 1.0; }
-          }
-          c /= max(n, 1.0);
-        }
-        vec3 s = texture2D(a, vUv).rgb;
-        vec3 w = texture2D(b, vUv).rgb;
-        float t = max(smoothstep(tilt.x, tilt.x - tilt.z, vUv.y), smoothstep(tilt.y, tilt.y + tilt.z, vUv.y)) * tilt.w;
-        c = mix(c, mix(s, w, t * 0.6), smoothstep(0.0, 0.35, t));
-        c += (s * 0.55 + w * 0.75) * bloom;
-        vec2 q = (vUv - 0.5) * vec2(mix(1.0, aspect, 0.4), 1.0);
-        c *= 1.0 - vignette * smoothstep(0.25, 0.95, length(q) * 1.45);
-        c = film(c * exposure + lift * 0.02);
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-        gl_FragColor.rgb += (hash(gl_FragCoord.xy) - 0.5) * grain;
-      }`);
+    this.mix = mat({ ...this.looks(o) }, mixer(false));
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mix);
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
+  }
+
+  private looks(o: PostOptions): Record<string, THREE.IUniform> {
+    return {
+      map: { value: null }, a: { value: null }, b: { value: null }, bloom: { value: o.bloom }, exposure: { value: o.exposure },
+      tilt: { value: new THREE.Vector4(o.tilt?.low ?? -9, o.tilt?.high ?? 9, o.tilt?.soft ?? 1, 0) },
+      vignette: { value: o.vignette }, grain: { value: o.grain }, lift: { value: new THREE.Color(o.lift) }, aspect: { value: 1 },
+    };
+  }
+
+  /** The look of a film from now on, or that of the game again. */
+  cinema(on: boolean): void {
+    if (on === (this.film !== null)) return;
+    if (!on) {
+      this.film!.target.depthTexture!.dispose();
+      this.film!.target.dispose();
+      this.film!.mix.dispose();
+      this.film = null;
+      return;
+    }
+    const { width, height } = this.target;
+    const depthTexture = new THREE.DepthTexture(width, height, THREE.UnsignedInt248Type);
+    depthTexture.format = THREE.DepthStencilFormat;
+    const target = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true, depthTexture });
+    const own = this.looks(this.o);
+    // The colours of the place go on as they are.
+    for (const k of ['bloom', 'vignette', 'exposure', 'lift', 'aspect', 'tilt'] as const) own[k] = this.mix.uniforms[k]!;
+    own.grain = { value: GRAIN };
+    const mix = new THREE.ShaderMaterial({
+      uniforms: { ...own, depth: { value: depthTexture }, range: { value: new THREE.Vector2(0.3, 160) }, size: { value: new THREE.Vector2(width, height) }, focus: { value: 5 }, aperture: { value: 0 } },
+      vertexShader: VERT, fragmentShader: mixer(true), depthTest: false, depthWrite: false,
+    });
+    this.film = { target, mix };
   }
 
   grade(g: Grade): void {
@@ -106,6 +192,8 @@ export class Post {
 
   size(w: number, h: number): void {
     this.target.setSize(w, h);
+    this.film?.target.setSize(w, h);
+    (this.film?.mix.uniforms.size!.value as THREE.Vector2 | undefined)?.set(w, h);
     this.small.forEach((t, i) => t.setSize(Math.max(1, Math.ceil(w / (i < 2 ? 4 : 12))), Math.max(1, Math.ceil(h / (i < 2 ? 4 : 12)))));
     this.mix.uniforms.aspect!.value = w / h;
   }
@@ -116,8 +204,10 @@ export class Post {
     r.render(this.scene, this.cam);
   }
 
-  render(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, tilt: number): void {
-    r.setRenderTarget(this.target);
+  render(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, tilt: number): void {
+    const target = this.film?.target ?? this.target;
+    const mix = this.film?.mix ?? this.mix;
+    r.setRenderTarget(target);
     r.clear();
     r.render(scene, camera);
     const [a, a2, b, b2] = this.small as [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget, THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
@@ -132,12 +222,18 @@ export class Post {
         this.pass(r, this.blur, dst);
       }
     };
-    soften(this.target, a, a2, this.o.threshold);
+    soften(target, a, a2, this.o.threshold);
     soften(a, b, b2, 0);
-    this.mix.uniforms.map!.value = this.target.texture;
-    this.mix.uniforms.a!.value = a.texture;
-    this.mix.uniforms.b!.value = b.texture;
-    (this.mix.uniforms.tilt!.value as THREE.Vector4).w = this.soft && this.o.tilt ? tilt : 0;
-    this.pass(r, this.mix, null);
+    mix.uniforms.map!.value = target.texture;
+    mix.uniforms.a!.value = a.texture;
+    mix.uniforms.b!.value = b.texture;
+    (mix.uniforms.tilt!.value as THREE.Vector4).w = this.soft && this.o.tilt ? tilt : 0;
+    if (this.film) {
+      const u = mix.uniforms;
+      (u.range!.value as THREE.Vector2).set(camera.near, camera.far);
+      u.focus!.value = Math.max(0.1, this.lens.focus);
+      u.aperture!.value = this.blurs ? this.lens.aperture : 0;
+    }
+    this.pass(r, mix, null);
   }
 }

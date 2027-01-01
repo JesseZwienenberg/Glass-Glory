@@ -20,6 +20,7 @@ import { Session, newSave, unpackChoice, type SessionSave } from '../match/sessi
 import { Director } from '../view/director.ts';
 import type { Look } from '../view/figure.ts';
 import { callThem, joins, looksBy, matePerson, rivalsBy, titleToKeep } from './people.ts';
+import { attract as highlights } from './front.ts';
 import { Play } from './play.ts';
 import { remember } from './book.ts';
 import { lab } from './lab.ts';
@@ -352,24 +353,11 @@ export async function resume(): Promise<void> {
   }
 }
 
-/** Behind the front page two pairs just keep playing. */
+/** Behind the front page there is one highlight after the other, see `front.ts`. */
 export function attract(): void {
-  const d = theDirector();
-  const r = rivalsOf(pick.value.rivals);
-  const setup = friendly(r, MY_USUAL, 'balanced', (Date.now() / 1000) | 0);
-  castFor(setup, ME);
-  const s = new Session(newSave(setup, ME));
-  let films = s.watch();
-  const next = (): void => {
-    if (!films.length) films = s.watch();
-    const film = films.shift();
-    if (!film) return attract();
-    d.roll(film, { from: -d.approach(film, 0, true), speed: 0.9, linger: 1.4, lift: 0.13 });
-  };
-  d.on = { ...d.on, freeze: undefined, over: undefined, drag: undefined, end: next };
-  d.setTags([]);
-  d.view = 'behind';
-  next();
+  // Those people wear what they have on, whatever I choose for myself.
+  again = () => {};
+  highlights(theDirector(), () => screen.value === 'home');
 }
 
 /** Puts away the match of a host, which has its own copy. */
