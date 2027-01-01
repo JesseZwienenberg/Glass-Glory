@@ -969,5 +969,6 @@ One line each: what was chosen, and why.
 - **What makes it win is the glass and not only the speed** (`RICOCHET`): a faster ball that still dropped down in front of the glass won hardly more. So a hard flat one comes off it a little lower than a kick, and still goes over whoever runs in. It is no faster than that off the glass, or it would fly into the smasher's own back glass, which Jesse said "should almost never happen" (31 December).
 - **Only from close to the net**, by how fast it still is when it gets there. So nobody has to be told where it works, and further back a kick is still the better one.
 - **The best are nudged towards it** (`SHARP.flat`): a kick from there wins as much, and then they would go on choosing that. Jesse wants to see flat ones.
-- **On my screen it stands ready within 3 metres of the net**, where a kick home did. Both win 95 points in 100 or more at level 0, and it is what Jesse wants to see there.
+- **On my screen it stands ready within 3 metres of the net**, where a kick home did. It wins 92 to 98 points in 100 there at level 0 and a kick home 99, and it is what Jesse wants to see there.
 - **A foot that is late in a sprint gets a fixed place to come down** (`LATE` in `feet.ts`): once in 30,000 steps it ran along with the body for more than a second and never touched the ground.
+- **Three tests about rare moments look at more of them** (somebody runs in for a smash, a low ball in the net, how often a backliner is at the net): other points are played now, and over thousands of them all three are the same as before.
