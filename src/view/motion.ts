@@ -227,16 +227,8 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo' | Between>, Swinging> = {
       { u: 0.3, r: [0.04, 1.52, 0.52], d: [0.02, 0.25, 0.95], l: [0.4, 1.15, -0.1], twist: 0.35, pitch: 0.2, low: 0.02 },
     ],
   },
-  // No stroke at all: the ball is too good. The racket drops beside the leg and swings into the net like a pendulum, with its face. What comes after it follows from where that is: `tapOn`.
-  tap: {
-    prep: [
-      // Down on the side of the arm: in front of them the net is too close for that.
-      { u: -0.46, r: [-0.34, 1.02, 0.14], d: [-0.8, 0.12, 0.1], l: [0.25, 1, 0.18], twist: -0.12, pitch: 0.1, low: 0.05 },
-      { u: -0.3, r: [-0.37, 0.93, 0.12], d: [-0.32, -0.92, -0.2], l: [0.27, 0.95, 0.12], twist: -0.16, pitch: 0.14, low: 0.05 },
-    ],
-    hit: { d: [-0.2, -0.88, 0.42], l: [0.28, 0.92, 0.04], twist: 0.12, pitch: 0.27, low: 0.06 },
-    after: [],
-  },
+  // No stroke at all: the ball is too good. How they stand beside the net decides what it looks like: `tapSwing`.
+  tap: { prep: [], hit: { d: [0, -1, 0], l: [0, 1, 0], twist: 0, pitch: 0, low: 0 }, after: [] },
   // On the wrong side, so the arm goes around the back instead of across the body.
   back: {
     prep: [
@@ -333,15 +325,36 @@ export interface Swing {
   from?: number;
 }
 
+/**
+ * Whoever taps the net doesn't face it: they stand beside it, looking after the ball. `yaw` is how far they are turned to the left of it, for somebody who holds the racket in
+ * the right hand. Turned to the left the net is beside the racket, and turned to the right the arm goes across in front of them, like a backhand.
+ * This says where a place is for them: `along` the net to the left of somebody who faces it, and so far `off` in the direction of it.
+ */
+const besideNet = (yaw: number, along: number, off: number): P2 => ({ x: along * Math.cos(yaw) - off * Math.sin(yaw), z: along * Math.sin(yaw) + off * Math.cos(yaw) });
+/** Where the middle of the racket is then when it hits the net, seen from the body. */
+export const tapAt = (yaw: number): P2 => besideNet(yaw, -0.27 * Math.cos(yaw) + (yaw > 0 ? 0.1 : 0.22) * Math.sin(yaw), 0.51);
+/** The racket beside the leg, where it hangs before and after it. */
+const HANGS: Omit<Key, 'u'> = { r: [-0.3, 0.87, 0.08], d: [-0.1, -0.97, 0.16], l: [0.26, 0.9, 0.08], twist: 0, pitch: 0.04, low: 0.02 };
+/** A flick of an arm that hangs down: back a little, and into the net with the face of the racket. */
+export function tapSwing(yaw: number): Swinging {
+  const way = besideNet(yaw, 0, yaw > 0 ? 0.47 : 0.6);
+  const hit = { d: [way.x, -0.86, way.z] as N3, low: 0.02 };
+  return yaw > 0
+    ? { prep: [{ u: -0.42, ...HANGS }, { u: -0.2, ...HANGS, r: [-0.33, 0.9, -0.08], d: [-0.16, -0.92, -0.34], twist: -0.14 }], hit: { ...hit, l: [0.25, 0.93, 0.1], twist: -0.06, pitch: 0.09, tilt: -0.1 }, after: [] }
+    : { prep: [{ u: -0.54, ...HANGS }, { u: -0.34, ...HANGS, r: [-0.26, 0.9, 0.18], d: [-0.16, -0.97, 0.16], twist: 0 }], hit: { ...hit, l: [0.3, 0.95, -0.06], twist: 0.42, pitch: 0.16 }, after: [] };
+}
 /** The net gives, so the racket goes on into it, comes along with it when it swings back (`giveAt`), and then falls back out of it to beside the leg. */
-export const tapOn = (contact: Key): Key[] => [
-  { ...contact, u: 0.06, r: [contact.r[0], contact.r[1], contact.r[2] + 0.07], pitch: contact.pitch + 0.07 },
-  { ...contact, u: 0.14, r: [contact.r[0], contact.r[1], contact.r[2] + 0.035], pitch: contact.pitch + 0.03 },
-  { ...contact, u: 0.34, r: [contact.r[0] - 0.04, contact.r[1] + 0.02, contact.r[2] - 0.2], d: [-0.25, -0.95, 0.12], twist: 0, pitch: 0.18, low: 0.05 },
-  ...[0.55, 1].map((u): Key => ({ ...contact, u, r: [-0.34, 0.86, 0.1], d: [-0.12, -0.97, 0.2], l: [0.27, 0.9, 0.06], twist: 0, pitch: 0.05, low: 0.02 })),
-];
-/** Seconds after the tap until nothing of it is left: for 1 second the racket hangs beside the leg, and then it comes up again bit by bit. */
-export const TAP_LASTS = 1.5;
+export function tapOn(contact: Key, yaw: number): Key[] {
+  const into = (u: number, far: number, more: Partial<Key> = {}): Key => {
+    const by = besideNet(yaw, 0, far);
+    return { ...contact, u, r: [contact.r[0] + by.x, contact.r[1], contact.r[2] + by.z], ...more };
+  };
+  return [into(0.06, 0.085), into(0.14, 0.05), into(0.3, -0.16, { d: [-0.2, -0.96, 0.14], twist: contact.twist / 2, pitch: 0.06 }), { ...contact, u: 0.5, ...HANGS, tilt: 0 }];
+}
+/** Seconds after the tap until nothing of it is left: by then the arms swing along with their steps again. */
+export const TAP_LASTS = 1;
+/** Seconds after it from which on they turn away: the racket is in the net for that long. */
+const TAP_HOLDS = 0.1;
 
 /** Seconds from the top at which an arm goes up in a jump for a ball that they don't get. The arm is up before they are at the top, and still up there when they come down again. It is made of the block of a high ball. */
 export const JUMPS_UP = -0.28;
@@ -418,7 +431,7 @@ const OFFSET: Record<SwingKind, P2> = {
   touch: { x: 0.02, z: 0.52 },
   hook: { x: -0.26, z: 0.84 },
   bhhook: { x: 0.2, z: 0.84 },
-  tap: { x: -0.27, z: 0.6 },
+  tap: { x: -0.27, z: 0.51 },
 };
 /** Played with the back to the net. */
 export const AWAY: ReadonlySet<SwingKind> = new Set<SwingKind>(['boast', 'bhboast', 'tweener']);
@@ -450,7 +463,7 @@ export function further({ x, z }: P2, far = 0): P2 {
 export function stanceFor(seat: number, left: boolean, s: Swing, skill: number): P2 {
   if (s.dive) return divesFrom(s.dive, s.at);
   if (s.lunge) return lungesFrom(s.lunge, s.at);
-  const o = further(meets(s.kind, s.at.y, skill, s.take, s.both), s.far);
+  const o = s.kind === 'tap' ? tapAt((left ? -1 : 1) * (s.yaw ?? 0)) : further(meets(s.kind, s.at.y, skill, s.take, s.both), s.far);
   const x = o.x * (left ? -1 : 1);
   if (s.yaw) {
     const [sin, cos] = [Math.sin(baseYaw(seat) + s.yaw), Math.cos(baseYaw(seat) + s.yaw)];
@@ -1032,7 +1045,7 @@ export class Puppet {
         this.went[k] = now;
       }
     }
-    const swing = c.swings.find((s) => c.t > (s.from ?? -Infinity) && (s.take === undefined || c.skill <= 0 ? c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + (s.dive ? DOWN_FOR : 0.35)
+    const swing = c.swings.find((s) => c.t > (s.from ?? -Infinity) && (s.take === undefined || c.skill <= 0 ? c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + (s.dive ? DOWN_FOR : s.kind === 'tap' ? TAP_HOLDS : 0.35)
       : muchOf(c.t - s.t, s.since ?? 9, s.calmly) > 0 && c.t < s.t + LASTS - 0.2));
     const racket = this.left ? 1 : -1;
     const base = baseYaw(this.seat);
@@ -1066,7 +1079,7 @@ export class Puppet {
     const known = c.comes && c.comes.t >= c.t ? c.comes.around(c.t) : ball;
     const comes = known + wrap(ball - known);
     const high = away || five || c.strolls ? (this.back = null) : this.goesBack(c, () => hips(ball), swing?.yaw ?? 0);
-    const along = high === null && swing && !away && !swing.trick && !swing.lunge && !swing.dive ? this.goesAlong(swing, comes, swing.yaw ?? 0) : null;
+    const along = high === null && swing && !away && !swing.trick && !swing.lunge && !swing.dive && swing.kind !== 'tap' ? this.goesAlong(swing, comes, swing.yaw ?? 0) : null;
     if (along === null && high === null) this.after = 0;
     this.aside = clamp(this.aside + (c.starts && !swing ? 1 : -dt / SERVES.goes), 0, 1);
     const serving = racket * SERVES.turned * smooth(this.aside);

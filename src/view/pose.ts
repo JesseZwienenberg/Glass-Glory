@@ -13,7 +13,7 @@ import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SORRY, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, springs, stanceFor, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SORRY, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, springs, stanceFor, tapAt, tapOn, tapSwing, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt, sorryAt } from './five.ts';
 import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { TAPPED, giveAt } from './netting.ts';
@@ -205,9 +205,10 @@ const JUMPED = 1;
 /** How far the tip of a racket is from the hand, in times the way to its middle, and metres that it stays away from the net before that. */
 const TIP = 1.75;
 const NET_ROOM = 0.11;
-/** Seconds after that tap until the racket is surely out of the net, and metres between the net and the middle of a racket that lies against it. */
+/** Seconds after that tap until the racket is surely out of the net, and metres between the net and the middle and the tip of a racket that lies against it. */
 const OUT_OF_NET = 0.5;
 const IN_FRONT = 0.065;
+const TIP_IN_FRONT = 0.035;
 /**
  * The free hand on the racket: how far from the other one its palm is, in metres, with the fingers across and with the fingers up (`further`), how far up they point, in
  * radians from across, how far the hand leans to the face, half of how thick a racket and a hand are together, and how far the tips are from the palm. From how far to
@@ -764,6 +765,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   let hipTwist = key.twist;
   let chestTwist = key.twist;
   let inSwing = 0;
+  /** The same, but not for a tap in the net: that is all arm, and the rest of them stands and walks as it does between two points. */
+  let stroke = 0;
   let hop = 0;
   let extraLow = 0;
   let bend = 0;
@@ -798,7 +801,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     // A last long step to a ball looks the same for everybody.
     const { lunge } = s;
     const [aside, ahead] = lunge ? lungeWay(lunge, u, yaw, baseYaw(p.seat) + (AWAY.has(s.kind) ? Math.PI : s.yaw ?? 0), hand) : [0, 0];
-    const fun = lunge ? lungeSwing(lunge, { x: aside, z: ahead }, s.at.y, D.sweet, hs, D.s) : s.both ? BOTH[s.kind]! : swingAt(s.kind, s.at.y);
+    const taps = s.kind === 'tap' ? hand * (s.yaw ?? 0) : null;
+    const fun = lunge ? lungeSwing(lunge, { x: aside, z: ahead }, s.at.y, D.sweet, hs, D.s) : taps !== null ? tapSwing(taps) : s.both ? BOTH[s.kind]! : swingAt(s.kind, s.at.y);
     const take = s.take !== undefined && a.skill > 0 ? TAKES[s.take]! : null;
     const pro = a.skill > 0 && !take && !lunge ? (s.both ? BOTH : PRO)[s.kind] : undefined;
     const skill = pro || take ? a.skill : 0;
@@ -827,7 +831,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const hit = pro ? mixKey(plain(fun), plain(pro), skill) : best ? mixKey(plain(fun), { ...best, r: ZERO }, skill) : plain(fun);
     if (pro || s.both) hit.d = arc(hit.d, dip(hit.d, s.at.y / hs, s.both), s.both ? 1 : skill, ZERO);
     // The hand must put the sweet spot on the ball at contact.
-    const off = lunge ? { x: aside * farTo(lunge, s.at.y), z: ahead * farTo(lunge, s.at.y) } : { ...meets(s.kind, s.at.y, take ? 0 : skill, undefined, s.both) };
+    const off = lunge ? { x: aside * farTo(lunge, s.at.y), z: ahead * farTo(lunge, s.at.y) } : taps !== null ? tapAt(taps) : { ...meets(s.kind, s.at.y, take ? 0 : skill, undefined, s.both) };
     const d = tmp.c.set(...hit.d).normalize().clone();
     if (best) {
       off.x = mix(off.x, best.r[0] * D.s + d.x * D.sweet, skill);
@@ -861,9 +865,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       }
       for (let i = 0; i < 3; i++) shoulder[i] = mix(shoulder[i]!, at.getComponent(i), skill);
     }
-    // For a trick the body twists and bends far enough to matter: down to a ball that is out of reach. And over the net to one behind it.
+    // For a trick the body twists and bends far enough to matter: down to a ball that is out of reach. And over the net to one behind it, or to the net itself for a tap in it.
     let { pitch } = hit;
-    if (s.kind === s.trick || OVER.has(s.kind)) {
+    if (s.kind === s.trick || OVER.has(s.kind) || taps !== null) {
       const chest = D.shoulderY - D.waistY;
       const [sinT, cosT] = [Math.sin(hit.twist), Math.cos(hit.twist)];
       const far = (): number => {
@@ -917,7 +921,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const much = muchOf(when, since, s.calmly);
       return mixKey(from, waiting(key, when), much, much, p.sidesOf(`take ${name}`));
     };
-    const all = s.kind === 'tap' ? { ...fun, after: tapOn(contact) } : jumps ? jumpsOn(contact, fun) : fun;
+    const all = taps !== null ? { ...fun, after: tapOn(contact, taps) } : jumps ? jumpsOn(contact, fun) : fun;
     const at = (when: number): Key => {
       const key = during(all, contact, from, when, HALTING);
       return pro ? mixKey(key, during(pro, contact, from, when, FLOWING), skill) : key;
@@ -982,6 +986,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     if (above) overhead = busier;
     if (BOUNCED.has(s.kind) && !lunge) tooHigh = Math.max(tooHigh, skill * busier * smooth((s.at.y / hs - HIGHER_BALL.from) / (HIGHER_BALL.to - HIGHER_BALL.from)));
     inSwing = Math.max(inSwing, busier);
+    if (taps === null) stroke = Math.max(stroke, busier);
     trained = skill;
     flows ||= heading !== '' && heading === p.heading;
     heading = name;
@@ -1117,7 +1122,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   // Not suddenly: the last bit goes slower and slower.
   const wished = wish < 0.7 * sits ? wish : sits * (0.7 + 0.3 * Math.tanh((wish / sits - 0.7) / 0.3));
   /** Between two points people walk and stand with their legs nearly straight: how high the hips are only depends on their feet. */
-  const strolls = smooth((carry - 0.3) / 0.7) * (1 - inSwing);
+  const strolls = smooth((carry - 0.3) / 0.7) * (1 - stroke);
   let low = mix(wished, (STROLL.low + STROLL.tired * p.tired) * D.s, strolls) + stoops.low * stoop * D.s;
   if (!asks && !tells && p.dt > 0) {
     // Knees bend as far as in the recording: where the feet are closer together than there, that leaves the hips higher. Or somebody would squat down before they step out to a low ball.
@@ -1728,10 +1733,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const side = Math.sign(tapped.at.z);
     const dent = { x: tapped.at.x, y: tapped.at.y, speed: TAPPED, side, age: t - tapped.t };
     let back = 0;
-    for (const far of [1, TIP]) {
+    for (const [far, room] of [[1, IN_FRONT], [TIP, TIP_IN_FRONT]] as const) {
       const p = tmp.a.copy(j.handR).addScaledVector(j.dir, D.sweet * far);
       const [x, z] = toWorld(p.x, p.z);
-      back = Math.max(back, IN_FRONT + (giveAt(dent, x + a.x, p.y) - z - a.z) * side);
+      back = Math.max(back, room + (giveAt(dent, x + a.x, p.y) - z - a.z) * side);
     }
     const [x, z] = toLocal(0, side * back * smooth((t - tapped.t) / 0.05) * (1 - smooth((t - tapped.t - OUT_OF_NET + 0.1) / 0.1)));
     j.handR.x += x;
@@ -1762,6 +1767,13 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   facesTo(j.front);
   if (act?.face) j.front.lerp(tmp.a.set(...act.face).applyMatrix4(rot.chest), passes);
   if (act?.roll) j.front.applyAxisAngle(j.dir, act.roll);
+  // Into the net it goes with its face, however they stand beside it.
+  const slaps = a.swings.reduce((most, s) => (s.kind === 'tap' ? Math.max(most, smooth((t - s.t + 0.3) / 0.22) * smooth((s.t + 0.4 - t) / 0.22)) : most), 0);
+  if (slaps > 0) {
+    const [x, z] = toLocal(0, 1);
+    const face = tmp.a.set(x, 0.1, z);
+    j.front.normalize().lerp(face.multiplyScalar(face.dot(j.front) < 0 ? -1 : 1), slaps);
+  }
   if (key.flat) j.front.lerp(tmp.a.set(0, 1, 0), key.flat);
   if (plunge && flies > 0) j.front.lerp(thereAt(plunge.face, tmp.a), plunge.flat * flies);
   if (lifts && scoops > 0) {

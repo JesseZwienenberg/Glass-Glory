@@ -1,7 +1,7 @@
 /** Everybody sets off for a smash in time (`Rules.Eager`): one of the pair runs in before it, above all behind a really short lob, and whoever stayed back goes as soon as it is hit and not after it has been to the glass. */
 import { describe, expect, test } from 'vitest';
 import { newFilm, place, shoot, type Film } from '../src/match/film.ts';
-import { awaits } from '../src/sim/contact.ts';
+import { awaits, sprints } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
@@ -83,13 +83,16 @@ describe('a smash of a level 0', () => {
     expect(share(short(best), (s) => s.ran.every(Boolean))).toBeLessThan(0.2);
   });
 
-  test('is run after as soon as it is hit when nobody had gone in before it', () => {
-    expect(late(best).length).toBeGreaterThan(8);
-    expect(median(late(best).map((s) => Math.min(...s.off)))).toBeLessThan(1);
+  test('is run after as soon as it is hit when nobody had gone in before it, by whoever can still be in time', () => {
+    const up = late(best).filter((s) => Math.min(...s.stood) < 5.5);
+    expect(up.length).toBeGreaterThan(8);
+    expect(median(up.map((s) => Math.min(...s.off)))).toBeLessThan(1);
     // And one of them always goes.
-    for (const s of late(best)) expect(Math.min(...s.off)).toBeLessThan(Infinity);
-    // They waited until it had been to the glass, and for some time after that.
-    expect(median(late(before).map((s) => Math.min(...s.off)))).toBeGreaterThan(1.5);
+    for (const s of up) expect(Math.min(...s.off)).toBeLessThan(Infinity);
+    // From the back it is mostly hopeless by then, and since `Rules.Blocks` they go for it before the glass instead of running after it.
+    const back = late(best).filter((s) => Math.min(...s.stood) >= 5.5);
+    expect(back.length).toBeGreaterThan(4);
+    expect(share(back, (s) => Math.min(...s.off) === Infinity)).toBeGreaterThan(0.5);
   });
 
   test('that flies home is hardly ever caught by somebody who still stood at the back when it was hit', () => {
@@ -106,8 +109,11 @@ describe('a smash of a level 0', () => {
 });
 
 test('weaker players take longer to see what a smash does', () => {
-  // Since `Rules.Rushes` they hardly ever both stay back.
-  const four = late(smashes(3, 1600, Rules.Fakes));
-  expect(four.length).toBeGreaterThan(5);
-  expect(median(four.map((s) => Math.min(...s.off)))).toBeGreaterThan(median(late(best).map((s) => Math.min(...s.off))));
+  const sees = [0, 3, 5].map((rating) => {
+    const p = (k: number) => makePlayer({ id: `w${k}`, rating });
+    const { seats } = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+    return Math.min(...seats.map(({ legs }) => sprints(legs)));
+  });
+  expect(sees[1]).toBeGreaterThan(sees[0]!);
+  expect(sees[2]).toBeGreaterThan(sees[1]!);
 });

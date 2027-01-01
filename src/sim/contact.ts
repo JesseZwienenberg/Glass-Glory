@@ -127,6 +127,11 @@ export const boastable = (speed: number, time: number): boolean => speed <= BEHI
  */
 export const BRACE = { from: 5.5, high: 1.5, low: 0.4, turf: { low: 0.45, reflex: 1, spare: 0.22 }, worth: 0.1, reflex: 0.8 };
 /**
+ * And a smash that nobody of the pair can be at the net for (`Flight.alone`) is gone once it is past them, so whoever is at the back tries to stop it before the glass with whatever they have (Jesse, 1 January: "a last-ditch effort to
+ * block the smash"): also one that is no higher than `low`, or `turf` right off the turf, without any time to spare, and with a last long step and everything stretched as in `LAST_DITCH`. Most of those go wrong.
+ */
+export const LAST_BLOCK = { low: 0.25, turf: 0.25, spare: 0 };
+/**
  * A ball that is just out of reach: with a last long step and everything stretched they get a racket on it after all, `Legs.lunge` metres further than for a stroke. Only for a ball
  * that they can't get in any better way than `enough`, no higher than `high`, and the last bit of the way takes a second for every `speed` metres. It counts for `worth` of the comfort of any other
  * ball, and `less` of that is gone at the end of their reach. That step stops them: they only fall on with `falls` of their speed. What comes of the stroke is in `CRAFT.lunge`.
@@ -685,6 +690,8 @@ const thrown = { kind: Kind.Volley as ContactKind, i: 0, score: 0, much: 0 };
 const stopIndex = new Int32Array(KINDS);
 const stopScore = new Float64Array(KINDS);
 const stopSlack = new Float64Array(KINDS);
+/** How much of their last long step they need for that. */
+const stopLunge = new Float64Array(KINDS);
 const lured: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 const waker: Body = { ...lured };
 const seer: Body = { ...lured };
@@ -720,6 +727,7 @@ export function findContacts(
   thrown.score = 0;
   const dives = legs.dive > 0 && legs.dives > f.dare && fromStage === 0 && !body.out;
   const fronts = legs.fronts > 0 && fromStage === 0;
+  const desperate = f.alone && f.smashed && !body.out;
   // When and from where they would run out of the court.
   // Whoever is out there already, or on the way through the gate, has nothing to wait for.
   const doubts = f.leftT < Infinity && !own && !(f.ventures && (body.out || isOutside(body.tx)));
@@ -878,8 +886,20 @@ export function findContacts(
           stopScore[Kind.Volley] = score;
           stopIndex[Kind.Volley] = i;
           stopSlack[Kind.Volley] = slack + late;
+          stopLunge[Kind.Volley] = 0;
         }
         continue;
+      }
+      if (desperate && late > 0 && seen > 0 && stage < 2 && depth > BRACE.from && z < BRACE.high && z > (stage ? LAST_BLOCK.turf : LAST_BLOCK.low)) {
+        const lunge = slack + late > LAST_BLOCK.spare ? 0 : stretchFor(f, i, body, legs, hold);
+        const score = lunge < 0 ? 0 : BRACE.worth * (1 - LAST_DITCH.less * lunge) * heightScore(Kind.Volley, z, f.arm);
+        if (score > stopScore[Kind.Volley]!) {
+          stopScore[Kind.Volley] = score;
+          stopIndex[Kind.Volley] = i;
+          stopSlack[Kind.Volley] = Math.max(0, slack + late);
+          stopLunge[Kind.Volley] = lunge;
+        }
+        if (score > 0) continue;
       }
       if (!lunges || beyond || after || seen <= 0 || z > LAST_DITCH.high) continue;
       const left = f.t[i]! - body.since - hold - late;
@@ -1011,7 +1031,7 @@ export function findContacts(
     c.halfVolley = stage > 0 ? half(f, i) : 0;
     c.slack = bestSlack[k]!;
     c.dive = thrown.score > 0 && k === thrown.kind ? thrown.much : 0;
-    c.lunge = c.dive > 0 ? 1 : farScore[k]! > 0 ? farthest[k]! : 0;
+    c.lunge = c.dive > 0 ? 1 : farScore[k]! > 0 ? farthest[k]! : stopScore[k]! > 0 ? stopLunge[k]! : 0;
     c.comfort = score;
     c.time = c.t - read;
     c.fooled = strange > CLIPPED.blink && !anew ? strange / CLIPPED.arm : 0;
@@ -1046,6 +1066,13 @@ export function findContacts(
 /** How many metres they still are from being within `reach` of a ball, `t` seconds after they last changed their mind. Whoever is outside has to come in through the gate first. */
 const missing = (f: Flight, body: Body, legs: Legs, x: number, y: number, t: number, reach: number): number =>
   f.gated && body.out ? (timeToReach(body, legs, x, y, reach) - t) * legs.topSpeed : shortBy(body, legs, x, y, t) - reach;
+
+/** How much of their last long step somebody needs to get a racket in front of a smash, 0 to 1, or below 0 when they don't get there at all. */
+function stretchFor(f: Flight, i: number, body: Body, legs: Legs, hold: number): number {
+  const left = f.t[i]! - body.since - hold;
+  const short = missing(f, body, legs, f.x[i]!, f.y[i]!, left, legs.stretch);
+  return legs.lunge <= 0 || short > legs.lunge || left - body.delay < short / LAST_DITCH.speed ? -1 : Math.max(0.01, short / legs.lunge);
+}
 
 /** Remembers the best ball that they still get to with a last long step: `short` metres out of reach of a stroke, of the `most` that they can add to it. */
 function further(kind: ContactKind, i: number, short: number, most: number, good: number): void {
