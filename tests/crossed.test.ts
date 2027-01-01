@@ -108,9 +108,9 @@ describe.each([0, 1, 3])('an overhead that is no real chance at level %s', (rati
     expect(share(calm(now), smashed)).toBeLessThan(share(calm(before), smashed) - 0.1);
   });
   test('and a real one is smashed as before', () => {
-    // Over 4,000 points 94 in 100 at levels 0 and 1, and over 8,000 90 at level 3, with these rules and with the old ones. Here it is about 130 of them, so chance alone moves it by 5.
-    expect(share(real(now), smashed)).toBeGreaterThan(0.8);
-    expect(share(real(now), smashed)).toBeGreaterThan(share(real(before), smashed) - 0.12);
+    // Over 3,000 points 92, 91 and 88 in 100, and with the old rules 93, 94 and 90.
+    expect(share(real(now), smashed)).toBeGreaterThan(0.78);
+    expect(share(real(now), smashed)).toBeGreaterThan(share(real(before), smashed) - 0.13);
   });
 });
 

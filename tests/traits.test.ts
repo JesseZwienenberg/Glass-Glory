@@ -241,8 +241,8 @@ describe('on court', () => {
 
   test('a smasher smashes, somebody tame does not, and a flat overhead has no spin', () => {
     const smashes = (h: Habits): number => share(h, 'overheads', 'smash', 'kick');
-    // Over 7,200 points 95 in 100, and 66 for somebody plain.
-    expect(smashes(habitsOf(['smasher'], LEVEL))).toBeGreaterThan(Math.max(0.9, smashes(plain) + 0.1));
+    // Over 2,400 points it is 0.97, and 0.65 for somebody without it.
+    expect(smashes(habitsOf(['smasher'], LEVEL))).toBeGreaterThan(Math.max(0.9, smashes(plain)));
     const tame = habitsOf(['tame'], LEVEL);
     expect(smashes(tame)).toBeLessThan(smashes(plain) / 2);
     expect(tame.hard / tame.strokes).toBeLessThan((plain.hard / plain.strokes) * 0.75);

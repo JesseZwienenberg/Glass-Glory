@@ -176,6 +176,10 @@ export const Rules = {
   Crossed: 70,
   /** A ball that they would have missed more often comes back after all, but weakly: high over the net, or as a short lob. See `KEPT` in `weak.ts`. */
   Kept: 71,
+  /** When one of a pair at the net is lobbed, the other one stays there as long as the lob isn't very deep, and goes along only when it is or when the ball is left for the glass: see `STAYS`. */
+  Stays: 72,
+  /** A pair that is at the net only leaves it for a reason: a short lob or a high ball of their own, a smash from close by, or a ball that gets behind them. Not behind a good lob any more: see `HOLDS`. */
+  Holds: 73,
   /** A víbora across the court goes to another spot every time: see `VARIED`. */
   Varied: 81,
 } as const;
