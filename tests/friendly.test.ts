@@ -17,13 +17,11 @@ describe('a friendly', () => {
     for (const r of RIVALS) for (const { level } of FRIENDLY_LEVELS) expect(at(level, r).map((p) => p.rating)).toEqual([level, level, level, level]);
   });
 
-  // One test a level, because together they can take longer than a test may.
-  test.each([0, 4])('is an even match against every pair at level %d', (level) => {
-    for (const r of RIVALS) {
-      const { won, played } = tryOut(friendly(r, [], 'balanced', 5, level), 0, 30);
-      expect(won / played, r.id).toBeGreaterThan(0.455);
-      expect(won / played, r.id).toBeLessThan(0.545);
-    }
+  // One test for every pair at every level, because together they can take longer than a test may.
+  test.each([0, 4].flatMap((level) => RIVALS.map((r) => ({ level, id: r.id, r }))))('is an even match at level $level against $id', ({ level, r }) => {
+    const { won, played } = tryOut(friendly(r, [], 'balanced', 5, level), 0, 30);
+    expect(won / played).toBeGreaterThan(0.455);
+    expect(won / played).toBeLessThan(0.545);
   });
 
   test('makes me better with every level, and leaves who I am alone', () => {
