@@ -481,7 +481,8 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
         // Whoever gets to one has to wait for the glass first (`EAGER.late`), or too many smashes would come back. Nobody gets to this one, so they may run for it sooner, as long as it doesn't come past them on the way.
         if (seat === follower && s.path.eager) search: for (const metres of [1, 1.5, 2, 3].map((k) => k * SHORT_OF)) {
           for (let at = Math.min(latest, Math.max(ready, sprints(legs))); at <= latest; at += 0.1) {
-            if (meets(s.path, from, Object.assign(setOff(from, legs, at, sooner), before(metres)), legs)) continue;
+            keepsOn(Object.assign(setOff(from, legs, at, sooner), before(metres)), legs, quits(film, s, seat));
+            if (meets(s.path, from, sooner, legs, quits(film, s, seat))) continue;
             Object.assign(off, sooner);
             [x, y] = [off.tx, off.ty];
             break search;
@@ -576,14 +577,30 @@ function tooLate(b: Body, legs: Legs, gone: number): void {
 const short: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const LEAST = 0.4;
 const sooner = {} as Body;
+/** Nobody gets to where they give a ball up before it is dead, and stands there while it drops: they run just as hard as it takes to be on their way still at `gone`. */
+function keepsOn(b: Body, legs: Legs, gone: number): void {
+  const there = (pace: number): boolean => {
+    b.pace = pace;
+    bodyAt(b, legs, gone + 0.05, short);
+    return Math.hypot(short.x - b.tx, short.y - b.ty) < 0.05;
+  };
+  if (!there(1)) return;
+  let [lo, hi] = [LEAST, 1];
+  for (let i = 0; i < 10; i++) {
+    const half = (lo + hi) / 2;
+    if (there(half)) hi = half;
+    else lo = half;
+  }
+  b.pace = lo;
+}
 /** Nobody runs past a ball that they don't play closer than `near` metres while it is lower than `low`. */
-const CLEAR_OF = { near: 1.5, low: 1.8 } as const;
+const CLEAR_OF = { near: 1.5, low: 1.8, ahead: 0.25 } as const;
 /**
  * Whether somebody who stood at `from` when a ball was hit that leaves over the side, and who runs out after it as `b`, comes that close to it before it is dead. They don't play it, so that would look like somebody who lets it go.
  * It counts for where the film has them, and for the one even run that the picture makes of it (`dash.ts`): through the gate to where they are when it is dead.
  */
-function meets(p: Path, from: Body, b: Body, legs: Legs): boolean {
-  const end = bodyAt(b, legs, p.dead, { x: 0, y: 0, vx: 0, vy: 0 });
+function meets(p: Path, from: Body, b: Body, legs: Legs, gone: number): boolean {
+  const end = bodyAt(b, legs, gone, { x: 0, y: 0, vx: 0, vy: 0 });
   const gate = { x: Math.sign(b.tx) * HALF_WIDTH, y: Math.sign(from.y) * IN_GATE };
   const first = Math.hypot(gate.x - from.x, gate.y - from.y);
   const all = first + Math.hypot(end.x - gate.x, end.y - gate.y);
@@ -592,10 +609,12 @@ function meets(p: Path, from: Body, b: Body, legs: Legs): boolean {
     if (z > CLEAR_OF.low) continue;
     const on = bodyAt(b, legs, t, short);
     if (Math.hypot(on.x - x, on.y - y) < CLEAR_OF.near) return true;
-    const far = (all * t) / p.dead;
-    const k = far < first ? far / first : (far - first) / Math.max(1e-6, all - first);
-    const [a, c] = far < first ? [from, gate] : [gate, end];
-    if (Math.hypot(a.x + (c.x - a.x) * k - x, a.y + (c.y - a.y) * k - y) < CLEAR_OF.near) return true;
+    for (const ahead of [0, CLEAR_OF.ahead]) {
+      const far = Math.min(all, (all * t) / gone + ahead);
+      const k = far < first ? far / first : (far - first) / Math.max(1e-6, all - first);
+      const [a, c] = far < first ? [from, gate] : [gate, end];
+      if (Math.hypot(a.x + (c.x - a.x) * k - x, a.y + (c.y - a.y) * k - y) < CLEAR_OF.near) return true;
+    }
   }
   return false;
 }
