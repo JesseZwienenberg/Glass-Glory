@@ -537,6 +537,11 @@ export const CROSS = { worth: 0.1, greener: 0.2, wide: 3, spin: 0.3, big: 0.06, 
  * on the other side of them and into the fence, and wins 57.
  */
 export const ANGLED = { x: 4.3, y: 3.6 };
+/**
+ * And how much that differs from one ball to the next (since `Rules.Varied`), or nine in ten would go to exactly the same spot: up to `x` metres to either side and `y` metres shorter or deeper around `wide` and `deep`. Somebody greener aims up to
+ * `inside` metres further from the fence, because more of theirs end up in it. All of these win about the same.
+ */
+export const VARIED = { wide: 4.1, deep: 3.4, x: 0.5, y: 1, inside: 1.7 };
 function crossing(r: Rally, c: Contact, s: Stroke, tx: number): number {
   if (r.ctx.rules < Rules.Crossed || c.kind !== Kind.Overhead) return 0;
   const { green } = r.ctx.seats[r.hitter]!;
@@ -805,6 +810,9 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   // shots with the most options.
   for (let i = 0; i < MISJUDGED; i++) shotNoise[i] = noise * 0.9 * rng.tri();
   const sees = mind.sight + (SHARP.sight - mind.sight) * sharp;
+  const varied = ctx.rules >= Rules.Varied;
+  /** Where a víbora across the court would go this time. */
+  const angled = varied ? { x: VARIED.wide - VARIED.inside * Math.max(0, seat.green) + VARIED.x * (2 * rng.next() - 1), y: VARIED.deep + VARIED.y * (2 * rng.next() - 1) } : ANGLED;
   topValue.fill(-9);
   const only = habit?.risk && POWER_OF[habit.risk.name];
   // For somebody in a groove the side matters as well.
@@ -887,8 +895,8 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
           if (at && Math.abs(at.y) > AT_NET) continue;
           const side = i === spots ? 1 : -1;
           const over = i < spots || i >= spots + outs ? null : i === spots + 2 ? ([homeward(c.x), HOMEWARD] as const) : outs === 3 ? outOver(c.x, side) : ([overSide(c.x, side), OVER_SIDE] as const);
-          const tx = sharply ? -ANGLED.x * (Math.sign(c.x) || 1) : middle ? (foes[0].x + foes[1].x) / 2 : back ? straightBack(c, STRAIGHT.deep) : past ? insideOf(r, team) : inGap ? (foes[0].x + foes[1].x) / 2 : over ? over[0] : at ? at.x : targets[i]![0] * facing(team);
-          const ty = sharply ? ANGLED.y * facing(team) : middle ? facing(team) * (Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? Math.abs(foes[0].y + foes[1].y) / 2 + FEET : MIDDLE_DEEP) : back ? STRAIGHT.deep * facing(team) : past ? INSIDE.deep * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : over ? over[1] * facing(team) : at ? at.y + FEET * facing(team) : (targets[i]![1] + (targets[i]![1] > 8 ? deeper : 0)) * facing(team);
+          const tx = sharply ? -angled.x * (Math.sign(c.x) || 1) : middle ? (foes[0].x + foes[1].x) / 2 : back ? straightBack(c, STRAIGHT.deep) : past ? insideOf(r, team) : inGap ? (foes[0].x + foes[1].x) / 2 : over ? over[0] : at ? at.x : targets[i]![0] * facing(team);
+          const ty = sharply ? angled.y * facing(team) : middle ? facing(team) * (Math.max(Math.abs(foes[0].y), Math.abs(foes[1].y)) < AT_NET ? Math.abs(foes[0].y + foes[1].y) / 2 + FEET : MIDDLE_DEEP) : back ? STRAIGHT.deep * facing(team) : past ? INSIDE.deep * facing(team) : inGap ? (foes[0].y + foes[1].y) / 2 + FEET * facing(team) : over ? over[1] * facing(team) : at ? at.y + FEET * facing(team) : (targets[i]![1] + (targets[i]![1] > 8 ? deeper : 0)) * facing(team);
           const lands = comesDown(c, stroke, ty);
           weighArc(c, stroke, tx, lands, groove ? strainOf(r, seat, tx) : strain);
           let own =

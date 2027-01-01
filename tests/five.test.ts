@@ -111,7 +111,8 @@ describe('a high five', () => {
   test('is in front of the face after a ball they won, and at the chest after a gift', () => {
     const [won, gifts] = [films.filter((f) => !given(f)), films.filter(given)];
     expect(won.length).toBeGreaterThan(1);
-    expect(gifts.length).toBeGreaterThan(1);
+    // Only one point in four ends with a miss since `Rules.Kept`.
+    expect(gifts.length).toBeGreaterThan(0);
     expect(Math.min(...won.map((f) => fiveOf(f)!.rise))).toBeGreaterThan(Math.max(...gifts.map((f) => fiveOf(f)!.rise)) + 0.08);
     // Whoever hit it holds up a hand, and their partner slaps it.
     for (const f of won) expect(fiveOf(f)!.first).toBe(f.strokes.at(-1)!.hitter);

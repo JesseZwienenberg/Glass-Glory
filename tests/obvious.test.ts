@@ -141,7 +141,8 @@ describe('a point that is clearly over before the ball is dead', () => {
       }
     }
     // And nobody is glad while one of the others still runs out for it.
-    for (const f of chased) expect(runsOut(f)).toBeGreaterThan(0.07);
+    // A drop shot that is dead as soon as it is out leaves no time for that.
+    for (const f of chased.filter((q) => q.strokes.at(-1)!.path.dead - q.strokes.at(-1)!.path.out!.t > 0.2)) expect(runsOut(f)).toBeGreaterThan(0.07);
   });
 
   test('is only over for the pair that wins it', () => {
@@ -231,7 +232,7 @@ test('only the hand without the racket closes, and nothing else', () => {
 
 test('a ball that clearly flies out is nobody\'s any more, and I have nothing left to call', () => {
   let n = 0;
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+  for (let seed = 1; seed <= 24; seed++) {
     const s = new Session(newSave(setupFor(seed, 1), 0));
     for (;;) {
       s.skip();

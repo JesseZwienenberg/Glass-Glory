@@ -140,7 +140,8 @@ export class Commentator {
     // There is only one line for a bandeja, and nobody says the same twice in a row.
     const close = is === this.ended && END[is].length < 2 ? 'winner' : is;
     this.ended = close;
-    return this.pick(close, END[close]);
+    // A long rally and a long ball are not the same thing to talk about.
+    return this.pick(`end ${close}`, END[close]);
   }
 
   /** What the next point is about, when there is something to shout about that. */
