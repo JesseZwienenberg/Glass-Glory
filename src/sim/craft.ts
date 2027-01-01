@@ -166,7 +166,7 @@ export const Rules = {
    * See `UNAIDED`.
    */
   Unaided: 66,
-  /** An overhead that is no real chance to score is one to keep the net with, and most of all a víbora across the court: see `CROSS`. And the others only run in for a smash that can end the point: see `chanceOf`. */
+  /** An overhead that is no real chance to score is one to keep the net with, and most of all a víbora across the court: see `CROSS`. */
   Crossed: 67,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];

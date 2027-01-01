@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, chanceOf, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
+import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
 import { AS_USUAL, BACK, COVER, DASH, SOONER, dashedAt, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
@@ -1539,11 +1539,8 @@ export class Rally {
 
   /** The smash that somebody of the pair that waits runs in for, if there is one: see `DASH`. */
   private smashFor(): Contact | undefined {
-    const { rules } = this.ctx;
-    const { green } = this.ctx.seats[this.hitter]!;
-    const near = dashedAt(rules, green);
-    const real = (c: Contact): boolean => rules < Rules.Crossed || Math.abs(c.y) <= DASH.sure || chanceOf(c, green) >= DASH.chance;
-    return [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && c.comfort >= (rules >= Rules.Eager && Math.abs(c.y) < SOONER.near ? SOONER.comfort : DASH.comfort) && Math.abs(c.y) <= near && real(c));
+    const near = dashedAt(this.ctx.rules, this.ctx.seats[this.hitter]!.green);
+    return [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && c.comfort >= (this.ctx.rules >= Rules.Eager && Math.abs(c.y) < SOONER.near ? SOONER.comfort : DASH.comfort) && Math.abs(c.y) <= near);
   }
   /** Whether one of this pair does that now. */
   private dashes(team: Team): boolean {
