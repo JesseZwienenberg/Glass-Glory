@@ -13,7 +13,7 @@ import { liveStory } from '../../src/story/bot.ts';
 import { answerEvent, chanceOf, eventOf, remindersOf } from '../../src/story/events.ts';
 import { FACTS, followStory, readNews } from '../../src/story/follow.ts';
 import { finishShowdown, planShowdown, showdownMatch, showdownOf } from '../../src/story/mirror.ts';
-import { ageOf, clubWith, greetingOf, isRival, regardOf, renameRival, rivalCard, rivalCards, rivalIn, rivalsAround, tallyWith, termsWith } from '../../src/story/rivals.ts';
+import { ageOf, clubWith, greetingOf, isRival, regardOf, renameRival, rivalLevel, rivalCard, rivalCards, rivalIn, rivalsAround, tallyWith, termsWith } from '../../src/story/rivals.ts';
 import { told } from '../../src/story/words.ts';
 import { RIVAL_IDS, type Cast, type RivalId } from '../../src/story/types.ts';
 import { shifted, trueLevel } from '../../src/team/squad.ts';
@@ -381,7 +381,9 @@ describe('The Mirror', () => {
     expect(mirror.side).toBe('left');
     expect(mirror.rating).toBeCloseTo(meIn(on).player.rating);
     const mean = (p: typeof mirror): number => ATTRIBUTES.reduce((t, k) => t + p.attributes[k], 0) / ATTRIBUTES.length;
-    expect(Math.abs(mean(mirror) - mean(meIn(on).player))).toBeLessThan(5);
+    // Not in every stat: somebody who is quick and a wall needs less of the rest.
+    expect(rivalLevel('rival-mirror', mirror)).toBeCloseTo(trueLevel(meIn(on).player), 1);
+    expect(Math.abs(mean(mirror) - mean(meIn(on).player))).toBeLessThan(10);
     expect(mirror.attributes.speed).toBeGreaterThan(mean(mirror) + 8);
     expect(mirror.attributes.composure).toBeLessThan(mean(mirror) - 10);
     expect(() => showdownMatch(on)).toThrow();

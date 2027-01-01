@@ -53,15 +53,18 @@ const BY_CHOICE: ReadonlySet<Trait> = new Set<Trait>(['aggressive', 'tame', 'sta
 /** What I can be known for myself. */
 export const MY_TRAITS: readonly Trait[] = TRAITS.filter((t) => !BY_CHOICE.has(t));
 
-/** How much somebody else notices of a trait during a match, from 0 to 1. */
+/**
+ * How much somebody else notices of a trait during a match, about 0 to 1. By how far the strokes of 96 people with four traits each differ from those of the same person without one of them:
+ * whoever slices every ball or never gives a smash any spin is known for that before anything else, and nerves only show on a few points.
+ */
 const TELLS: Readonly<Record<Trait, number>> = {
-  smasher: 1, flatOverhead: 0.8, hardHitter: 0.8, aggressive: 0.6, tapOutMerchant: 0.7, dropshotKing: 0.9, serviceMaster: 0.6, tame: 0.8,
-  wall: 1, glassWhisperer: 0.9, glassShy: 0.7, blocker: 0.8, counterpuncher: 0.7, boaster: 0.8, lobber: 1, chiquitaArtist: 0.8, slicer: 0.8, tennisPlayer: 0.8,
-  quick: 0.9, stationary: 1, netRusher: 0.8, backliner: 0.9, poacher: 0.6, escapeArtist: 0.8, lobHunter: 0.95,
-  bodyHunter: 0.6, middleMan: 0.4, targetFinder: 0.4, flair: 1, iceCold: 0.5, choker: 0.5, slowStarter: 0.4, hothead: 0.5,
+  smasher: 1, flatOverhead: 1.2, hardHitter: 0.9, aggressive: 0.7, tapOutMerchant: 0.7, dropshotKing: 0.9, serviceMaster: 0.5, tame: 1,
+  wall: 1, glassWhisperer: 0.9, glassShy: 0.7, blocker: 0.8, counterpuncher: 0.7, boaster: 0.8, lobber: 1, chiquitaArtist: 1, slicer: 1.1, tennisPlayer: 1,
+  quick: 0.9, stationary: 1, netRusher: 0.8, backliner: 0.9, poacher: 0.6, escapeArtist: 0.6, lobHunter: 0.95,
+  bodyHunter: 0.6, middleMan: 0.4, targetFinder: 0.4, flair: 1, iceCold: 0.35, choker: 0.35, slowStarter: 0.3, hothead: 0.35,
 };
 /** How much their own stats say in that, and how much the place in the list: whoever makes somebody by hand puts what is most like them first. */
-const STANDS = { stats: 1, order: 0.12 };
+const STANDS = { stats: 0.5, order: 0.12 };
 
 /** How far their stats go along with a trait, compared with the rest of their game: about -1 to 1. */
 function backs(stats: Readonly<Record<StatId, number>>, usual: number, t: Trait): number {

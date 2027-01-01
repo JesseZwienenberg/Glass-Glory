@@ -188,8 +188,10 @@ export const Rules = {
   Bullet: 76,
   /** One of the pair also runs in for a smash from further back when good players below the very top hit it, as they did at level 0. See `RUSH`. */
   Everywhere: 77,
+  /** Whoever is known for standing still sees a ball coming sooner and gets further without a step, because that is how somebody who hardly runs is as good as the others. See `PLANTED`. */
+  Planted: 80,
   /** Whoever runs out of the court after a ball runs harder than anywhere on it: see `OUT_THERE` in `movement.ts`. */
-  Sprints: 78,
+  Sprints: 82,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Sprints;
