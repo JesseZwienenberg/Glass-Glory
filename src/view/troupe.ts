@@ -457,7 +457,7 @@ export class Troupe {
       const flew = a.puppet.feet?.map((f) => f.k >= 0);
       a.puppet.advance(c, cut ? 0 : dt, real);
       poseFigure(a.figure, a.puppet, c);
-      this.drape(a.figure, cut ? 0 : dt, cut);
+      this.drape(a.figure, cut ? 0 : dt, cut, loose);
       // A foot that comes down can be heard, but not on a walk.
       const speed = Math.hypot(c.vx, c.vz);
       if (!cut && speed > 1.8 && flew?.some((up, i) => up && a.puppet.feet![i]!.k < 0)) land?.(x, -z, speed, dt < real * 0.7);
@@ -532,10 +532,10 @@ export class Troupe {
   }
 
   /** Clothes and hair go along with the body, unless the phone has no time for that. */
-  private drape({ drape, bones }: Figure, dt: number, cut: boolean): void {
+  private drape({ drape, bones }: Figure, dt: number, cut: boolean, ball?: P3): void {
     if (!this.loose) return drape.rest();
     if (cut) drape.reset();
-    drape.step(bones, dt);
+    drape.step(bones, dt, ball);
   }
 }
 
