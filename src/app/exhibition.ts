@@ -14,7 +14,7 @@ import type { Director } from '../view/director.ts';
 import { freshEyes, showAgain, type Again } from './again.ts';
 import { pairsFor } from './people.ts';
 import { TEMPOS, settings } from './settings.ts';
-import { ME, castFor, friendlyLevel, goHome, mateOf, myTraits, namesOf, pick, rivalsOf, screen, theDirector } from './state.ts';
+import { ME, castFor, friendlyLevel, goHome, mateOf, myTraits, namesOf, onlyWhoJoins, pick, rivalsOf, screen, theDirector } from './state.ts';
 
 /** They walk to their places, the ball is in play, the point is over, or it is shown once more because I asked for that. */
 export type Stage = 'walk' | 'live' | 'ending' | 'replay';
@@ -289,6 +289,7 @@ function open(): void {
 
 /** From the front page: straight on court. */
 export function watchMatch(): void {
+  onlyWhoJoins();
   rivals = rivalsOf(pick.peek().rivals);
   // The pair from the match sheet when that was chosen there, and otherwise anybody who plays at this level.
   if (!rivals.players.some((p) => p.known)) {
