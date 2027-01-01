@@ -56,6 +56,8 @@ describe('a ball that is going out', () => {
 
 describe('a body on court', () => {
   const troupe = new Troupe();
+  // Clothes have a test of their own, and without them this one is a good deal faster: it once took longer than GitHub gives it, and nothing was published.
+  troupe.loose = false;
   troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
 
   const shown = reel.filter((_, i) => i % 3 === 0);
