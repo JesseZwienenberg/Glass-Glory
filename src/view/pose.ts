@@ -13,8 +13,8 @@ import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, springs, stanceFor, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
-import { clapAt, fistAt } from './five.ts';
+import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SORRY, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, springs, stanceFor, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { clapAt, fistAt, sorryAt } from './five.ts';
 import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { TAPPED, giveAt } from './netting.ts';
 import { baseYaw, looks as looksTo, mix, smooth, wrap, type P2, type P3 } from './space.ts';
@@ -609,6 +609,8 @@ const CLAP = {
   back: 0.16, strike: 0.26, leans: 0.07, nods: 0.13, inward: [1, 0.25], over: [0.6, -0.2],
   bends: 1.1, turns: 16, side: 0.05, under: 0.05, ahead: 0.33, pulls: 0.1, drops: 0.26, leaves: 0.16, thick: 0.022, against: 0.07, hangs: 0.5, returns: 4, elbow: V(0.45, -0.85, -0.25).normalize(),
 } as const;
+/** Saying sorry: how far they nod and lean into it, in radians, where the thumb of the open hand points, and how much the fingers go up from where the arm below the elbow goes. */
+const PLEADS = { nods: 0.16, leans: 0.05, thumb: [-0.95, 0.1, 0.1] as N3, up: 1.2 } as const;
 const [fingers, palmTo] = [V(), V()];
 
 /** Seconds before and after a hit in which the hips go to a ball that the arm doesn't reach by itself, and come back. */
@@ -1006,6 +1008,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const glad = fistAt(five?.glad === undefined ? -1 : t - five.glad);
   const big = five?.fist ?? 0;
   const fist = glad.much * smooth(big / 0.3) * (1 - inSwing) * (1 - clap);
+  /** Whoever won it off the tape of the net holds up both hands first. */
+  const excuse = sorryAt(five?.sorry ? t - five.sorry.from : -1);
+  const sorry = excuse.much * (1 - inSwing) * (1 - clap);
+  if (sorry > 0) key = mixKey(key, { u: 0, ...SORRY }, sorry, sorry, p.sidesOf('sorry'));
+  key.pitch += PLEADS.leans * excuse.nod * sorry;
   key.pitch += 0.05 * big * glad.pull * fist;
   key.twist -= 0.12 * big * glad.pull * fist;
   key.twist += CLAP.back * slap.back * (1 - slap.strike) * clap - CLAP.strike * slap.strike;
@@ -1042,7 +1049,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const striding = clamp(p.course * 1.4, 0, 1);
   const under = p.legs * hand * rules;
   // Running, the arms go against the legs. The one with the racket carries it along, and only swings freely in a sprint or on a walk.
-  const free = rules * run * (1 - inSwing) * (1 - slump);
+  const free = rules * run * (1 - inSwing) * (1 - slump) * (1 - sorry);
   const pumpL = free * mix(0.25, 0.92, forward) * (1 - 0.9 * fist);
   const pumpR = free * forward * (carry > 0.5 ? 0.85 : mix(0.3, 0.7, clamp((speed - 2) / 3, 0, 1)));
   const hold = clamp((key.hold ?? 0) * (1 - (a.does?.full ?? 0)) * (1 - clap) * (1 - fist) * (1 - grab) * (1 - 0.95 * free), 0, 1);
@@ -1734,7 +1741,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   }
   const { mien } = p;
   rot.head.makeRotationFromEuler(euler.set(
-    p.nod * (1 - slump) + CLAP.nods * slap.nod + stoops.nod * stoop + Math.max(slump * 0.5, HANGS_HEAD * p.tired * carry) + mien.sway.pitch + (act?.nod ?? 0) * passes, ly + mien.sway.yaw + (act?.look ?? 0) * passes, mien.sway.roll - (act?.tilt ?? 0) * passes, 'YXZ',
+    p.nod * (1 - slump) + CLAP.nods * slap.nod + PLEADS.nods * excuse.nod * sorry + stoops.nod * stoop + Math.max(slump * 0.5, HANGS_HEAD * p.tired * carry) + mien.sway.pitch + (act?.nod ?? 0) * passes, ly + mien.sway.yaw + (act?.look ?? 0) * passes, mien.sway.roll - (act?.tilt ?? 0) * passes, 'YXZ',
   ));
   if (plunge && flies > 0) rot.head.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.head).slerp(tmp.r.setFromRotationMatrix(tmp.m.copy(lying).multiply(M().makeRotationX(plunge.nods))), flies));
   rot.neck.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.chest).slerp(tmp.r.setFromRotationMatrix(rot.head), 0.5));
@@ -1865,6 +1872,15 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const does = orient(M(), j.handL, tmp.a.subVectors(j.elL, j.ankle), tmp.b.set(...FIST.thumb).applyMatrix4(rot.chest));
     if (palm && much > 0) does.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(palm).slerp(tmp.r.setFromRotationMatrix(does), fist / (fist + much)));
     [palm, much] = [does, Math.max(much, fist)];
+  }
+  if (sorry > 0.001) {
+    // An open hand, with the palm to the other pair.
+    reach(j.shL, j.ankle.copy(j.handL), D.upper, D.fore, j.pole, j.elL);
+    const along = tmp.a.subVectors(j.ankle, j.elL).normalize();
+    along.y += PLEADS.up;
+    const does = orient(M(), j.handL, along.negate(), tmp.b.set(...PLEADS.thumb).applyMatrix4(rot.chest));
+    if (palm && much > 0) does.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(palm).slerp(tmp.r.setFromRotationMatrix(does), sorry / (sorry + much)));
+    [palm, much] = [does, Math.max(much, sorry)];
   }
   if (act?.brow) j.handL.lerp(tmp.a.set(...act.brow).multiplyScalar(D.s).applyMatrix4(tmp.m.copy(rot.head)).add(head), passes);
   if (act?.palm) {

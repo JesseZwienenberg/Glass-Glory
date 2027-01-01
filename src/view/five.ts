@@ -2,7 +2,7 @@
  * What the pair that wins a point does afterwards: they walk to each other and give each other a high five, with the
  * hand that holds no racket. All of it follows from the film, so every camera and every replay sees the same one.
  */
-import { place, standsAgain, type Film } from '../match/film.ts';
+import { luckyOf, place, standsAgain, type Film } from '../match/film.ts';
 import { facing, teamOf } from '../sim/court.ts';
 import type { Spot } from '../sim/movement.ts';
 import { doorstep } from './gate.ts';
@@ -27,7 +27,10 @@ export interface Five extends Meeting {
   first: number;
   /** From 0 to 1 and seat by seat: how much of a fist they make, because they knew it long before the ball was dead (`src/match/obvious.ts`). */
   fists: readonly [number, number];
+  /** Who says sorry to the other pair first, because the tape of the net won it for them, and from when until when. Nobody makes a fist then. */
+  sorry: Sorry | null;
 }
+export interface Sorry { seat: number; from: number; to: number }
 
 /** Seconds in which everybody sees that the point is over. */
 const SEES = 0.2;
@@ -104,14 +107,19 @@ export function fiveOf(film: Film): Five | null {
   // They take their time for a fist, but the high five never comes later than when they had waited for the ball to be dead.
   // And whoever won it with a dive has to get up before that.
   const up = Math.max(standsAgain(film, first), standsAgain(film, first + 1));
-  const at = Math.max(up + takes, over.early === undefined ? glad + takes : Math.min(Math.max(glad + takes, over.at + MEETS, glad + TIME_FOR[1] + RAISES), over.at + SEES + takes));
+  const lucky = luckyOf(film);
+  const sorry = lucky === null ? null : { seat: lucky, from: Math.max(glad, standsAgain(film, lucky)), to: Math.max(glad, standsAgain(film, lucky)) + SORRY.lasts };
+  // First things first: they only walk to each other when those hands come down.
+  const since = sorry ? sorry.to - SORRY.down : 0;
+  const at = Math.max(since + Math.max(takes, RAISES + SORRY.down), up + takes, over.early === undefined ? glad + takes : Math.min(Math.max(glad + takes, over.at + MEETS, glad + TIME_FOR[1] + RAISES), over.at + SEES + takes));
   const { hitter } = film.strokes.at(-1)!;
-  const much = over.early === undefined ? 0 : smooth((at - RAISES - glad - TIME_FOR[0]) / (TIME_FOR[1] - TIME_FOR[0]));
+  const much = over.early === undefined || sorry ? 0 : smooth((at - RAISES - glad - TIME_FOR[0]) / (TIME_FOR[1] - TIME_FOR[0]));
   const fist = (seat: number): number => much * (teamOf(hitter) !== over.winner ? FISTS.given : seat === hitter ? FISTS.hitter : FISTS.mate);
   const mine = teamOf(hitter) === over.winner;
   const chance = chanceOf('five', Math.round(over.at * 1000), hitter);
-  const rise = (mine ? RISE.won : RISE.given) + (over.early === undefined ? 0 : RISE.early) + RISE.differs * (2 * chance - 1);
-  const five = { rise, first: mine ? hitter : first + (chance < 0.5 ? 0 : 1), glad, from: Math.max(glad, up, at - Math.max(takes, far / SLOWEST)), at, fists: [fist(first), fist(first + 1)] as const, hands, pair };
+  // After a lucky one it is the short slap as well.
+  const rise = (mine && !sorry ? RISE.won : RISE.given) + (over.early === undefined || sorry ? 0 : RISE.early) + RISE.differs * (2 * chance - 1);
+  const five = { rise, first: mine ? hitter : first + (chance < 0.5 ? 0 : 1), glad, from: Math.max(glad, up, since, at - Math.max(takes, far / SLOWEST)), at, fists: [fist(first), fist(first + 1)] as const, sorry, hands, pair };
   known.set(over, five);
   return five;
 }
@@ -163,6 +171,16 @@ export function fistAt(u: number): { much: number; pull: number } {
 }
 /** Seconds: the fist goes up, is pulled down twice, stays there until then, and goes away. */
 const FIST = { up: 0.24, pulls: 0.17, holds: 0.9, down: 0.35 } as const;
+
+/**
+ * Saying sorry after a point that the tape of the net won (Jesse, 1 January: "I want the player that wins the point to put his hands up as a way to say sorry"): both hands go up with an
+ * open palm to the other pair, stay there for a moment, with a small nod, and come down again. All from 0 to 1, `u` seconds after it began.
+ */
+export function sorryAt(u: number): { much: number; nod: number } {
+  return { much: smooth(u / SORRY.up) * (1 - smooth((u - SORRY.lasts + SORRY.down) / SORRY.down)), nod: smooth((u - 0.3) / 0.22) * (1 - smooth((u - 0.6) / 0.35)) };
+}
+/** Seconds: how long the hands need to go up and to come down, and how long all of it takes. */
+const SORRY = { up: 0.34, down: 0.36, lasts: 1.35 } as const;
 
 /** Where somebody is on the way to a high five who would be at `p` without it: they start gently, and walk on a little when the hands have met. */
 export function walked({ from, at }: Pick<Five, 'from' | 'at'>, stop: Stop, t: number, p: P2): P2 {
