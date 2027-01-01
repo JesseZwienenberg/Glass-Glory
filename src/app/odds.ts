@@ -22,6 +22,8 @@ const SIDE_BY_SIDE = 3;
  * matches is fair but jumpy. After this many matches both count for half.
  */
 const HALF = 200;
+/** Before this many a number would still jump about. */
+const FIRST = 50;
 /** How far that typically still is from the truth, apart from luck. */
 const BLIND = 0.025;
 /** Rather a wide range than a wrong one. */
@@ -46,14 +48,14 @@ export function chances(idea: number, t: Tryout, done: number, format: Format = 
   return rangeFor(both, CAREFUL * Math.hypot(slope * Math.sqrt(0.25 / played), BLIND));
 }
 
-/** Shows what is known so far and goes on until the range is narrow. A new question ends the old one. */
+/** Shows what is known, as soon as that is enough, and goes on until the range is narrow. A new question ends the old one. */
 export async function workOut(key: string, setup: MatchSetup): Promise<void> {
   asked = key;
   const t = known.get(key) ?? { won: 0, played: 0, matchesWon: 0, done: 0, asked: 0 };
   known.set(key, t);
   const idea = firstIdea(setup.pairs, setup.conditions);
   const show = (): void => {
-    odds.value = chances(idea, t, t.done, setup.format);
+    odds.value = t.done < FIRST ? null : chances(idea, t, t.done, setup.format);
   };
   show();
   const hand = async (): Promise<void> => {

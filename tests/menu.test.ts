@@ -18,7 +18,7 @@ vi.mock('../src/app/intro.ts', () => ({ introduce: () => {}, endIntro: () => {} 
 vi.mock('../src/audio/sound.ts', () => ({ setRackets: () => {} }));
 vi.mock('../src/app/lab.ts', () => ({ lab: { clear: () => {} } }));
 const { mine } = await import('../src/app/people.ts');
-const { change } = await import('../src/app/settings.ts');
+const { change, settings } = await import('../src/app/settings.ts');
 const { matesOf, peopleIn, tabs, tabOf } = await import('../src/app/find.ts');
 const { choose, fourNow, pick, placeOf, plannedFrom, putIn, seatsOf } = await import('../src/app/state.ts');
 
@@ -32,7 +32,8 @@ const own = (i: number, o: Partial<Known> = {}): Known => ({ id: `own-${i}`, gro
 beforeEach(() => {
   pick.value = structuredClone(START);
   mine.value = [];
-  change({ groups: { pros: true, own: true, random: true } });
+  const { four: _, ...rest } = settings.value;
+  settings.value = { ...rest, groups: { pros: true, own: true, random: true } };
 });
 
 describe('who somebody plays with', () => {
@@ -68,14 +69,20 @@ describe('finding somebody', () => {
   });
 
   test('is quick in a very long list, and shows who starts with it first', () => {
-    mine.value = Array.from({ length: 100_000 }, (_, i) => own(i, { first: i % 2 ? 'Probea' : 'Testa', rating: (i % 900) / 100 }));
+    mine.value = Array.from({ length: 100_000 }, (_, i) => own(i, { first: i % 2 ? 'Probea' : 'Testa', last: 'Zonder', rating: (i % 900) / 100 }));
     peopleIn('own', { level: 5 });
     const from = performance.now();
     const { list, all } = peopleIn('own', { query: 'p', level: 5 });
     expect(performance.now() - from).toBeLessThan(400);
-    expect(all).toBe(100_000);
+    expect(all).toBe(50_000);
     expect(list).toHaveLength(60);
     for (const id of list) expect(Number(id.slice(4)) % 2, id).toBe(1);
+  });
+
+  test('finds a last name of which only the letter is shown, after the first names that fit', () => {
+    mine.value = [own(1, { first: 'Anna', last: 'Nepberg' }), own(2, { first: 'Nepomuk', last: 'Anders' }), own(3, { first: 'Hans', last: 'Kanep' })];
+    expect(peopleIn('own', { query: 'nep', level: 5 }).list).toEqual(['own-2', 'own-1', 'own-3']);
+    expect(peopleIn('own', { query: 'anna nep', level: 5 }).list).toEqual(['own-1']);
   });
 
   test('puts men next to men, and people of a level next to that level', () => {
@@ -98,6 +105,12 @@ describe('finding somebody', () => {
 describe('the four', () => {
   test('are me and the club until somebody is chosen', () => {
     expect(fourNow()).toEqual([YOU, PARTNER.id, WIM, RUBEN]);
+  });
+
+  test('are remembered for the next time', () => {
+    choose([GALAN, CHINGOTTO, TAPIA, COELLO]);
+    pick.value = structuredClone(START);
+    expect(fourNow()).toEqual([GALAN, CHINGOTTO, TAPIA, COELLO]);
   });
 
   test('swap places when somebody is chosen who is there already', () => {
