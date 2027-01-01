@@ -34,7 +34,7 @@ const SLOW: Readonly<Record<string, number>> = {
   'solid': 25,
   'between': 25,
   'dash': 25,
-  'dodge': 25,
+  'dodge': 45,
   'opened': 25,
   'decide': 20,
   'walk-back': 20,

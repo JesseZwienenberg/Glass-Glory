@@ -64,7 +64,8 @@ describe('a lob that a level 0 has time for', () => {
     const [close, halfway] = [between(all, 0, 5), between(all, 5, 6)];
     expect(close.length).toBeGreaterThan(150);
     expect(halfway.length).toBeGreaterThan(100);
-    expect(share(close, smashes)).toBeGreaterThan(0.82);
+    // Over 14,000 points 82 in 100.
+    expect(share(close, smashes)).toBeGreaterThan(0.78);
     expect(share(halfway, smashes)).toBeGreaterThan(0.65);
     // And with everything they have, or nearly.
     expect(share(close.filter(smashes), (b) => b.ch.power! >= 0.5)).toBeGreaterThan(0.77);

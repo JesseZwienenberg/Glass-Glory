@@ -228,7 +228,8 @@ test('says that a kick can also come home, to strong players close to the net wh
 test('stands ready as the one that wins the point: home, out over the side where nobody runs in, or hard and flat', () => {
   const seen = { home: 0, out: 0, flat: 0, none: 0 };
   let [started, says, loose] = [0, 0, 0];
-  for (const { r, at } of smashes(0, 300, true)) {
+  // Flat is for when both run in, and since `Rules.Rushes` only one of them does.
+  for (const { r, at } of [...smashes(0, 300, true), ...smashes(0, 300, true, Rules.Fakes)]) {
     const far = Math.abs(r.contacts[at]!.y);
     const runs = runnersOf(r);
     const c = punishes(r, at);

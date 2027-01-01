@@ -149,19 +149,29 @@ function comesHome(p: Passing, over: number): Try | null {
 
 /** Seconds before and after that moment in which the ball doesn't go through the racket either. */
 const PASSES = { from: -0.2, to: 0.45 } as const;
-/** The same place, but beside the way of the ball when that comes straight at it: a ball that is dead rolls on. */
+/** Whoever ran for it doesn't stand still at once, and the racket goes along with this share of what the body still does. */
+const SLIDES = 0.45;
+/** The same place, but beside the way of the ball when that comes straight at it: a ball that is dead rolls on. Or when the racket slides on into one that hardly moves any more. */
 function aside(p: Passing, u: number, at: Place): Place {
   const out = { ...at };
+  const from = { ...p.me(u) };
+  /** Where the ball is then, for a racket that hasn't moved since. */
+  const ballAt = (v: number): [number, number, number] => {
+    const [, x, y, z] = p.ball(v);
+    if (v <= u) return [x, y, z];
+    const me = p.me(v);
+    return [x - SLIDES * (me.x - from.x), y - SLIDES * (me.y - from.y), z];
+  };
   for (let n = 0; n < 4; n++) {
     let [near, when] = [MISSES, -1];
     for (let v = u + PASSES.from; v <= u + PASSES.to; v += EVERY) {
-      const [, x, y, z] = p.ball(v);
+      const [x, y, z] = ballAt(v);
       const far = Math.hypot(x - out.x, y - out.y, z - out.z);
       if (far < near - 1e-3) [near, when] = [far, v];
     }
     if (when < 0) return out;
-    const [, x1, y1] = p.ball(when + EVERY);
-    const [, x, y, z] = p.ball(when);
+    const [x1, y1] = ballAt(when + EVERY);
+    const [x, y, z] = ballAt(when);
     const long = Math.max(1e-6, Math.hypot(x1 - x, y1 - y));
     // Square to where the ball goes, to the side where the racket is.
     let [sx, sy] = [-(y1 - y) / long, (x1 - x) / long];
