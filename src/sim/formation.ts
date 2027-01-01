@@ -52,8 +52,15 @@ export const SOONER = { past: 7, lands: 0.45, near: 5.5, comfort: 0.4, short: 4,
  * Since `Rules.Rushes` one of them always goes when there is time for it (Jesse: "I see so often lining someone up for a smash and the other two are just in the back. Especially when the lob is quite slow. Always at least one of the players should walk up. Preferably just one").
  * That is for a ball that takes `slow` seconds or more to come down to whoever can smash it, up to `further` metres from the net (`fewer` closer for a level 8), with a `comfort` from here on, and it is so `obvious` that hardly anybody overlooks it.
  * They don't wait until the last moment to run either: they set off as soon as they see it, at a pace that brings them there `lands` seconds after the hit. `both` is how often they both go.
+ * Since `Rules.Everywhere` they also do that at level 3, where a smash from that far back hardly ever flies home: `good` is how much closer it has to be there for every bit greener. From a smasher as green as `from` on that gets more, until it is `fewer` again at `to`:
+ * against somebody of level 5 it loses more points than it wins.
  */
-export const RUSH = { slow: 1, further: 8.6, fewer: 11, comfort: 0.1, obvious: 0.85, lands: 0.2, both: 0, up: 5 };
+export const RUSH = { slow: 1, further: 8.6, fewer: 11, good: 5, from: 0.35, to: 0.5, comfort: 0.1, obvious: 0.85, lands: 0.2, both: 0, up: 5 };
+/** How close to the net somebody as `green` as this has to hit such a smash, for one of them to run in for it. */
+export const rushedAt = (rules: Rules, green: number): number => {
+  const easier = rules >= Rules.Everywhere ? 1 - Math.max(0, Math.min(1, (green - RUSH.from) / (RUSH.to - RUSH.from))) : 0;
+  return RUSH.further - (RUSH.fewer - (RUSH.fewer - RUSH.good) * easier) * green;
+};
 /** How close to the net a smash has to be hit for that, by somebody as `green` as this. */
 export const dashedAt = (rules: Rules, green: number): number => (rules >= Rules.Hammer ? DASH.further - DASH.fewer * green : DASH.near - DASH.less * green);
 

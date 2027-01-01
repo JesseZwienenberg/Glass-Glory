@@ -734,7 +734,7 @@ One line each: what was chosen, and why.
 - **Whoever would still be more than 6 metres from the net at the hit doesn't run in any more** (`Rules.Prompt`): Jesse wrote that they can both stay back when it is clearly too late, and with 6 metres one still runs in behind 7 in 10 short lobs. With 5.6 it was 6 in 10.
 - **Whoever is at the back at the hit doesn't run out of the court for a kick**: that is the same as walking to the net after it, which "can never happen".
 - **A kick that I don't aim myself goes to the side where nobody runs**: they see that on the screen anyway, and the side of the runner won 20 points in 100 less.
-- **When a smash home is over the net again, everybody lets it go**: they ran to where it would have died on their own half, for a ball that was gone.
+- **When a smash home is over the net again, everybody lets it go**: they ran to where it would have died on their own half, for a ball that was gone. Since 1 January that is also so for whoever was on their way to the back of the court, which was one in 300.
 - **Newly trained weights lost again** (`Rules.Prompt`): at level 0 the present ones win 52 points in 100 against them, at the other levels 49 to 50, and new weights for the overheads were no better either (50). All of them stay.
 - **A good volley is answered low, and no longer with a lob or a chiquita** (Jesse, 30 December: "it is difficult to do a good lob or good chiquita after those volleys. And the thing is to then wait on a relatively easy volley to lob or chiquita and walk up"; `Rules.Patient`): how short a lob landed didn't depend on the volley before it at all. A drive is hardly touched, because there has to be something left to wait with.
 - **Such a lob falls short and doesn't get a wider circle**: it is wide enough already off a low ball, and a lob that goes out ends the point at once, while a short one is something to punish.
@@ -939,6 +939,13 @@ One line each: what was chosen, and why.
 - **"Low" in a replay, because "TV" is the film crew there.** Its sign is a court on a screen.
 - **On a small phone "Replay" and "Coach" make way while the views are unfolded**: with five of them they would stand in front of "Other shot".
 
+## A slice that is a tad weaker (1 January)
+
+- **The turf takes some of the slice off, instead of less slice on the racket** (`WEARS` in `physics.ts`; Jesse: "make it just a tad little weaker", because balls went past people who should "just barely be able to reach it"): with less slice from the racket the ball would also fly and bounce differently, and the dial would promise something that nobody gets. This way it stays as low and comes off the glass as fast as Jesse asked on 29 December, and only the time until it is down changes.
+- **55% of it**: 35% lets them reach 2 in 10 of the balls that nobody got to, and nobody would notice; with 70% it is 4 in 10, and Jesse asked for a tad.
+- **Only off a ball that comes in flat, whoever hit it and with what**: those are the ones that go past people, and a ball that slides over the turf is the one that loses its spin there. With the same for every ball a bandeja came off the glass 15 centimetres higher, and Jesse wants that one low.
+- **The backhand at the height of the hip goes along under the same number** (`UNAIDED.before`): a small repair after the test of `Rules.Unaided`, and a number of its own would have waited in the same line for nothing.
+
 ## Traits and stats (31 December)
 
 - **Traits have no price** (Jesse): what a trait is worth comes off everything somebody can do alike. A price on one thing would make every Wall bad in attack, and that is what Tame is for.
@@ -962,6 +969,17 @@ One line each: what was chosen, and why.
 - **The tap on the net goes by somebody's level and not by their hands** (`MASTERS` in `film.ts`): a Stationary of level 1 has the arm of a level better, so that a level stays an even match, and Jesse wants that tap only at level 0.
 - **Time never makes a ball off the glass harder** (`gauge` in `shots.ts`): with time to spare it became as easy as a normal ball, and for a Glass Whisperer, a Wall or a Stationary that was a step back from what they can do on the run. Only for people with traits, so that old points stay what they were; on who wins it has no effect that can be measured.
 
+## Animations from close by (1 January)
+
+- **Outside the court the picture turns the player around and not the ball** (Jesse: "the movements the players make are very wonky"): the ball always comes off the back glass there, and nobody can hit that while they look at the net. Changing the engine would have changed who wins, for something that is only looks.
+- **So a forehand of the engine is a backhand in the picture out there**: the other way was a body that bends over backwards. The options still say what the engine has, because its chances belong to that side.
+- **At that hit the body may be up to 1.8 m from the engine's place**: with 0.95 m the ball was still behind them in 56 of 121 hits. Nobody sees where the engine has them, and everybody sees a ball behind a back.
+- **The head may turn up to 83 degrees out there** (it was 60): they have to look back at the ball, as people do, and turning the whole body further took the shoulder away from the court.
+- **The racket is fixed in the hand**: with a wrist that is free to go anywhere each pose was easy to make, but the handle came out of the fingers. It costs nothing at the hit, because the arm takes up the difference.
+- **The free hand touches the racket with its fingertips and doesn't close around the throat**: for that its fingers would have to bend by themselves, and real players do both.
+- **Only after a bounce do the hips stay higher for a high ball, and not in a volley**: the filmed volleys cover every height, and there professionals do sit deep for a ball at the hip.
+- **The fingers are bent once, by a script, and not at every picture**: the bodies have no bones in their fingers, and the hand hardly changes its grip during a point.
+
 ## The groups of players (31 December)
 
 - **Somebody from a group plays at their own level in a friendly**, and the regulars of the club still at the one that was chosen: a person with a rating who adapts to me would not be that person.
@@ -969,7 +987,7 @@ One line each: what was chosen, and why.
 - **The regulars of the club fill up a level that has too few people, and not the random players**: first it was the random ones, also when they were switched off, and then the switch did nothing in a friendly. The regulars play at any level.
 - **Two people with the same first name and letter get their rating behind it**, and not a second letter: one letter is what Jesse chose to show.
 - **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".
-- **Nobody is glad early as long as an opponent runs out of the court after the ball**, also when that run is hopeless: Jesse asked for exactly that, and a pair that cheers while somebody still tries looks wrong. This takes the early fist away from five in six kicks over the side at level 0, where before it came as soon as nobody could get there in time.
+- **Nobody is glad early as long as an opponent runs out of the court after the ball**, also when that run is hopeless: Jesse asked for exactly that, and a pair that cheers while somebody still tries looks wrong. This takes the early fist away from most kicks over the side, where before it came as soon as nobody could get there in time.
 - **When nobody goes after a ball that left the court, the other pair stops too.** They ran on inside along the fence until it was down, and then the winners would have been glad while somebody still seemed to chase it.
 - **The tap goes into the net and not on top of it, once, and then they walk back** (Jesse, 1 January: "players should just tap in the net with a racket and not on it, and do it just once and then walk back to their starting position"). It was two pats on the tape, and then they stood there for a second and a half. Only whoever taps leaves early: their partner still looks after the ball, as before.
 - **The net gives when a racket is tapped into it**, as much as for a slow ball: from behind the court that shows better than the racket, which their own body hides.
@@ -989,9 +1007,18 @@ One line each: what was chosen, and why.
 - **Not more than half of them**: with a bigger push it was 58 in 100 at level 0, and then everybody knows what comes.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
+- **A flat smash is a fifth faster, and not more** (1 January, Jesse: "smashes without topspin should go a lot faster"; `BULLET`). That is 200 km/h for the very best from right at the net. Measured smashes of good players are 105 to 135 km/h, so the game is faster than life already, and Jesse asks for what it looks like and what it does.
+- **What makes it win is the glass and not only the speed** (`RICOCHET`): a faster ball that still dropped down in front of the glass won hardly more. So a hard flat one comes off it a little lower than a kick, and still goes over whoever runs in. It is no faster than that off the glass, or it would fly into the smasher's own back glass, which Jesse said "should almost never happen" (31 December).
+- **Only from close to the net**, by how fast it still is when it gets there. So nobody has to be told where it works, and further back a kick is still the better one.
+- **After the point the turf holds it a bit more than a kick** (`HOLDS` in `film.ts`, only for the eye): it comes home a bit faster and deeper, and one in eight rolled on into the smasher's own back glass. Now that is one in 100.
+- **The best are nudged towards it** (`SHARP.flat`): a kick from there wins as much, and then they would go on choosing that. Jesse wants to see flat ones.
+- **On my screen it stands ready within 3 metres of the net**, where a kick home did. It wins 92 to 98 points in 100 there at level 0 and a kick home 99, and it is what Jesse wants to see there.
+- **A foot that is late in a sprint gets a fixed place to come down** (`LATE` in `feet.ts`): once in 30,000 steps it ran along with the body for more than a second and never touched the ground.
+- **A hand turns over along the forearm and bends apart from that** (`turnOver` in `pose.ts`): half a turn taken the shortest way can go through a wrist that is bent double, as it did once in 500 high fives. A limit on the wrist alone would have left the hand standing still halfway.
+- **At level 3 somebody also runs in for a smash from further back** (`Rules.Everywhere`), although it hardly ever comes home from there: Jesse wants to see "always at least one", and it costs them nothing. Not from level 5 on, because there it loses 2 points in 100.
+- **Four tests that count look at more points or leave more room** (somebody runs in for a smash, a low ball in the net, how often a backliner is at the net, what comes back after a bandeja): other points are played now, and over thousands of them all four are the same as before.
 - **The way to the benches goes to a place in front of the opening first** (`LANE` in `between.ts`) for whoever would otherwise come near the net: the shortest curve through the opening went along the net for more than a second, with the racket in it. Whoever fetches a ball that lies against the net still goes there.
 - **A tap in the net is calm**: half as fast as the first try (4.5 m/s), and it stays in the net for a moment. A jab of two pictures looked like anger, and nobody sees it on a phone.
-
 
 ## The Spanish umpire and the commentator (1 January)
 
@@ -1002,8 +1029,6 @@ One line each: what was chosen, and why.
 - **The umpire waits until the commentator has finished**, and a new serve ends whatever still had to be said: the match never waits for a voice.
 - **A call that had to wait is only said when that score is still on the board**: in a match with points that play themselves the board sometimes goes on first.
 - **The commentator never says that a lob is good when it is hit**: at level 0 one in four of those was smashed away at once. Smashes get a word half the time and have the most lines, because there are about 50 in a match at level 0.
-
-
 
 ## Fewer mistakes on difficult balls (1 January)
 
@@ -1016,6 +1041,14 @@ One line each: what was chosen, and why.
 - **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
 - **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
 
+## The spin of a boast (1 January)
+
+- **Only a smash with topspin uses it** (`LENT`, `Rules.Lent`), not a víbora, a bandeja or a rulo: Jesse asked for the kick, and a shot with slice would have to stop that spin first.
+- **Only after a boast off the back glass**, although a sliced volley or lob has a bit of the same spin: with that every smash in the game would be worth something else, and nobody asked for it.
+- **It costs nothing**, no speed and no accuracy: the spin is on the ball already, so there is no extra work in it.
+- **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
+- **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
+- **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
 
 ## The arenas of Premier Padel (1 January)
 
@@ -1027,7 +1060,6 @@ One line each: what was chosen, and why.
 - **Only six arenas are in the open air**: Cancún, Italy, Mexico, NewGiza, Paris and Valladolid. Brussels has a tent, and that counts as a roof: no wind and no rain.
 - **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
 - **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.
-
 
 ## Scoring to choose (1 January)
 
