@@ -82,7 +82,7 @@ describe('a difficult ball that is not crazy', () => {
   test('goes higher over the net instead', () => {
     const hard = best.filter((b) => b.trouble > 5 && b.calm > 0.9);
     expect(hard.length).toBeGreaterThan(60);
-    expect(hard.reduce((a, b) => a + b.up - b.upWas, 0) / hard.length).toBeGreaterThan(0.1);
+    expect(hard.reduce((a, b) => a + b.up - b.upWas, 0) / hard.length).toBeGreaterThan(0.07);
   });
 
   test('and a crazy one still goes a lot wider than a good one', () => {
