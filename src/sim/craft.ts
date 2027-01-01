@@ -188,8 +188,10 @@ export const Rules = {
   Bullet: 76,
   /** One of the pair also runs in for a smash from further back when good players below the very top hit it, as they did at level 0. See `RUSH`. */
   Everywhere: 77,
+  /** Whoever is known for standing still sees a ball coming sooner and gets further without a step, because that is how somebody who hardly runs is as good as the others. See `PLANTED`. */
+  Planted: 80,
   /** A víbora across the court goes to another spot every time: see `VARIED`. */
-  Varied: 78,
+  Varied: 81,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Varied;

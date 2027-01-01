@@ -657,9 +657,9 @@ export class Play {
     // Whose ball it is, also when it is going out: the word on screen should not be the first to know.
     const whose = Math.max(taker, s.chaser(this.director.t));
     let now = this.phase.peek() === 'live' && this.director.t >= s.since && teamOf(whose) === teamOf(s.me) ? whose : -1;
-    // That one is for my partner is only news at first.
+    // That one is for my partner is only news at first, or when they come over to my side for it.
     if (now === s.mate) {
-      if (this.spared.at !== s.since) this.spared = { at: s.since, say: early('mates', 4) };
+      if (this.spared.at !== s.since) this.spared = { at: s.since, say: s.hunted || early('mates', 4) };
       if (!this.spared.say) now = -1;
     }
     if (this.next.peek() !== now) this.next.value = now;

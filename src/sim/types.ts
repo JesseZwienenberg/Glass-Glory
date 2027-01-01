@@ -82,6 +82,8 @@ export interface Twist {
   recovery?: number;
   /** Misses tend to be too low: how much, in standard deviations of the usual error. */
   dip?: number;
+  /** How much harder it is to control for whoever gets it: 0.3 is a 30% wider spread of what comes back. Added, and nothing for anybody else. Counts since `Rules.Planted`. */
+  heavy?: number;
 }
 
 /** Kinds of balls that a signature can make easier or harder. */

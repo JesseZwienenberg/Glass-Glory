@@ -787,6 +787,8 @@ describe('playing together', () => {
       const s = film.strokes.at(-1)!;
       for (const i of others) {
         const goes = s.after[i]!.since + s.after[i]!.delay + now.doubt - 1e-6;
+        // Unless they had something else to go to before that.
+        if (s.turns.some((q) => q.seat === i && q.body.since < goes)) continue;
         const then = place(film, i, s.at + goes, { ...spot });
         const went = bodyAt(s.after[i]!, film.legs[i]!, goes, { ...spot });
         expect(Math.hypot(then.x - went.x, then.y - went.y)).toBeLessThan(1e-3);
