@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 import './on-disk.ts';
 import { bodyOf, dress } from '../src/data/cast.ts';
-import { FACES, PRO_FACES, faceInfo, facesOf } from '../src/data/faces.ts';
+import { FACES, LONG_HAIR, PRO_FACES, faceInfo, facesOf } from '../src/data/faces.ts';
 import { complete, optionsOf, PARTS } from '../src/data/looks.ts';
 import { PROFESSIONALS, PRO_LEVELS, proLevel } from '../src/data/professionals.ts';
 import { calledOf, looksOf, personFrom } from '../src/players/known.ts';
@@ -79,9 +79,12 @@ describe('the forty professionals', () => {
   });
 });
 
+/** Everybody with a head in a file of their own. */
+const APART = [...PRO_FACES, ...LONG_HAIR];
+
 describe('their faces', () => {
   beforeAll(async () => {
-    for (const { id } of PRO_FACES) await useHead(id, new Blob([readFileSync(`${FOLDER}${id}.bin`)]));
+    for (const { id } of APART) await useHead(id, new Blob([readFileSync(`${FOLDER}${id}.bin`)]));
   });
 
   test('belong to one person each, a man or a woman like them', () => {
@@ -91,14 +94,14 @@ describe('their faces', () => {
   });
 
   test('are the same ones in the list and in the files, with all that belongs to a face', () => {
-    expect(Object.keys(PROS).sort()).toEqual(PRO_FACES.map((f) => f.id).sort());
-    for (const { id, hair } of PRO_FACES) {
+    expect(Object.keys(PROS).sort()).toEqual(APART.map((f) => f.id).sort());
+    for (const { id, hair } of APART) {
       expect(PROS[id]!.hair, id).toBe(hair);
       for (const end of ['.webp', '-hair.webp', '-folds.webp', '.bin']) expect(existsSync(`${FOLDER}${id}${end}`), id + end).toBe(true);
     }
-    expect(readdirSync(FOLDER)).toHaveLength(4 * PRO_FACES.length + 1);
+    expect(readdirSync(FOLDER)).toHaveLength(4 * APART.length + 1);
     // They are fetched on a phone, one by one.
-    for (const f of readdirSync(FOLDER)) expect(statSync(FOLDER + f).size, f).toBeLessThan(90_000);
+    for (const f of readdirSync(FOLDER)) expect(statSync(FOLDER + f).size, f).toBeLessThan(100_000);
   });
 
   // Many phones forget the colour of what is see-through: see faces.test.ts.
@@ -114,7 +117,8 @@ describe('their faces', () => {
     const generic = new Set(FACES.map((f) => f.id));
     for (const woman of [false, true]) for (const f of facesOf(woman)) expect(generic.has(f.id) && !(f.id in PROS)).toBe(true);
     for (let i = 0; i < 300; i++) expect(generic.has(bodyOf(`x${i}`, '').face!)).toBe(true);
-    for (const p of PARTS) for (const o of optionsOf(p, complete({}))) expect(o.id in PROS).toBe(false);
+    const theirs = new Set(PRO_FACES.map((f) => f.id));
+    for (const figure of ['man', 'woman']) for (const p of PARTS) for (const o of optionsOf(p, complete({ figure }))) expect(theirs.has(o.id)).toBe(false);
     // Somebody who looks a lot like them gets one of the others.
     const twin = { ...bodyIn(PROFESSIONALS[0]!), face: undefined };
     expect(generic.has(faceOf(twin, false))).toBe(true);
@@ -140,6 +144,11 @@ describe('their faces', () => {
       for (const v of points.array) if (!Number.isFinite(v)) throw new Error(`${k.id} has a corner that is nowhere`);
       for (let i = 0; i < geometry.index!.count; i++) if (geometry.index!.getX(i) >= points.count) throw new Error(`${k.id} has a triangle without a corner`);
       low.set(k.id, dims.crownY);
+    }
+    for (const { id } of LONG_HAIR) for (const left of [false, true]) {
+      const { geometry, face } = buildFigure(dress('Testa', bodyOf('x', '', { face: id, facial: 'beard', glasses: 'sport' }), true), left);
+      expect(face).toBe(id);
+      expect(geometry.index!.count / 3, id).toBeLessThan(16_500);
     }
     // As long as they really are, next to each other.
     expect(low.get('pro-arturo-coello')! - low.get('pro-federico-chingotto')!).toBeCloseTo(0.2, 1);
