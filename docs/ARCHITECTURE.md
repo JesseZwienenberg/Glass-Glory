@@ -429,6 +429,7 @@ Measured per picture, mirrors, shadows and glow included: about 100 draw calls a
 - **A new line**: add it to `COMMENTATOR` or `UMPIRE`, and make the recordings again as `tools/voices/README.md` says. `tests/voices.test.ts` fails as long as one is missing. A file is only loaded when its speaker is switched on.
 - The rackets are recordings from a real court (CC0, see `src/audio/hits/SOURCE.txt`), four takes for each kind of racket: `power` is sharp, `control` deep, `allround` in between. `setRackets` tells the sound who holds what, from `castFor` (`src/app/state.ts`): my own racket, and for everybody else the kind that goes with their style (`kindOf` in `src/data/rackets.ts`).
 - A sound on a real court is a thump below 600 Hz, a crack of a few ms up to 9 kHz, and the answer of the glass within a tenth of a second. Middle tones alone sound like table tennis.
+- **Nobody claps while the ball is in play** (Jesse, 1 January): a dive or a trick gets a short shout (`thrill`), the applause (`crowd`) waits until the point is over. The people in the picture do the same (`uCheer`).
 - Somebody who dives is heard when they land (`fall`): a thump, the free hand, and a short slide over the sand.
 - A phone plays almost nothing below 450 Hz. `npm run listen -- <folder>` writes every sound to a WAV file and shows its length, its brightness and what a phone keeps of it.
 
