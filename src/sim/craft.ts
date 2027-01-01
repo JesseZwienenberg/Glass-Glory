@@ -174,8 +174,10 @@ export const Rules = {
   Rushes: 69,
   /** An overhead that is no real chance to score is one to keep the net with, and most of all a víbora across the court: see `CROSS`. */
   Crossed: 70,
+  /** A ball that they would have missed more often comes back after all, but weakly: high over the net, or as a short lob. See `KEPT` in `weak.ts`. */
+  Kept: 71,
   /** Whoever is known for standing still sees a ball coming sooner and gets further without a step, because that is how somebody who hardly runs is as good as the others. See `PLANTED`. */
-  Planted: 71,
+  Planted: 80,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Planted;

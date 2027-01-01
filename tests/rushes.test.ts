@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { newFilm, place, shoot } from '../src/match/film.ts';
 import { awaits } from '../src/sim/contact.ts';
+import { bodyAt } from '../src/sim/movement.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
@@ -78,4 +79,38 @@ test('beginners still hardly ever run in, because there is nothing to catch', ()
   const few = slow(smashes(7, 500));
   expect(few.length).toBeGreaterThan(60);
   expect(share(few, (s) => s.ran > 0)).toBeLessThan(0.1);
+});
+
+test('and whoever stays back for it runs there no faster than their legs go', () => {
+  const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+  /** Who stays back, and who of them is faster than that. */
+  const runs = (rules: Rules): [number, number] => {
+    let [stays, flies] = [0, 0];
+    for (let seed = 1; seed <= 500; seed++) {
+      const ctx = contextOf([0, 1].map((t) => ({ players: [0, 1].map((k) => makePlayer({ id: `f${seed >> 2}-${t}${k}`, rating: 2 })), chemistry: 0.5, tactic: 'balanced' as const })) as never, mindOf);
+      playBy(ctx, rules);
+      const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+      while (!r.over) {
+        for (const seat of [0, 1, 2, 3]) {
+          const b = r.later[seat];
+          if (!b || Math.abs(b.ty) < 7.8 || !r.later[seat ^ 1] || !awaits(true, r.later[seat ^ 1]!)) continue;
+          stays++;
+          const { legs } = ctx.seats[seat]!;
+          for (let t = b.since; t < b.since + 2; t += 0.05) {
+            const { vx, vy } = bodyAt(b, legs, t, spot);
+            if (Math.hypot(vx, vy) > legs.topSpeed * 1.1) {
+              flies++;
+              break;
+            }
+          }
+        }
+        r.play(decide(r, newChoice()));
+      }
+    }
+    return [stays, flies];
+  };
+  const [stays, flies] = runs(NOW);
+  expect(stays).toBeGreaterThan(30);
+  expect(flies).toBe(0);
+  expect(runs(Rules.Crossed)[1]).toBeGreaterThan(0);
 });

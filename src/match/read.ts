@@ -218,10 +218,11 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   // The ones that come to mind first are looked at first, because it takes a while to see whether somebody gets to a ball at ease.
   for (const { ch, sure } of all.sort((a, b) => b.worth - a.worth)) {
     if (sure) return ch;
-    const { flight, chanceIn } = previewShot(r, ch);
-    if (chanceIn <= most || dangerOf(takenBy(r, ch, flight))) continue;
-    if (chanceIn >= FAIRLY_SURE) return ch;
-    [safest, most] = [ch, chanceIn];
+    const { flight, chanceIn, weak } = previewShot(r, ch);
+    const good = chanceIn - weak;
+    if (good <= most || dangerOf(takenBy(r, ch, flight))) continue;
+    if (good >= FAIRLY_SURE) return ch;
+    [safest, most] = [ch, good];
   }
   return safest ?? plain;
 }
@@ -229,8 +230,8 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
 /** Whether a shot lands in often enough and is no gift to them. From outside the court that is always the lob, because nothing else gives me the time to come back in. */
 export function isSafe(r: Rally, ch: Choice): boolean {
   if (ch.contact === Kind.Outside) return ch.shot === 'lob';
-  const { flight, chanceIn } = previewShot(r, ch);
-  return chanceIn >= FAIRLY_SURE && !wantsEasier(r.contacts[ch.contact]!, ch) && !dangerOf(takenBy(r, ch, flight));
+  const { flight, chanceIn, weak } = previewShot(r, ch);
+  return chanceIn - weak >= FAIRLY_SURE && !wantsEasier(r.contacts[ch.contact]!, ch) && !dangerOf(takenBy(r, ch, flight));
 }
 
 /**
