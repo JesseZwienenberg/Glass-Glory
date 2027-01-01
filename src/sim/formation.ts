@@ -68,8 +68,9 @@ export const COVER = { from: 0.7, less: 0.15, most: 2, over: 1.2, time: 0.6 };
  * One of a pair at the net is lobbed, and the other one stays there (Jesse: "if it's not a super deep lob, the other player can often just stay at the net, because his teammate will do a vibora or bandeja and keep the opponents in the back").
  * That is for an overhead from at most `deep` metres from the net that is at least this much `comfort`, and from `far` when the others don't walk up behind their lob. For one from further back, and for a ball that only comes off the glass, they go back together as they always did.
  * Afterwards they are still at the net, and when the overhead was so good that the others only just get to it they step in `step` times as far as anybody else (`CLOSES` in `rally.ts`: "the player that is not doing the overhead can even step in afterwards if the vibora is really good").
+ * While they are alone there they come along to the middle, but they stay `own` metres on their own side of it: otherwise all of that side is open.
  */
-export const STAYS = { deep: 7.6, far: 8.6, comfort: 0.2, step: 1.6 };
+export const STAYS = { deep: 7.6, far: 8.6, comfort: 0.2, step: 1.6, own: 1.2 };
 
 export const MID_DEPTH = 5.4;
 export const BACK_DEPTH = 8.2;
@@ -200,5 +201,7 @@ export function coverSpot(ctx: PointContext, seat: number, cx: number, cy: numbe
   out.x = Math.max(-3.9, Math.min(3.9, home + drift * 0.45));
   const side = Math.sign(home);
   if (ctx.rules >= Rules.Together && cx * side < 0) out.x = side * Math.min(out.x * side, Math.max(-TOGETHER.past, cx * side + TOGETHER.rope[line]!));
+  // Alone in front they guard the middle from their own side, because nobody else has that.
+  if (stays) out.x = side * Math.max(out.x * side, STAYS.own);
   out.y = -dir * lineDepth(ctx, seat, line);
 }
