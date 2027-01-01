@@ -162,7 +162,8 @@ export const ACTS: Record<Habit, { long: number; at: (u: number) => Act }> = {
   swish: {
     long: 1.7,
     at: (u) => {
-      const k = u < 0.5 ? smooth((u - 0.3) / 0.25) * 0.98 : 1 + smooth((u - 0.5) / 0.22);
+      // One movement, fastest where the ball would have been.
+      const k = 2 * smooth((u - 0.29) / 0.42);
       const [a, b] = k < 1 ? [SWISH[0], SWISH[1]] : [SWISH[1], SWISH[2]];
       const s = k < 1 ? k : k - 1;
       return { r: between(a.r, b.r, s), d: between(a.d, b.d, s), twist: mix(a.twist, b.twist, s), l: [0.24, 1.08, 0.28] };
@@ -173,15 +174,16 @@ export const ACTS: Record<Habit, { long: number; at: (u: number) => Act }> = {
 /** Seconds in which the hands go there and back. */
 export const HANDS = 0.38;
 
-/** What somebody does next, when nothing is being played: mostly what they always do, now and then what the moment asks for. `at` from 0 to 1. */
-export function habitFor(manner: Manner, lost: boolean, tired: number, at: number): Habit {
+/** What somebody does next, when nothing is being played: mostly what they always do, now and then what the moment asks for. `room`: nothing beside them that a racket could go through when they swing it. `at` from 0 to 1. */
+export function habitFor(manner: Manner, lost: boolean, tired: number, room: boolean, at: number): Habit {
   const [a, b, c] = manner.does;
-  const all: readonly (readonly [Habit, number])[] = [
+  const some: readonly (readonly [Habit, number])[] = [
     [a!, 4], [b!, 2.5], [c!, 1.5], ...(lost ? [['swish', 1.5], ['brush', 1.5]] as const : [['taps', 2]] as const), ['wipe', 5 * tired], ['hip', 7 * tired],
   ];
+  const all = some.filter(([what]) => room || what !== 'swish');
   let left = at * all.reduce((n, [, w]) => n + w, 0);
   for (const [what, w] of all) if ((left -= w) < 0) return what;
-  return a!;
+  return all[0]![0];
 }
 /** How often somebody does something in a pause at all, and the seconds between two of them. */
 export const OFTEN = 0.8;
