@@ -211,7 +211,7 @@ export class Opening {
     this.now = this.stage.scene;
     const ball = this.stage.hall.ball.visible ? this.stage.hall.ball.position : V(0, 1.2, 0);
     this.stage.hall.net(null);
-    this.stage.hall.update({ ball, calm: 0, top: 0, camera: this.stage.camera, glass: { age: 9, p: ball }, beside: 0, roams: true });
+    this.stage.hall.update({ ball, calm: 0, top: 0, camera: this.stage.camera, glass: { age: 9, p: ball }, beside: 0, roams: true, crew: false });
   }
 
   // ---- The people
