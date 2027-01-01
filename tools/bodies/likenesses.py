@@ -162,9 +162,9 @@ MEN = {
 
 WOMEN = {
     'w-triay': made('triay', who='Female_Adult_02', hair='ponytail', hair_='#2b1d17', skin='#bf8768', whites='#b9aca3', shut=0.012, lashes=0.45, level=14, slim=0.06, corners=0,
-        joy={'AU_12_LipCornerPuller': 0.59, 'HB_07_MouthSmile': 0.72, 'SR_34_Mouth_Smile_Left': 0.25, 'SR_35_Mouth_Smile_Right': 0.25, 'AU_25_LipsPart': 0.51,
-        'AK_34_MouthLowerDownLeft': 0.25, 'AK_35_MouthLowerDownRight': 0.25, 'AK_07_CheekSquintLeft': 0.37, 'AK_08_CheekSquintRight': 0.37, 'AK_19_EyeSquintLeft': 0.46,
-        'AK_20_EyeSquintRight': 0.46}, streaks=('#7a4f2f', 0.2, -0.5, 0.6), ends=0.8, sculpt={}),
+        joy={'AU_12_LipCornerPuller': 0.65, 'HB_07_MouthSmile': 0.79, 'SR_34_Mouth_Smile_Left': 0.27, 'SR_35_Mouth_Smile_Right': 0.27, 'AU_25_LipsPart': 0.56,
+        'AK_34_MouthLowerDownLeft': 0.28, 'AK_35_MouthLowerDownRight': 0.28, 'AK_07_CheekSquintLeft': 0.41, 'AK_08_CheekSquintRight': 0.41, 'AK_19_EyeSquintLeft': 0.5,
+        'AK_20_EyeSquintRight': 0.5}, streaks=('#7a4f2f', 0.2, -0.5, 0.6), ends=0.8, sculpt={}),
     'w-brea': made('brea', who='Female_Adult_11', hair='ponytail', hair_='#16100f', skin='#cb9172', whites='#b9aca3', shut=0.012, lashes=0.45, level=14, joy={'AU_12_LipCornerPuller': 0.59,
         'HB_07_MouthSmile': 0.72, 'SR_34_Mouth_Smile_Left': 0.25, 'SR_35_Mouth_Smile_Right': 0.25, 'AU_25_LipsPart': 0.27, 'AK_34_MouthLowerDownLeft': 0.11,
         'AK_35_MouthLowerDownRight': 0.11, 'AK_07_CheekSquintLeft': 0.37, 'AK_08_CheekSquintRight': 0.37, 'AK_19_EyeSquintLeft': 0.25, 'AK_20_EyeSquintRight': 0.25}, sculpt={}),
@@ -188,7 +188,7 @@ WOMEN = {
         level=14, joy={'AU_12_LipCornerPuller': 0.59, 'HB_07_MouthSmile': 0.51, 'SR_34_Mouth_Smile_Left': 0.25, 'SR_35_Mouth_Smile_Right': 0.25, 'AU_25_LipsPart': 0.6,
         'AK_34_MouthLowerDownLeft': 0.1, 'AK_35_MouthLowerDownRight': 0.1, 'AK_07_CheekSquintLeft': 0.37, 'AK_08_CheekSquintRight': 0.37, 'AK_19_EyeSquintLeft': 0.11,
         'AK_20_EyeSquintRight': 0.11}, sculpt={}),
-    'w-martina-calvo': made('martina-calvo', who='Female_Adult_11', hair='ponytail', hair_='#231813', skin='#d7a28a', whites='#b9aca3', shut=0.012, lashes=0.45, sculpt=dict(top=0.03),
+    'w-martina-calvo': made('martina-calvo', who='Female_Adult_02', hair='ponytail', hair_='#231813', skin='#d7a28a', whites='#b9aca3', shut=0.012, lashes=0.45, sculpt=dict(top=0.03),
         level=14, joy={'AU_12_LipCornerPuller': 0.59, 'HB_07_MouthSmile': 0.72, 'SR_34_Mouth_Smile_Left': 0.25, 'SR_35_Mouth_Smile_Right': 0.25, 'AU_25_LipsPart': 0.25,
         'AK_34_MouthLowerDownLeft': 0.1, 'AK_35_MouthLowerDownRight': 0.1, 'AK_07_CheekSquintLeft': 0.37, 'AK_08_CheekSquintRight': 0.37, 'AK_19_EyeSquintLeft': 0.34,
         'AK_20_EyeSquintRight': 0.34}, eyes='#5f6663'),
