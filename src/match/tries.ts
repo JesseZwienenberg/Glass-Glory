@@ -11,9 +11,9 @@ export interface Place { x: number; y: number; z: number }
 
 /** A ball that somebody tries for and doesn't get. */
 export interface Try {
-  /** Seconds after the ball was hit at which it is nearest, and the racket as far as it gets. For a tap: when the racket is on the net. */
+  /** Seconds after the ball was hit at which it is nearest, and the racket as far as it gets. For a tap: when the racket hits the net. */
   u: number;
-  /** `reach`: a last long step beside or in front of them. `jump`: straight up. `tap`: they let it go, and tap the net with their racket: that is how good players say "too good". */
+  /** `reach`: a last long step beside or in front of them. `jump`: straight up. `tap`: they let it go, and tap their racket into the net, once: that is how good players say "too good". */
   how: 'reach' | 'jump' | 'tap';
   /** Where the ball is then, and where the racket gets. */
   ball: Place;
@@ -81,7 +81,9 @@ const ASIDE = 0.85;
 /** How much higher good players get to a smash that comes back over the net than to any other ball: see `LEAP` in the engine. */
 const LEAPS = 0.4;
 /** Metres from the net and beside the ball in which somebody taps the net, how fast they may still go, and how many seconds after the ball has flown over them. */
-const TAPS = { deep: 1.9, wide: 2.5, fast: 2.5, late: 0.26 } as const;
+const TAPS = { deep: 1.9, wide: 2.5, fast: 2.5, late: 0.34 } as const;
+/** Metres under the top of the net where the middle of the racket hits it: all of the head is under the tape. */
+const IN_NET = 0.25;
 /** Metres before the net that they are under a ball which comes from behind when they can still see it. */
 const UNDER = 0.3;
 
@@ -144,7 +146,7 @@ function comesHome(p: Passing, over: number): Try | null {
   const then = u + TAPS.late;
   const stands = p.me(then);
   if (Math.abs(stands.y) > TAPS.deep || Math.hypot(stands.vx, stands.vy) > TAPS.fast) return null;
-  return { u: then, how: 'tap', ball, at: { x: stands.x, y: 0, z: netHeight(stands.x) }, short, much: 0, home: true, knows: 0 };
+  return { u: then, how: 'tap', ball, at: { x: stands.x, y: 0, z: netHeight(stands.x) - IN_NET }, short, much: 0, home: true, knows: 0 };
 }
 
 /** Seconds before and after that moment in which the ball doesn't go through the racket either. */
