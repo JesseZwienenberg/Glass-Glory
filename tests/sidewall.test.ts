@@ -36,7 +36,7 @@ function tight(rating: number, count: number): Rally[] {
   }
   return out;
 }
-const good = tight(0, 120);
+const good = tight(0, 300);
 const only = [SHOT_SPECS.sidewall];
 const mean = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
 
