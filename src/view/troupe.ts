@@ -285,7 +285,7 @@ export class Troupe {
       const p = standing(film, seat, left, t);
       const here = { ...p };
       for (const s of swings) {
-        s.calmly = wayOf(film, seat, left).dashes.some((d) => d.gate !== null && d.out && Math.abs(d.to - s.t) < 0.1);
+        s.calmly = wayOf(film, seat, left).dashes.some((d) => d.gate !== null && (d.out ? Math.abs(d.to - s.t) < 0.1 : d.gate < s.t && d.gate > s.t - COMES_IN));
         if (Math.abs(s.t - t) < CLOSE_TO) s.stands = standing(film, seat, left, s.t);
         // Nobody jumps higher than they can for a ball that they don't get anyway.
         if (s.missed) s.at.y = Math.min(s.at.y, a.figure.dims.shoulderY + ARM_UP * a.figure.dims.s + JUMPS);
@@ -755,6 +755,9 @@ function led(film: Film, seat: number, left: boolean, swings: readonly Near[], t
   }
   return out;
 }
+
+/** Seconds before a hit in which somebody came back in through the gate who begins the stroke more slowly. */
+const COMES_IN = 1;
 
 /** What the way of somebody through a film depends on, for as far as it can change while the film runs. */
 function stateOf(film: Film, seat: number, left: boolean): unknown[] {

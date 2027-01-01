@@ -1033,7 +1033,8 @@ export class Puppet {
     else if (led !== null) {
       const coils = high !== null && c.t + LAGS > this.back!.t + this.back!.coils;
       const quick = swing || coils ? 13 : high !== null ? SIDE_ON.quick : mix(SWAYED, 9, smooth((goes - 1.5) / 1.5));
-      const [most, soon] = [mix(high !== null && !coils ? SIDE_ON.turns : SPINS_AT, STROLLS.turns, calm) * dt, mix(TURNS_IN, STROLLS.starts, calm) * dt * dt];
+      const easy = (high !== null && !coils) || (swing?.calmly && Math.abs(turn) < SIDE_ON.turns * (swing.t - c.t - READIES));
+      const [most, soon] = [mix(easy ? SIDE_ON.turns : SPINS_AT, STROLLS.turns, calm) * dt, mix(TURNS_IN, STROLLS.starts, calm) * dt * dt];
       const by = clamp((swing || coils ? 0 : led) + turn * (1 - Math.exp(-quick * dt)), -most, most);
       const was = clamp(this.turned, -most, most);
       this.turned = clamp(by, was - soon, was + soon);
@@ -1205,6 +1206,8 @@ const SIDES = 2.6;
 /** How far the chest opens up to what somebody looks at, for a head that is turned so far: that is how people look over their shoulder. */
 const opens = (head: number): number => clamp(head * 0.35, -0.45, 0.45) + Math.sign(head) * clamp((Math.abs(head) - NECK) * 0.8, 0, 0.44);
 const SPINS_AT = 11;
+/** Whoever ran out for a ball and is there early turns to it more calmly, for as long as that leaves them so many seconds before the hit. */
+const READIES = 0.3;
 /** And how quickly they are at that speed in a rally, per second per second. */
 const TURNS_IN = 170;
 
