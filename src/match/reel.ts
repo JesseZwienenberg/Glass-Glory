@@ -105,7 +105,7 @@ export class Scout {
       const state = this.match!.save();
       const film = playPoint(this.match!);
       this.points++;
-      const found = featsOf(film).filter((q) => !this.had.includes(q.feat));
+      const found = featsOf(film).filter((q) => !this.had.some((feat) => saysOf(feat, 0) === saysOf(q.feat, 0)));
       if (!found.length) continue;
       // What is rarest goes first: everybody can throw themselves at a ball.
       const { stroke, feat } = found.find((q) => q.feat !== 'dive') ?? found[0]!;

@@ -45,7 +45,7 @@ describe('what there is to see', () => {
   test('is never the same thing twice in one match, and there is a lot of it', () => {
     clips.forEach((c, i) => {
       const before = clips[i - 1];
-      if (before?.setup.seed === c.setup.seed) expect(before.feat).not.toBe(c.feat);
+      if (before?.setup.seed === c.setup.seed) expect(saysOf(before.feat, 0)).not.toBe(saysOf(c.feat, 0));
       else if (before) expect(before.court).not.toBe(c.court);
     });
     expect(new Set(clips.map((c) => c.feat)).size).toBeGreaterThan(3);
