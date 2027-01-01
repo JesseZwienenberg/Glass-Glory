@@ -9,7 +9,7 @@ import { Kind, type Contact } from '../sim/contact.ts';
 import { hash } from '../sim/rng.ts';
 import type { Shot } from '../sim/types.ts';
 
-export const TRICKS = ['under', 'tweener', 'front', 'back', 'dive', 'blind', 'spin'] as const;
+export const TRICKS = ['under', 'tweener', 'front', 'back', 'dive', 'blind'] as const;
 export type Trick = (typeof TRICKS)[number];
 
 /** What it is called, and how the end of a point tells it. */
@@ -20,7 +20,6 @@ export const TRICK_TEXT: Record<Trick, { name: string; how: string }> = {
   dive: { name: 'What a dive!', how: 'in a dive' },
   back: { name: 'Behind the back!', how: 'from behind the back' },
   blind: { name: 'No look!', how: 'without looking' },
-  spin: { name: 'Full spin!', how: 'after a full spin' },
 };
 
 /** The trick that a stroke is in the engine as well, or null: nobody takes those away. */
@@ -41,7 +40,7 @@ export interface Occasion {
 const HANDS: ReadonlySet<Shot> = new Set<Shot>(['ground', 'chiquita', 'lob', 'volley', 'block', 'drop', 'bajada']);
 
 /** How often each one is tried, for somebody with all the flair in the world, on a ball that suits it. */
-const DARE = { under: 0.06, back: 0.13, blind: 0.05, spin: 0.08 } as const;
+const DARE = { under: 0.06, back: 0.13, blind: 0.05 } as const;
 type Dare = keyof typeof DARE;
 
 /** The tricks that go with this ball. Between the legs is not one of them: those are shots of their own, see `Kind.Legs` and `Kind.Front`. */
@@ -54,7 +53,6 @@ export function tricksFor({ contact: c, shot, back }: Occasion): Dare[] {
   if (c.z > 0.3 && c.z < 0.62) out.push('under');
   if (!c.forehand && c.z > 0.72 && c.z < 1.25) out.push('back');
   if (c.kind === Kind.Volley && c.z > 0.8 && c.z < 1.6 && deep < 5) out.push('blind');
-  if (c.kind === Kind.Glass && c.z > 0.45 && c.t > 1.3 && c.slack > 0.5) out.push('spin');
   return out;
 }
 

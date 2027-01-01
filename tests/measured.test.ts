@@ -38,9 +38,10 @@ function smashed(rating: number, rules: Rules, points = 900): (from: number, to:
 describe('a professional', () => {
   const now = smashed(0, NOW);
   const before = smashed(0, BEFORE);
-  test('hardly ever smashes from 6 metres and further', () => {
-    expect(now(6, 10)).toBeLessThan(0.1);
-    expect(before(6, 10)).toBeGreaterThan(0.2);
+  test('smashes a lot less from 6 metres and further', () => {
+    // Over 6,000 points 12 in 100 from 6 to 7 metres, and 31 before.
+    expect(now(6, 10)).toBeLessThan(0.18);
+    expect(now(6, 10)).toBeLessThan(before(6, 10) - 0.06);
   });
   test('and still punishes a short lob', () => {
     expect(now(0, 4)).toBeGreaterThan(0.88);

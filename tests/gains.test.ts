@@ -99,7 +99,7 @@ const upTheCourt = ({ from }: Behind): boolean => Math.max(...from) < GAINS.up &
 const oneAtTheNet = ({ from }: Behind): boolean => Math.max(...from) >= GAINS.up && Math.min(...from) < HOLDS.near;
 const over = (l: Behind): boolean => !l.short && !l.smash;
 
-const seen = new Map(LEVELS.map((level) => [level, { now: strokesAt(level, 500, NOW), before: strokesAt(level, 500, BEFORE) }]));
+const seen = new Map(LEVELS.map((level) => [level, { now: strokesAt(level, 800, NOW), before: strokesAt(level, 500, BEFORE) }]));
 
 describe.each(LEVELS)('a pair that is up the court, at level %s', (rating) => {
   const { now } = seen.get(rating)!;
