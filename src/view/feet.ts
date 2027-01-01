@@ -160,7 +160,7 @@ interface Now {
  */
 function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: Hip): boolean {
   // In the last moments nothing changes any more, or it would never come down.
-  const firm = f.left < FIRM;
+  const firm = f.left < (f.flown > LONGEST ? LATE : FIRM);
   let T = Math.max(firm ? f.left : left, dt);
   let [dx, dz] = [f.to.x - f.x, f.to.z - f.z];
   for (let n = 0; n < 6 && !firm; n++) {
@@ -376,6 +376,8 @@ const HASTE = 0.18;
 const HANGS = 0.55;
 /** And however early it left, so many seconds after that it comes down. */
 const LONGEST = 0.6;
+/** Then its place is fixed this many seconds before, instead of `FIRM`: in a sprint that place runs along with the body, and a foot that goes after it until the last moment never gets there. */
+const LATE = 0.2;
 /** Seconds before the end of a step in the take in which it doesn't begin any more. */
 const ENDS = 0.1;
 /** Seconds of drift that a foot comes down ahead of its place in the take, because it is going to stand there for a while. */

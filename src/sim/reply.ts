@@ -2,7 +2,7 @@ import { ARM, EAGER, FOLLOWS, FLIES, HANGS, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FRO
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS, HELD_UP, KICK, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, hardEnough, kicked, skimOf, slicerOf, type OffGlass, type Physics } from './physics.ts';
+import { BALL_RADIUS, HELD_UP, KICK, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, hardEnough, kicked, ricochet, ricochetOf, skimOf, slicerOf, type OffGlass, type Physics } from './physics.ts';
 
 const G = 9.81;
 
@@ -184,6 +184,8 @@ export function foreseeReply(
   let up = hop;
   /** How likely it is that a kick is hard enough to fly home or out. */
   let flies = 1;
+  /** And that a flat smash does that, see `RICOCHET`. */
+  let hard = 0;
   /** How high it hits the glass, and how fast it goes up from there. */
   let from = 0;
   let rise = 0;
@@ -205,6 +207,16 @@ export function foreseeReply(
         across *= keeps;
         rise *= keeps;
       }
+      hard = ph.drives && climber < 1 && top >= 0 && cz > KICK.flat.high && flat > KICK.flat.fast ? ricochetOf(ud - HEAVY.drag, HEAVY.room + HEAVY.loose * loose) * (1 - climber) : 0;
+      if (hard >= 0.5) {
+        goes.along = 0;
+        goes.back = (ud * off) / 0.94;
+        goes.up = rise;
+        ricochet(1, ud - HEAVY.drag, goes);
+        off = (0.94 * goes.back) / ud;
+        rise = goes.up;
+        flies = hard;
+      }
       if (ph.homes && climber > 0) {
         const at = tx + ux * toGlass;
         goes.along = ux * across;
@@ -223,8 +235,8 @@ export function foreseeReply(
     }
   }
   const climbs = ph.homes && toGlass < hop ? climberOf(top) : 0;
-  const kick = climbs > 0;
-  const proper = climbs >= 0.5;
+  const kick = climbs > 0 || hard >= 0.5;
+  const proper = climbs >= 0.5 || hard >= 0.5;
   let toSide = ux === 0 ? Infinity : ((ux > 0 ? 4.95 : -4.95) - tx) / ux;
   if (toSide > toGlass) toSide = toGlass + (toSide - toGlass) / across;
   // Does it clear the side fence on its way?

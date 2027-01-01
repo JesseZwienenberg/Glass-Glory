@@ -744,7 +744,7 @@ export function findContacts(
     if (beyond && (inside || z > OVERHEAD_FROM || stage === 0)) continue;
     if (stage === 1 && sprung && !beyond && f.vz[i]! > SPRINGS_UP) continue;
     if (stage > 1 && !beyond && ((f.climbs && z > heightOffGlass(depth)) || (f.shoots && f.vz[i]! > SHOOTS_UP))) continue;
-    if (f.kick && stage > 1 && !beyond && f.t[i]! < f.wallT + FLIES.turn && -f.vy[i]! * back > FLIES.fast) continue;
+    if ((f.kick || f.driven) && stage > 1 && !beyond && f.t[i]! < f.wallT + FLIES.turn && -f.vy[i]! * back > FLIES.fast) continue;
     // What the tape did to it: whether they still get to it from where they stood ready for it, or have to start again.
     const strange = clipped ? offLine(f, i) : 0;
     const anew = strange > CLIPPED.arm;

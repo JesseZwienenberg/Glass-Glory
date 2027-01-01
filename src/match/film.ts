@@ -49,9 +49,9 @@ export interface Path {
   dead: number;
   /** When and where it left the court over the side or through a gate (`gate`), still in play. */
   out: { t: number; x: number; y: number; gate: boolean } | null;
-  /** A smash that climbs the glass, see `FLIES`: nobody runs forward for it before it is off there. */
+  /** A smash that climbs the glass, see `FLIES`, or a flat one that flies back off it, see `RICOCHET`: nobody runs forward for it before it is off there. */
   kick?: true;
-  /** That, or a hard flat one, see `Flight.smashed`. */
+  /** That, or any other hard flat one, see `Flight.smashed`. */
   smashed?: true;
   /** A smash that everybody sets off for as soon as it is hit, see `EAGER`. */
   eager?: true;
@@ -601,7 +601,7 @@ export function trace(f: Flight): Path {
     out = { t: f.leftT, x: f.x[i]!, y: f.y[i]!, gate: byGate(f.z[i]!) };
     overTop(keys);
   }
-  return { keys: Float32Array.from(keys), marks, dead: f.endT, out, ...(f.kick ? { kick: true as const } : {}), ...(f.smashed ? { smashed: true as const } : {}), ...(f.eager ? { eager: true as const } : {}) };
+  return { keys: Float32Array.from(keys), marks, dead: f.endT, out, ...(f.kick || f.driven ? { kick: true as const } : {}), ...(f.smashed ? { smashed: true as const } : {}), ...(f.eager ? { eager: true as const } : {}) };
 }
 
 /** Whether a ball that leaves the court at this height goes through the gate. Otherwise it goes over the fence, and there is a lot of wire between the two. */

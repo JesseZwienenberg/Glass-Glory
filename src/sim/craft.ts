@@ -174,9 +174,11 @@ export const Rules = {
   Rushes: 69,
   /** An overhead that is no real chance to score is one to keep the net with, and most of all a víbora across the court: see `CROSS`. */
   Crossed: 70,
+  /** A smash without topspin is a lot faster, and a hard one from close to the net also flies back off the glass. The best choose it there. See `BULLET` and `RICOCHET`. */
+  Bullet: 74,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Crossed;
+export const NOW: Rules = Rules.Bullet;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
