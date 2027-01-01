@@ -5,6 +5,7 @@
 import { Contact, KINDS, Kind, findContacts } from '../sim/contact.ts';
 import type { PointContext, Seat } from '../sim/context.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, partnerOf, teamOf, type Team } from '../sim/court.ts';
+import { goesFor, hunterOf } from '../sim/formation.ts';
 import type { Body } from '../sim/movement.ts';
 import { Flight, losesPoint, simulate, type Launch } from '../sim/physics.ts';
 import { attributeLevel } from '../sim/players.ts';
@@ -13,7 +14,7 @@ import { bodiesAfter, perfectFlight, previewShot, surpriseOf } from '../sim/prev
 import { advance, awaited, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
 import { aimed } from '../sim/rollout.ts';
-import { SHOT_SPECS, SPINS, allIdeasFor, caught, flightTime, gauge, ideasFor, intoNet, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
+import { SHOT_SPECS, SPINS, allIdeasFor, caught, flightTime, gauge, ideasFor, intoNet, isLob, legalShots, solveLaunch, strokeOf } from '../sim/shots.ts';
 import { ATTRIBUTES, type Attribute } from '../sim/types.ts';
 import { LIFT_MOST, isLift, listed, mateSpot, noTime, plainChoice, plainTarget, ready, usualPower, usualSpin, wantsEasier, withSpot } from './options.ts';
 import { isSmash, punishes } from './smash.ts';
@@ -147,10 +148,15 @@ export function takenBy(r: Rally, ch: Choice, f: Flight): Take | null {
   const serve = ch.shot === 'serve';
   const bodies = bodiesAfter(r, ch);
   let best: Take | null = null;
-  for (const seat of serve ? [r.receiver] : [them * 2, them * 2 + 1]) {
+  const hunter = isLob(SHOT_SPECS[ch.shot]) ? hunterOf(r.ctx, them) : -1;
+  for (const seat of serve ? [r.receiver] : hunter < 0 ? [them * 2, them * 2 + 1] : [partnerOf(hunter), hunter]) {
     const list = seat % 2 ? listB : listA;
     const u = comfort(r, f, seat, bodies[seat]!, serve, list);
-    if (u > (best?.comfort ?? 0)) best = { seat, comfort: u, contact: list.reduce((a, c) => (c.ok && (!a.ok || c.comfort > a.comfort) ? c : a)) };
+    const high = list[Kind.Overhead]!;
+    const most: number = best?.comfort ?? 0;
+    // Some run across for a lob that their partner could have put away as well, and it is no less of a danger for that.
+    if (seat === hunter && goesFor(r.ctx, seat, high, r.called[them].crossed, 0)) best = { seat, comfort: Math.max(u, most), contact: high };
+    else if (u > most) best = { seat, comfort: u, contact: list.reduce((a, c) => (c.ok && (!a.ok || c.comfort > a.comfort) ? c : a)) };
   }
   if (!best) return null;
   const contact = new Contact();

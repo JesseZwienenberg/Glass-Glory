@@ -1,6 +1,7 @@
+import type { Contact } from './contact.ts';
 import type { PointContext } from './context.ts';
 import { Rules } from './craft.ts';
-import { facing, partnerOf, teamOf } from './court.ts';
+import { facing, partnerOf, teamOf, type Team } from './court.ts';
 import type { Shot } from './types.ts';
 
 /** The three places a pair can hold, as distance from the net. */
@@ -56,6 +57,27 @@ export const dashedAt = (rules: Rules, green: number): number => (rules >= Rules
  * and they stay changed until there is time to go back.
  */
 export const COVER = { from: 0.7, less: 0.15, most: 2, over: 1.2, time: 0.6 };
+
+/**
+ * Some run across to smash a lob that goes over their partner (Jesse: "run over to the right side of the court whenever the teammate gets lobbed to take the smash"): `Manner.hunts` is how
+ * often. They set off this much `sooner` after every lob, and take the ball when it comes at least `over` metres on the side of the partner, they can be there with this much `comfort` and
+ * no more than `scant` too little time to swing, and it is no further back than `far`, or `less` per bit that they are greener. Every other lob is for whoever has the best ball, as always.
+ * Their partner takes over the side that they leave when the ball is `swaps` metres over, which is sooner than in `COVER`, because this is what they agreed on.
+ */
+export const HUNTS = { over: 0.3, comfort: 0.42, scant: 0.25, far: 7.2, less: 2, sooner: 0.6, swaps: 0.6 };
+/** Which share of their time to react somebody needs who waits for a lob to smash. */
+export const waitFor = (ctx: PointContext, seat: number, lob: boolean): number => 1 - (lob ? HUNTS.sooner * (ctx.seats[seat]!.manner?.hunts ?? 0) : 0);
+/** The one of this pair who does that, or -1. When both do, everybody keeps the lobs on their own side. */
+export function hunterOf(ctx: PointContext, team: Team): number {
+  const [a, b] = [team * 2, team * 2 + 1].map((i) => !!ctx.seats[i]!.manner?.hunts) as [boolean, boolean];
+  return a === b ? -1 : team * 2 + (a ? 0 : 1);
+}
+/** Whether player `seat` goes for this lob, when this is the overhead that they could hit. `luck` is from 0 to 1. */
+export function goesFor(ctx: PointContext, seat: number, o: Readonly<Contact>, crossed: boolean, luck: number): boolean {
+  const { manner, green } = ctx.seats[seat]!;
+  return manner !== null && luck < manner.hunts && o.ok && o.comfort >= HUNTS.comfort && o.scant <= HUNTS.scant
+    && -Math.sign(homeOf(ctx, seat, crossed)) * o.x >= HUNTS.over && Math.abs(o.y) <= HUNTS.far - HUNTS.less * green;
+}
 
 export const MID_DEPTH = 5.4;
 export const BACK_DEPTH = 8.2;
