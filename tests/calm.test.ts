@@ -1,9 +1,11 @@
 /** Good players keep a difficult ball under control by giving it height, and a volley stays a volley (`CALM`, `Rules.Surer`). */
 import { beforeAll, describe, expect, test } from 'vitest';
+import { startChoice } from '../src/match/read.ts';
 import { Contact, Kind } from '../src/sim/contact.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
 import { Match } from '../src/sim/match.ts';
 import { decide } from '../src/sim/policy.ts';
+import { previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type StrokeRecord } from '../src/sim/rally.ts';
 import { CALM, allTrouble, floatOf, gauge, newStroke, spreadFactor, strokeAt } from '../src/sim/shots.ts';
 import { setupFor } from './helpers.ts';
@@ -108,9 +110,29 @@ describe('a volley', () => {
     for (const v of now) {
       expect(v.weak).not.toBe('lob');
       // One that only just comes back from deep has to climb a little steeper.
-      expect(top(v)).toBeLessThan(v.weak ? 3.5 : Math.max(CALM.volley.top, v.contact.z + CALM.volley.over) + 0.01);
+      expect(top(v)).toBeLessThan(v.weak ? 3.5 : Math.max(CALM.volley.top, v.contact.z + CALM.volley.over) + CALM.volley.luck + 0.01);
     }
     // It did, 4 in 100 times at level 0.
     expect(volleys(Rules.Bolts).filter((v) => top(v) > 3.3).length).toBeGreaterThan(10);
+  });
+
+  test('is what stands ready for a hard ball low at the feet, and not a lob that could land anywhere', () => {
+    let hard = 0;
+    for (let seed = 1; hard < 40; seed++) {
+      const m = new Match(setupFor(seed, 0));
+      for (let g = 0; g < 30 && !m.over; g++) {
+        const r = m.startPoint();
+        while (!r.over) {
+          const c = r.contacts[Kind.Volley]!;
+          if (c.ok && c.lunge === 0 && c.z < 0.6 && Math.abs(c.y) > 5 && c.trouble > 7) {
+            const ready = startChoice(r, [c]);
+            expect(ready.shot === 'lob' ? previewShot(r, ready).ellipse.long : 0).toBeLessThan(1.6);
+            hard++;
+          }
+          r.play(decide(r, newChoice()));
+        }
+        m.finishPoint();
+      }
+    }
   });
 });

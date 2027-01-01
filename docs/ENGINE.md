@@ -669,16 +669,14 @@ Computer players don't count with it when they choose. That was tried, with what
 
 | Friendlies between equals, before / `Kept` / `Surer` | Level 0 | Level 3 | Level 5.5 | Level 7.6 |
 | --- | --- | --- | --- | --- |
-| Points that end with a miss, in 100 | 40 / 24 / 15 | 63 / 45 / 37 | 78 / 67 / 60 | 82 / 74 / 71 |
-| Strokes that miss, in 100 | 5.7 / 3.1 / 1.9 | 9.8 / 5.9 / 4.5 | 13.5 / 8.7 / 6.9 | 15.7 / 11.0 / 9.7 |
-| Weak balls instead, in 100 points | 0 / 24 / 38 | 0 / 37 / 54 | 0 / 45 / 68 | 0 / 39 / 53 |
-| Whoever hits one wins the point | 20% | 29% | 36% | 42% |
-| Strokes in a point | 8.0 / 8.7 / 9.2 | 7.6 / 8.8 / 9.3 | 6.9 / 8.8 / 9.9 | 6.3 / 7.9 / 8.5 |
-| The server's pair wins | 70 / 69 / 69 | 66 / 66 / 66 | 66 / 66 / 63 | 63 / 62 / 61 |
+| Points that end with a miss, in 100 | 40 / 24 / 15 | 63 / 45 / 36 | 78 / 67 / 60 | 82 / 74 / 71 |
+| Strokes that miss, in 100 | 5.7 / 3.1 / 1.7 | 9.8 / 5.9 / 4.2 | 13.5 / 8.7 / 7.0 | 15.7 / 11.0 / 9.8 |
+| Weak balls instead, in 100 points | 0 / 24 / 30 | 0 / 37 / 46 | 0 / 45 / 57 | 0 / 39 / 48 |
+| Whoever hits one wins the point now | 23% | 31% | 38% | 42% |
+| Strokes in a point | 8.0 / 8.7 / 9.8 | 7.6 / 8.8 / 9.7 | 6.9 / 8.8 / 9.7 | 6.3 / 7.9 / 8.3 |
+| The server's pair wins | 70 / 69 / 68 | 66 / 66 / 65 | 66 / 66 / 64 | 63 / 62 / 62 |
 
-So the pressure pays as it did, one ball later: after a strong volley the pair at the net wins 78 points in 100 (78) and after the third in a row 81 (83), and it gets an easy smash or tap out 43 times in 100 then (35). One level better wins 59 to 65 points in 100 (59 to 64). By `Rules.Surer` that is 61 to 67, and 55 points in 100 at level 0 end with a smash out of the court or home (48).
-
-Going for it still doesn't pay by hand at level 0: a hard ball from the back hit at the line with everything in it wins 19 points in 100, and a safe one 22. Off the glass that is 19 and 24, and for a volley 33 and 44. Before `Surer` the three hard ones won 3 to 6 less. Whole points by hand with what stands ready are won 45 in 100 times (44).
+So the pressure pays as it did, one ball later: after a strong volley the pair at the net wins 78 points in 100 (78) and after the third in a row 81 (83), and it gets an easy smash or tap out 43 times in 100 then (35). One level better wins 59 to 65 points in 100 (59 to 64). By `Rules.Surer` that is 61 to 67, and 53 points in 100 at level 0 end with a smash out of the court or home (48).
 
 On the screen the chance to land in counts these balls, and "Safe" doesn't. When there is nothing else to warn of, the panel says that it is a difficult ball that may come back high or short, or only high for a volley.
 
@@ -688,15 +686,19 @@ On the screen the chance to land in counts these balls, and "Safe" doesn't. When
 - **For volleys and for balls from the back.** Not for a lob, which has all the height already, and a hard ball should give no good lob, and not for a boast, which first has to find their own glass. Not for a hard smash, and from the third strong ball in a row on only half (`worn`): those are meant to be too much.
 - **What they do with it themselves still costs as much**: full power or a lot of slice makes the ring as many times wider as it did. A stretch, a dive and a ball off the tape keep their own spread (`Contact.loose`), and a reflex is 35% more accurate on a ball of up to 15 m/s and not at all from 25 (`loose`).
 
-| The ring at level 0 by hand with the usual power, metres from the middle to the edge, before / now | Half of them are smaller than | One in five is bigger than |
-| --- | --- | --- |
-| An answer from the back to a volley of 40 to 70 km/h | 2.1 / 1.5 | 3.1 / 2.0 |
-| The same, and it is low | 2.9 / 1.8 | 4.2 / 2.4 |
-| A volley from halfway up the court that is 6 to 10 times as hard as an easy one | 3.5 / 1.2 | 4.2 / 2.0 |
-| The third strong ball in a row | 4.8 / 4.1 | 6.3 / 5.3 |
-| At full stretch | 6.6 / 6.8 | 9.7 / 7.6 |
+| The ring at level 0 by hand, metres from the middle to the edge, before / now | Usual power | One in five is bigger than | Full power |
+| --- | --- | --- | --- |
+| An answer from the back to a volley of 40 to 70 km/h | 2.2 / 1.4 | 3.1 / 2.4 | 3.8 / 3.0 |
+| The same, and it is low | 2.9 / 1.9 | 4.2 / 3.5 | 6.7 / 4.6 |
+| A hard ball out of the air from halfway up the court | 4.8 / 1.8 | 6.8 / 2.7 | 6.8 / 4.3 |
+| The third strong ball in a row, and later ones | 4.2 / 3.5 | 5.9 / 4.9 | 6.9 / 6.4 |
+| At full stretch | 8.2 / 7.1 | 9.1 / 8.5 | 9.1 / 7.6 |
 
-**A volley stays a volley** (Jesse: "they were kind of looking like lobs instead of volleys. Like that should not happen. A volley should not become a lob. It should maybe go a bit higher over the net, but not like a lob"; `CALM.volley`, `Contact.tops`), at every level. Being late, a low ball and bad luck each added height, and a miss could become a short lob as well, so at level 0 4 in 100 volleys went up higher than 3.3 metres, one even to 9. Now a volley goes at most a metre higher over the net than it was meant, none gets above 2.7 metres, or above 0.8 over the racket for one that is hit up there, and one that would have been a miss comes back as a volley.
+In that third row it was mostly a lob that made the ring so big: when the others could volley the plain volley at ease, `startChoice` in `src/match/read.ts` put a lob ready, also where that could land anywhere. Now a lob out of the air only stands ready when its ring is small enough (`ANYWHERE`).
+
+A strong volley still wins: the first one 74 points in 100 (75), the second in a row 76 (78), the third 77 to 79 (79) and later ones 80 (84). With what stands ready whole points by hand are won 43 in 100 times at level 0 (43), and going for it still doesn't pay: a hard ball from the back hit at the line with everything in it wins 18 points in 100 and a safe one 27, off the glass that is 19 and 25, and for a volley 38 and 47.
+
+**A volley stays a volley** (Jesse: "they were kind of looking like lobs instead of volleys. Like that should not happen. A volley should not become a lob. It should maybe go a bit higher over the net, but not like a lob"; `CALM.volley`, `Contact.tops`), at every level. Being late, a low ball and bad luck each added height, and a miss could become a short lob as well, so at level 0 4 in 100 volleys went up higher than 3.3 metres, one even to 9. Now a volley goes at most a metre higher over the net than it was meant, none is meant to get above 2.7 metres, or above 0.8 over the racket for one that is hit up there (one that goes wrong can get 0.4 higher, and a soft one goes a bit faster when it would get too high), and one that would have been a miss comes back as a volley.
 
 **Qualities** (`qualities.ts`) are what makes two players of the same rating different: 19 numbers between -24 and 24, in points of an attribute, for the forehand and the backhand, balls before and after the glass, blocking hard balls (from 9 m/s at the racket, in full from 15: a bad blocker's ring is then almost twice as wide), legs, positional sense, and twelve shots apart. They follow from somebody's id and what they are known for, so nothing has to be stored; `SimPlayer.qualities` overrules that. Better at one thing is worse at another, weighed by what each is worth in points at their level (`WORTH` and `worthAt`: quick legs count for four times as much at level 0 as at 5, a serve most at 2), so a rating keeps meaning the same. Measure `WORTH` again after every change to what a stroke costs: with the old numbers two pairs of one level could be 6 points in 100 apart, because a hard ball had become hard to block and blocking still counted for little. Whoever is played by hand has none: they are what their training made of them. Opponents find out during a match (`Memory.known`), and the AI aims at what it has found. The screens show them together with the attributes, as stats from 0 to 100 (`src/data/stats.ts`).
 

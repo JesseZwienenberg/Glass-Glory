@@ -1035,16 +1035,16 @@ function signed(c: Contact, { ball, net }: Flair): number {
  * and `rise` more now and then, both in full at `to`. A reflex on a ball of up to `loose.from` m/s is `loose.less` more accurate, and one on a ball of `loose.to` not at all. Whoever is as `green` as this has none of it yet, and a level 0 all.
  * From the third strong ball in a row on (`WORN`) they are too late for it, and the share `worn` is gone.
  *
- * And a volley stays a volley ("they were kind of looking like lobs instead of volleys. Like that should not happen"): `volley.up` and `volley.rise` are the most that one goes higher over the net than it was meant, and none gets higher
- * than `volley.top` metres, or than `volley.over` above the racket for one that is hit up there.
+ * And a volley stays a volley ("they were kind of looking like lobs instead of volleys. Like that should not happen"): `volley.up` and `volley.rise` are the most that one goes higher over the net than it was meant, and none is meant to get higher
+ * than `volley.top` metres, or than `volley.over` above the racket for one that is hit up there, with up to `volley.luck` more for one that goes wrong.
  */
 export const CALM = {
   from: 1.5, to: 9, keep: 0.42, beyond: 0.15, up: 0.4, rise: 0.55, green: 0.7, worn: 0.5,
   loose: { less: 0.35, from: 15, to: 25 },
-  volley: { up: 0.6, rise: 1, top: 2.7, over: 0.8 },
+  volley: { up: 0.6, rise: 1, top: 2.7, over: 0.8, luck: 0.4 },
 };
-/** The balls that it goes for: the ones that they play from the back, and volleys. A hard smash stays as hard as it is. */
-const calms = (c: Contact): boolean => !c.smashed && (c.kind === Kind.Volley || c.kind === Kind.Ground || c.kind === Kind.Glass);
+/** The balls that it goes for: the ones that they play from the back, and volleys. A hard smash stays as hard as it is, and right at the net a ball just has to get over it. */
+const calms = (c: Contact): boolean => !c.smashed && !atFoot(c) && (c.kind === Kind.Volley || c.kind === Kind.Ground || c.kind === Kind.Glass);
 /** What is left of the trouble `t`. */
 function calmed(t: number, calm: number): number {
   const { from, to, keep, beyond } = CALM;
@@ -1300,6 +1300,7 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   // Whoever goes around the post from outside the court has nothing to go over.
   if (Math.abs(atNet) > HALF_WIDTH) return time;
   const need = netHeight(atNet) + s.margin * (1 - CRAFT.hard.flat * s.through * c.hard) - c.z * (1 - share);
+  if (s.tops < Infinity) time = Math.min(time, upTo(c.z, s.tops));
   if (need > 0) {
     const min = Math.sqrt((2 * need) / (g * share * (1 - share)));
     if (min > time) time = min;
@@ -1307,13 +1308,17 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   if (from !== c.x) time = Math.min(time, underWire(c, tx, ty));
   // Whoever only just gets the racket in the way does not hit it: it floats back. Unless they swing at it anyway.
   if (c.jam && s.through < 1) {
+    const before = time;
     const slowest = Math.sqrt((2 * Math.hypot(dist, c.z)) / Math.max(G, g));
     if (slowest > time) time += (slowest - time) * Math.min(CRAFT.jam.most, CRAFT.jam.loose * c.jam * c.kept) * (1 - s.through);
     // Off their own side glass it may not float over the glass and into the wire. That was forgotten before `Rules.Reflex`.
     if (from !== c.x && c.time < Infinity) time = Math.min(time, underWire(c, tx, ty));
+    if (s.tops < Infinity) time = Math.min(time, Math.max(before, upTo(c.z, s.tops)));
   }
   return time;
 }
+/** How long a ball is in the air that gets `top` metres high, from a racket at `z`. */
+const upTo = (z: number, top: number): number => Math.sqrt((2 * Math.max(0, top - z)) / G) + Math.sqrt((2 * top) / G);
 
 /** A ball that goes off the own side glass first may not float higher than this after a few strong volleys in a row (see `WORN`), or it only gets to the wire above that glass. */
 const UNDER_THE_FENCE = 0.8;
@@ -1336,7 +1341,8 @@ const HIGHEST_RISE = 1.8;
 export function raised(time: number, c: Contact, s: Stroke, ty: number, up: number): number {
   if (up <= 0 || c.past) return time;
   const share = Math.abs(c.y) / Math.abs(ty - c.y);
-  return Math.sqrt(time * time + (2 * up) / (Math.max(G / 2, G + LIFT * s.pull) * share * (1 - share)));
+  const longer = Math.sqrt(time * time + (2 * up) / (Math.max(G / 2, G + LIFT * s.pull) * share * (1 - share)));
+  return s.tops < Infinity ? Math.min(longer, Math.max(time, upTo(c.z, s.tops))) : longer;
 }
 
 /** The shortest flight that is `room` metres above their own net when it gets there, at `x`, with this `share` of its way behind it. */
@@ -1457,7 +1463,7 @@ export function perturb(l: Launch, s: Spread, eSpeed: number, eLift: number, eAi
   l.vx = h * Math.sin(aim);
   l.vy = h * Math.cos(aim);
   l.vz = speed * Math.sin(lift);
-  if (s.tops < Infinity) l.vz = Math.min(l.vz, Math.sqrt(2 * G * Math.max(0, s.tops - l.z)));
+  if (s.tops < Infinity) l.vz = Math.min(l.vz, Math.sqrt(2 * G * Math.max(0, s.tops + CALM.volley.luck - l.z)));
   const k = Math.max(0, 1 + s.spin * eSpin);
   l.wx *= k;
   l.wy *= k;
