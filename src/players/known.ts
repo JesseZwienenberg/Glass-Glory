@@ -28,6 +28,8 @@ export interface Known {
   rating: number;
   /** How good they really are, when that is something else. It may go below 0. */
   level?: number;
+  /** How good they turn out to be with these traits and stats, when `level` had to be something else for that: see `fit` in `src/data/professionals.ts`. Only for guesses beforehand. */
+  strength?: number;
   side?: Side;
   leftHanded?: boolean;
   /** Place in the ranking. Two people can share one. */
@@ -44,6 +46,7 @@ export interface Known {
 }
 
 export const levelIn = (k: Known): number => k.level ?? k.rating;
+export const strengthIn = (k: Known): number => k.strength ?? levelIn(k);
 
 /** Words between a first and a last name, which don't count for the letter. */
 const BETWEEN = new Set(['de', 'den', 'der', 'het', 'van', 'te', 'ten', 'ter', 'in', 'op', 'von', 'la', 'el', 'al', 'da', 'di', 'du', 'dos', 'del', 'le', 'bin', 'ben']);
@@ -100,7 +103,7 @@ export function personFrom(k: Known): SimPlayer {
     qualities: Object.fromEntries(Object.entries(qualities).map(([q, v]) => [q, Math.round(10 * share * v) / 10])) as Record<Quality, number>,
     ...(k.leftHanded === undefined ? {} : { leftHanded: k.leftHanded }),
   };
-  return { ...withStats(made, k.stats ?? {}), rating: k.rating, ...(level === k.rating ? {} : { level }) };
+  return { ...withStats(made, k.stats ?? {}), rating: k.rating, ...(level === k.rating ? {} : { level }), ...(k.strength === undefined ? {} : { strength: k.strength }) };
 }
 
 /** How somebody looks, as far as that was said. */

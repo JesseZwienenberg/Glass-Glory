@@ -29,7 +29,7 @@ const LIMIT = 5;
 /** How many of the four are somebody of a known level, and between which levels. */
 const PLAIN = 0.4;
 const [LOW, HIGH] = [-1.7, 0.2];
-const goalOf = (k: Known): number => Math.round(100 * (k.level! - (PRO_FITS[k.id] ?? 0))) / 100;
+const goalOf = (k: Known): number => k.strength!;
 
 const [first, ...rest] = process.argv.slice(2);
 if (first === '--sheet') sheet(rest[0]);

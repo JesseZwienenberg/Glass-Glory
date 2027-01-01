@@ -6,7 +6,10 @@ import { FACES, PRO_FACES, faceInfo, facesOf } from '../src/data/faces.ts';
 import { complete, optionsOf, PARTS } from '../src/data/looks.ts';
 import { PROFESSIONALS, PRO_LEVELS, proLevel } from '../src/data/professionals.ts';
 import { calledOf, looksOf, personFrom } from '../src/players/known.ts';
+import { MatchModel } from '../src/sim/markov.ts';
 import { MOST_TRAITS, goTogether } from '../src/sim/traits.ts';
+import type { SimPair, SimPlayer } from '../src/sim/types.ts';
+import { firstIdea } from '../src/team/estimate.ts';
 import { PROS, bodies, hasHead, useHead } from '../src/view/bodies.ts';
 import { apart, faceOf } from '../src/view/faces.ts';
 import { buildFigure } from '../src/view/figure.ts';
@@ -34,6 +37,23 @@ describe('the forty professionals', () => {
     expect(proLevel(500, 1000, 100)).toBeLessThan(proLevel(400, 1000, 100));
     // The gaps are the largest at the top.
     expect(proLevel(900, 1000, 100) - proLevel(1000, 1000, 100)).toBeGreaterThan(proLevel(100, 1000, 100) - proLevel(105, 1000, 100));
+  });
+
+  test('have a chance to win beforehand that goes by the ranking, and not by what had to be corrected in their level', () => {
+    const pair = (a: SimPlayer, b: SimPlayer): SimPair => ({ players: [a, b], chemistry: 0.6, tactic: 'balanced' });
+    const nobody = (id: string): SimPlayer => personFrom({ id, group: 'random', first: id, last: '', rating: 0, traits: [] });
+    const plain = pair(nobody('a'), nobody('b'));
+    for (const list of [men, women]) {
+      const chances = list.filter((k) => k.partner && k.side === 'left').map((k) => {
+        const share = firstIdea([plain, pair(personFrom(k), personFrom(PROFESSIONALS.find((x) => x.id === k.partner)!))]);
+        return new MatchModel(share, share).start;
+      });
+      // Two people of level 0 win about 1 in 10 against the best pair, and somewhat less than half against the last one.
+      expect(chances[0]).toBeGreaterThan(0.05);
+      expect(chances[0]).toBeLessThan(0.16);
+      expect(chances.at(-1)).toBeGreaterThan(0.35);
+      expect(chances.at(-1)).toBeLessThan(0.5);
+    }
   });
 
   test('play with each other, and are called by their last name on court', () => {
