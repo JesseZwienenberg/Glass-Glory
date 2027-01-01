@@ -1218,6 +1218,9 @@ Jesse asked for a menu like the team selection of FIFA, with a search, suggested
 - **A rematch follows a simulated match**, not the next pair: these four were chosen on purpose.
 - **No mistakes for the puzzle book when I play as somebody else**: a slip of Galán's stats says nothing about my own game.
 - **The small faces are one baked picture** (140 kB) and not drawn on the phone: a hundred faces would take seconds while somebody swipes.
+- **Chances show after 50 matches of the computer** (from the test): before that the number jumped up to 20 points and looked as certain as the last one.
+- **My own pair is complete after one choice** (from the test): two taps on the same big button put somebody else in my place.
+- **A last name is found although only its letter is shown** (from the test): in a list of hundreds with the same first name there is no other way, and it gives nothing away to whoever doesn't know the name.
 - **The clip before a match has music of our own, not that of Premier Padel** (1 January, Jesse: "Can you add the Premiere Pedal intro music to the intro video?"): that recording and its melody belong to somebody else, and this page and repository are public. Ours has the same kind of energy: deep hits on the cuts, slow heavy drums under fast strings.
 - **The music is written by the game for every clip**, not one file: no clip is the same as the one before, the cuts stay on the beat however long a take lasts, and there is nothing to download.
 
