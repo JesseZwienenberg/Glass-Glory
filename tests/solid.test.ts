@@ -15,7 +15,7 @@ import { closes, walkTo, type Step } from '../src/view/between.ts';
 import { B, type Figure } from '../src/view/figure.ts';
 import { clear, towards } from '../src/view/gate.ts';
 import { offNet } from '../src/view/netting.ts';
-import { BENCH, type P2 } from '../src/view/space.ts';
+import type { P2 } from '../src/view/space.ts';
 import { Troupe } from '../src/view/troupe.ts';
 import { setupFor } from './helpers.ts';
 import './on-disk.ts';
@@ -25,7 +25,7 @@ const either = (rng: Rng): number => (rng.next() < 0.5 ? -1 : 1);
 type Place = readonly [number, number, number];
 type Wall = 'fence' | 'glass' | 'net' | 'back';
 
-/** What a straight line from `a` to `b` goes through, in the measures of the picture: across, up, and along the court. A ball that rolls out right past the post of the gate touches the wire first, and is a few millimetres further in the middle of it. */
+/** What a straight line from `a` to `b` goes through, in the measures of the picture: across, up, and along the court. A ball that rolls out right past the post of the gate touches the wire first, and is a few millimetres further in the middle of it; one that flies out at a slant up to a few centimetres. */
 function through(a: Place, b: Place): Wall[] {
   const found: Wall[] = [];
   const where = (axis: 0 | 2, at: number): Place | null => {
@@ -37,7 +37,7 @@ function through(a: Place, b: Place): Wall[] {
   for (const side of [-HALF_WIDTH, HALF_WIDTH]) {
     const p = where(0, side);
     const deep = p ? Math.abs(p[2]) : Infinity;
-    if (p && deep < HALF_LENGTH && p[1] < sideFenceHeight(deep) && !(deep < GATE + 0.01 && p[1] < GATE_HEIGHT)) found.push(deep < 6 ? 'fence' : 'glass');
+    if (p && deep < HALF_LENGTH && p[1] < sideFenceHeight(deep) && !(deep < GATE + 0.04 && p[1] < GATE_HEIGHT + 0.03)) found.push(deep < 6 ? 'fence' : 'glass');
   }
   const net = where(2, 0);
   if (net && Math.abs(net[0]) < HALF_WIDTH && net[1] < netHeight(net[0])) found.push('net');
@@ -116,7 +116,6 @@ describe('the bodies', () => {
     const rng = new Rng(5);
     for (let i = 0; i < 400; i++) {
       const end = i % 2 ? 1 : -1;
-      // Nobody is in a bench to begin with, or wants to be.
       const spot = (out: boolean): P2 => clear({ x: either(rng) * (out ? rng.range(5.4, 9) : rng.range(0, 4.6)), z: end * (out ? rng.range(-3, 9) : rng.range(0.4, 9.6)) }, out, end);
       const [from, to] = [spot(i % 4 < 2), spot(i % 4 > 1)];
       if (Math.abs(from.x) > HALF_WIDTH && Math.abs(to.x) > HALF_WIDTH) continue;
@@ -128,21 +127,6 @@ describe('the bodies', () => {
         p = q;
       }
       expect(Math.hypot(p.x - to.x, p.z - to.z)).toBeLessThan(0.02);
-    }
-  });
-
-  test('go around the benches beside the court, and not through them', () => {
-    for (const end of [1, -1]) {
-      for (const x of [5.45, 5.8, -6]) {
-        let p = { x, z: 3 * end, out: true };
-        for (let n = 0; n < 120; n++) {
-          const q = towards(p, true, { x, z: 10.2 * end }, true, end, 0.1);
-          expect(Math.abs(q.x) > BENCH.x + BENCH.wide / 2 + 0.35 || Math.abs(Math.abs(q.z) - BENCH.z) > BENCH.long / 2).toBe(true);
-          expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeLessThan(0.15);
-          p = q;
-        }
-        expect(Math.abs(p.z)).toBeCloseTo(10.2, 1);
-      }
     }
   });
 

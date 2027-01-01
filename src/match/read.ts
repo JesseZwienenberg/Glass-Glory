@@ -4,12 +4,13 @@
  */
 import { Contact, KINDS, Kind, findContacts } from '../sim/contact.ts';
 import type { PointContext, Seat } from '../sim/context.ts';
+import { Rules } from '../sim/craft.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, partnerOf, teamOf, type Team } from '../sim/court.ts';
 import { goesFor, hunterOf } from '../sim/formation.ts';
 import type { Body } from '../sim/movement.ts';
 import { Flight, losesPoint, simulate, type Launch } from '../sim/physics.ts';
 import { attributeLevel } from '../sim/players.ts';
-import { estimateTwice, eyeOf } from '../sim/policy.ts';
+import { acrossFrom, estimateCalmly, estimateTwice, eyeOf } from '../sim/policy.ts';
 import { bodiesAfter, perfectFlight, previewShot, surpriseOf } from '../sim/preview.ts';
 import { advance, awaited, readDelay, type Choice, type Rally } from '../sim/rally.ts';
 import { Rng } from '../sim/rng.ts';
@@ -200,7 +201,7 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   const eye = eyeOf(r) * STANDS.eye;
   const all: { ch: Choice; worth: number; sure: boolean }[] = [];
   const add = (ch: Choice, sure = false): void => {
-    all.push({ ch, sure, worth: (eye === 0 ? 0 : eye * estimateTwice(r, ch)) - (1 - eye) * STANDS.order * all.length });
+    all.push({ ch, sure, worth: (eye === 0 ? 0 : eye * (r.ctx.rules >= Rules.Lofts ? estimateCalmly : estimateTwice)(r, ch)) - (1 - eye) * STANDS.order * all.length });
   };
   for (const shot of ready(c, r.isReturn)) {
     const hard = isSmash(shot) ? punishes(r, c.kind) : null;
@@ -212,7 +213,9 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
     const spec = SHOT_SPECS[shot];
     const first = plainTarget(r, c.kind, shot);
     const others = ideasFor(spec, c)[0]!.targets.map(([x, y]): [number, number] => [x * dir, y * dir]).filter(([x, y]) => x !== first[0] || y !== first[1]);
-    for (const [tx, ty] of [first, ...others]) {
+    // The víbora that good players play from far back goes across the court and short, so that one counts here too.
+    const far = shot === 'vibora' && c.kind === Kind.Overhead && r.ctx.rules >= Rules.Lofts ? [acrossFrom(r, c)] : [];
+    for (const [tx, ty] of [first, ...others, ...far]) {
       const ch = withSpot(r, { ...plain, shot, power: usualPower(r, shot), spin: usualSpin(shot, c), tx, ty });
       if (wantsEasier(c, ch)) break;
       add(ch);

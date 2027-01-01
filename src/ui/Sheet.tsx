@@ -5,7 +5,7 @@ import { watchMatch } from '../app/exhibition.ts';
 import { letGo, odds } from '../app/odds.ts';
 import { wantFaces } from '../app/portraits.ts';
 import { settings } from '../app/settings.ts';
-import { wide } from '../app/shape.ts';
+import { low, wide } from '../app/shape.ts';
 import { askOdds, bendsTo, choose, fourNow, friendlyLevel, giveUp, goHome, newMatch, onSheet, pick, placeOf, saved, showFour, stuck, theDirector } from '../app/state.ts';
 import { courtOf } from '../data/courts.ts';
 import { TACTIC_TEXT } from '../data/shots.ts';
@@ -78,8 +78,8 @@ function Names({ four, go }: { four: Four; go: (place: number) => void }) {
       const d = theDirector();
       if (!box.current) return;
       const at = people.map((_, seat) => d.seenAt(seat));
-      // What is at the bottom never covers a name.
-      const end = (box.current.parentElement!.querySelector('.chances')?.getBoundingClientRect().top ?? Infinity) - 8;
+      // What is at the bottom never covers a name. In a wide window it stands beside them.
+      const end = wide.peek() ? Infinity : (box.current.parentElement!.querySelector('.chances')?.getBoundingClientRect().top ?? Infinity) - 8;
       [...box.current.children].forEach((el, seat) => {
         const { x, top, feet } = at[seat]!;
         // Behind somebody else only the head and the shoulders are there to touch.
@@ -169,7 +169,7 @@ export function Sheet() {
     <div class="sheet">
       <div class="top">
         <button type="button" class="tool" aria-label="Front page" onClick={goHome}><Back /></button>
-        <h1>Friendly match<small>{wide.value ? 'Click' : 'Tap'} a player to change them</small></h1>
+        <h1>Friendly match<small>{wide.value && !low.value ? 'Click' : 'Tap'} a player to change them</small></h1>
         <button type="button" class="where" aria-haspopup="dialog" onClick={() => setOpen('court')}><span><small>Court</small>{court.name}</span><Next /></button>
       </div>
       <Names four={four} go={setPlace} />

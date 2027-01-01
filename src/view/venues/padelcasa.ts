@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { canvasTexture } from '../court.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { world } from '../fx.ts';
-import { barBetween, benches, dice, floor, folds, halos, lettering, onlyDirect, palm, people, Place, Props, sign, turfTexture } from './kit.ts';
-import { BENCH } from '../space.ts';
+import { barBetween, dice, floor, folds, halos, lettering, onlyDirect, palm, people, Place, Props, sign, turfTexture } from './kit.ts';
 import { nextDoor } from './next-door.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
@@ -222,9 +221,6 @@ export function padelcasa(): Venue {
     for (const s of [-1, 1]) lit.box(x, 0.44, z + s * 0.85, 0.44, 0.06, 0.42, '#5c3d2c').box(x, 0.72, z + s * 1.05, 0.42, 0.5, 0.05, '#5c3d2c').box(x, 0.2, z + s * 0.85, 0.3, 0.4, 0.3, '#33343a');
   }
 
-  // The benches are black boxes with a plank on top. A bag was left behind.
-  benches(lit, '#2b2c31', '#101114');
-  lit.whole(() => lit.box(BENCH.x, 0.66, -BENCH.z - 0.8, 0.34, 0.3, 0.7, '#1b1c20').box(BENCH.x, 0.83, -BENCH.z - 0.8, 0.24, 0.06, 0.6, '#b5352a'), 0);
   lit.add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(-6.9, 0.4, 10.9), '#1a1b1f').add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(6.6, 0.4, -10.9), '#1a1b1f');
 
   // The other end: the curtain hangs close behind the glass, and where it is open there is a white wall with a fire hose on it.
@@ -240,7 +236,7 @@ export function padelcasa(): Venue {
   stairs(lit);
   palm(lit, -4.9, 12.2, 1.6, 7, 0.42);
   palm(lit, 6.2, 11.2, 1.3, 13, 0.3);
-  // What people took off before they played, in a box behind the bench.
+  // What people took off before they played, in a box beside the glass.
   lit.box(7.3, 0.22, 9, 0.5, 0.44, 0.7, '#17181b').box(7.3, 0.5, 8.85, 0.52, 0.16, 0.42, '#7f9a7c').box(7.34, 0.5, 9.22, 0.42, 0.14, 0.26, '#a8a394').box(7.04, 0.3, 9.1, 0.06, 0.3, 0.3, '#9c2f33');
 
   // The sign at the far end hangs from the first beam.

@@ -221,6 +221,10 @@ export const Rules = {
   Braves: 94,
   /** Nobody waits for the glass any more with a smash that nobody can be at the net for: whoever is at the back tries to block it before that, see `LAST_BLOCK` in `contact.ts`. */
   Blocks: 96,
+  /** And good players at the back send the ball up when both of the others are at the net, unless it is one that is hard to lob: see `LOFTS` in `policy.ts`. */
+  Lofts: 97,
+  /** Between the legs with the face to the net is only for a ball that comes straight at their legs: nobody runs or steps aside to get over one any more. See `FRONT.astride` in `contact.ts`. */
+  Astride: 98,
   /** And out of the court nobody runs faster than people can: see `OUT_THERE.most` in `movement.ts`. */
   Human: 101,
 } as const;
