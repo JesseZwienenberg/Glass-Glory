@@ -57,7 +57,7 @@ const hit = (s: Seat, shot: Hit): Stroke =>
 function within(p: SimPlayer, shot: Hit, ball: Ball, m: Moment = {}): number {
   const s = seatFor(p, m);
   const rhythm = s.flair ? rhythmOf(s.flair, m.shots ?? 5, m.side ? 1 : -1, m.side === 'other' ? 0 : 1) : 1;
-  const { aim } = spreadOf(spreadFactor(hit(s, shot), ballFor(s, ball), s.strain * rhythm), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity });
+  const { aim } = spreadOf(spreadFactor(hit(s, shot), ballFor(s, ball), s.strain * rhythm), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity, tops: Infinity });
   return 4 * 10 * Math.tan(aim || AIM_SIGMA);
 }
 const speed = (p: SimPlayer, shot: Hit, ball: Ball): number => {
@@ -76,7 +76,7 @@ function flown(p: SimPlayer, shot: Hit, ball: Ball, to: readonly [number, number
   const stroke = hit(s, shot);
   const l = {} as Launch;
   solveLaunch(physics, stroke, c, flightTime(c, stroke, to[0], to[1]), to[0], to[1], l);
-  if (luck) perturb(l, spreadOf(spreadFactor(stroke, c, s.strain), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity }, stroke), luck.gauss(), luck.gauss(), luck.gauss(), luck.gauss());
+  if (luck) perturb(l, spreadOf(spreadFactor(stroke, c, s.strain), { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity, tops: Infinity }, stroke), luck.gauss(), luck.gauss(), luck.gauss(), luck.gauss());
   return simulate(new Flight(), physics, 0, l, new Rng(1));
 }
 /** Centimetres above the floor that the ball still reaches: after the bounce, or after the glass. */

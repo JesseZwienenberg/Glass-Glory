@@ -69,7 +69,8 @@ describe('partners cover for each other', () => {
       // Longer points have more of everything.
       const more = now.strokes / before.strokes;
       // A bit more of it since `Rules.Everywhere`: while one runs in for a smash the other one has the whole back, at level 4 too.
-      expect(now.over).toBeLessThan(before.over * more * 0.85);
+      // And a bit more at level 0 since `Rules.Surer`: more balls come back from the back of the court (0.89 of it, 0.81 before).
+      expect(now.over).toBeLessThan(before.over * more * 0.95);
       expect(now.over).toBeGreaterThan(before.over * more * 0.2);
       expect(now.open).toBeLessThan(before.open * more * 0.5);
       expect(now.bumps).toBeLessThan(before.bumps * more * 0.5 + 2);
