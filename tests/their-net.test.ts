@@ -6,7 +6,7 @@ import { isSafe, theirReach, newField, startChoice } from '../src/match/read.ts'
 import { endingOf } from '../src/match/story.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
-import { GATE, HALF_WIDTH, facing, netHeight, pastFence, teamOf } from '../src/sim/court.ts';
+import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, pastFence, teamOf } from '../src/sim/court.ts';
 import { Rules } from '../src/sim/craft.ts';
 import { BALL_RADIUS, End, Ev, Flight, NORMAL_CONDITIONS, POST, glassOn, losesPoint, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';

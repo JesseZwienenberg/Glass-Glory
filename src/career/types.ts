@@ -4,6 +4,7 @@
  * See `docs/CAREER.md` for the order in which they are called.
  */
 import type { Conditions } from '../sim/physics.ts';
+import type { Format } from '../sim/score.ts';
 import type { SessionSave } from '../match/session.ts';
 import type { StoryMemory } from '../story/types.ts';
 import type { Trait as KnownFor } from '../sim/traits.ts';
@@ -98,6 +99,8 @@ export interface TableRow {
 
 /** What has been decided on this match day so far. */
 export interface DayProgress {
+  /** How the matches of this day are scored. Chosen with the line-up, because a team-mate's match is played back from the start every time. */
+  format?: Format;
   /** Null until it is confirmed. */
   lineUp: LineUp | null;
   /** The player's own match while it is being played. `src/match` makes it and reads it. */
@@ -252,6 +255,8 @@ export interface Career {
   seed: number;
   calendar: Calendar;
   phase: Phase;
+  /** How the next matches are scored. The settings decide it; missing is how it was before there was a choice. */
+  format?: Format;
   /** Choices about appearance. The match decides what the keys mean. */
   look: Record<string, string | number>;
   /** Every club that is around, by id: the pool, and some the player has met before. */

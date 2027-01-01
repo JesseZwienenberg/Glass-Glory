@@ -11,7 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { botStep, type CareerBot } from '../src/career/bot.ts';
 import { meIn } from '../src/career/clubs.ts';
 import { newCareer } from '../src/career/create.ts';
+import type { Career } from '../src/career/types.ts';
 import { hash } from '../src/sim/rng.ts';
+import { USUAL_FORMAT } from '../src/sim/score.ts';
 import { liveStory } from '../src/story/bot.ts';
 import { STYLES } from '../src/sim/types.ts';
 import { trueLevel } from '../src/team/recruit.ts';
@@ -58,7 +60,7 @@ interface Trace extends Job {
 }
 
 function run(job: Job): Trace {
-  let c = newCareer(hash(job.seed, 17), { name: 'Bot', side: job.seed % 2 ? 'left' : 'right', style: STYLES[job.seed % STYLES.length]! });
+  let c: Career = { ...newCareer(hash(job.seed, 17), { name: 'Bot', side: job.seed % 2 ? 'left' : 'right', style: STYLES[job.seed % STYLES.length]! }), format: USUAL_FORMAT };
   const t: Trace = { ...job, rating: [], strength: [meIn(c).player].map(trueLevel), kit: [0], played: [], won: [], cups: { entered: 0, won: 0, matches: 0 }, top: null, clubs: 0, promotions: 0, relegations: 0, offers: 0, stuck: 0, losses: 0, size: 0 };
   let counted = 0;
   while (c.calendar.year <= job.years && t.top === null) {

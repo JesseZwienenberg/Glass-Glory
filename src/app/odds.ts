@@ -5,7 +5,7 @@
 import { signal } from '@preact/signals';
 import { MatchModel } from '../sim/markov.ts';
 import type { MatchSetup } from '../sim/match.ts';
-import { newScore } from '../sim/score.ts';
+import { FIRST_FORMAT, type Format } from '../sim/score.ts';
 import type { Tryout } from '../match/tryout.ts';
 import { FIT, firstIdea, rangeFor, type Estimate } from '../team/estimate.ts';
 import { lab } from './lab.ts';
@@ -36,10 +36,10 @@ let asked = '';
 export const odds = signal<Odds | null>(null);
 
 /** The range after `done` matches, starting from what the ratings say. */
-export function chances(idea: number, t: Tryout, done: number): Odds {
+export function chances(idea: number, t: Tryout, done: number, format: Format = FIRST_FORMAT): Odds {
   const played = t.played + HEAD_START;
   const share = (t.won + idea * HEAD_START) / played;
-  const chance = (p: number): number => new MatchModel(p).win(newScore());
+  const chance = (p: number): number => new MatchModel(p, p, format).start;
   const slope = (chance(share + 0.01) - chance(share - 0.01)) / 0.02;
   const byPoints = chance(share);
   const both = byPoints + (t.matchesWon - byPoints * done) / (done + HALF);
@@ -53,7 +53,7 @@ export async function workOut(key: string, setup: MatchSetup): Promise<void> {
   known.set(key, t);
   const idea = firstIdea(setup.pairs, setup.conditions);
   const show = (): void => {
-    odds.value = chances(idea, t, t.done);
+    odds.value = chances(idea, t, t.done, setup.format);
   };
   show();
   const hand = async (): Promise<void> => {

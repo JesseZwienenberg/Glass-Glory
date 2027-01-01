@@ -984,6 +984,8 @@ One line each: what was chosen, and why.
 - **Not more than half of them**: with a bigger push it was 58 in 100 at level 0, and then everybody knows what comes.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
+- **The way to the benches goes to a place in front of the opening first** (`LANE` in `between.ts`) for whoever would otherwise come near the net: the shortest curve through the opening went along the net for more than a second, with the racket in it. Whoever fetches a ball that lies against the net still goes there.
+- **A tap in the net is calm**: half as fast as the first try (4.5 m/s), and it stays in the net for a moment. A jab of two pictures looked like anger, and nobody sees it on a phone.
 
 ## The Spanish umpire and the commentator (1 January)
 
@@ -1023,3 +1025,14 @@ One line each: what was chosen, and why.
 - **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
 - **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
 - **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
+
+## Scoring to choose (1 January)
+
+- **Golden point, star point or deuce, and a third set or a super tiebreak, are two choices in the settings** (Jesse, 1 January), with star point and a third set as the default, also for whoever had settings already. It is one choice for the whole game, a career too: everybody in a league plays by the same rules.
+- **The third choice at 40-40 is called "Deuce"**, because that is what Jesse calls it. The line below it says that it is about advantage.
+- **What has started keeps its own scoring**: a running match, a match day with a confirmed line-up, the puzzles and every old analysis. Otherwise a score that was golden point yesterday could be a deuce today.
+- **A third set brings five more key points**, 20 instead of 15: it is as long as the sets before it, and with 15 half of it would play itself. Without a third set nothing changes, and the last point of a match is now played by hand more often (93 in 100 instead of 86).
+- **All games of a third set count for the rating**, where a super tiebreak is one game: the formula counts games, and these are games.
+- **That tournaments are harder to win stays as it is**: 11 in 100 for the average player against 18, still inside the target of 10 to 35. The likely reason is that luck counts for less in a longer match, while three matches have to be won in a row. Whoever wants it easier can choose the short scoring.
+- **"Star point" goes before "Break point" as the name of a point**, and so does "Golden point" now: that it decides the game is the special thing about it. What else it is stands in the line below. Set point and match point still go first.
+- **The points on the scoreboard turn yellow when this one decides the game**: at a star point the board says 40-40 for the third time, and during a point there are no words in the picture.

@@ -12,6 +12,7 @@ import type { Career } from '../src/career/types.ts';
 import { EVENTS } from '../src/content/events/index.ts';
 import { RIVALS } from '../src/content/rivals.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
+import { USUAL_FORMAT } from '../src/sim/score.ts';
 import { STYLES } from '../src/sim/types.ts';
 import { liveStory } from '../src/story/bot.ts';
 import { followStory } from '../src/story/follow.ts';
@@ -47,7 +48,7 @@ function lesson({ result }: EventChoice): number {
 }
 
 function run(job: Job): Trace {
-  let c: Career = newCareer(hash(job.seed, 17), { name: 'Bot', side: job.seed % 2 ? 'left' : 'right', style: STYLES[job.seed % STYLES.length]! });
+  let c: Career = { ...newCareer(hash(job.seed, 17), { name: 'Bot', side: job.seed % 2 ? 'left' : 'right', style: STYLES[job.seed % STYLES.length]! }), format: USUAL_FORMAT };
   const t: Trace = { ...job, trail: [], events: [], mirror: null, rivals: [], size: 0 };
   while (c.calendar.year <= job.years) {
     if (job.choose !== 'none') {

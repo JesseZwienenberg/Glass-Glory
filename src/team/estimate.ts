@@ -6,7 +6,6 @@
 import { MatchModel, pointChance } from '../sim/markov.ts';
 import { Match } from '../sim/match.ts';
 import { hash } from '../sim/rng.ts';
-import { newScore } from '../sim/score.ts';
 import { forecastText, type Names } from './content/stories.ts';
 import { prepareMatch } from './day.ts';
 import { distinct, factOf, findingsIn } from './facts.ts';
@@ -140,16 +139,21 @@ export class Estimator {
     return (this.won + this.idea * HEAD_START) / (this.played + HEAD_START) + this.extra;
   }
 
+  /** The chance to win this match with a chance `p` for every point. */
+  private chanceAt(p: number): number {
+    return new MatchModel(p, p, this.setup.format).start;
+  }
+
   /** Our chance to win. It comes from points, which is far steadier than counting won matches. */
   get chance(): number {
-    return new MatchModel(this.share).win(newScore());
+    return this.chanceAt(this.share);
   }
 
   /** Uncertainty of `chance`, one standard deviation: too few simulations plus too little scouting. */
   get doubt(): number {
     const c = this.chance;
     const p = this.share;
-    const slope = (new MatchModel(p + 0.01).win(newScore()) - new MatchModel(p - 0.01).win(newScore())) / 0.02;
+    const slope = (this.chanceAt(p + 0.01) - this.chanceAt(p - 0.01)) / 0.02;
     const luck = slope * Math.sqrt(0.25 / (this.played + HEAD_START));
     // A match that is nearly decided leaves less room for surprises.
     const blind = BLIND_SPOT * (1 - (this.known[0] + this.known[1]) / 2) * 4 * c * (1 - c);
