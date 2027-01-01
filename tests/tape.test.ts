@@ -122,10 +122,12 @@ describe('in a match', () => {
       const often = list.length / strokes[k]!.length;
       expect(often).toBeGreaterThan(0.007);
       expect(often).toBeLessThan(0.02);
-      const fell = list.filter(({ s }) => s.end === End.OwnFloor).length / list.length;
-      expect(fell).toBeGreaterThan(0.08);
-      expect(fell).toBeLessThan(0.5);
     });
+    // All levels together: at one of them it is only about ten balls that fall back.
+    const all = clipped.flat();
+    const fell = all.filter(({ s }) => s.end === End.OwnFloor).length / all.length;
+    expect(fell).toBeGreaterThan(0.1);
+    expect(fell).toBeLessThan(0.4);
   });
 
   test('whoever plays it knew nothing of it before', () => {
