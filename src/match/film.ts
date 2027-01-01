@@ -16,6 +16,7 @@ import { flairIn } from '../sim/players.ts';
 import { Rng } from '../sim/rng.ts';
 import { currentServer, endsSwapped, type Score } from '../sim/score.ts';
 import type { Risk, Shot } from '../sim/types.ts';
+import { FALLEN, fallOf, type Fall } from './falls.ts';
 import { after } from './loose.ts';
 import { COMES, clearlyGone, clearlyLeft, clearlyOut } from './obvious.ts';
 import { realTrick, trickFor, type Trick } from './tricks.ts';
@@ -1080,16 +1081,20 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
     ball, me, last, flies: s.end === End.Out, ...(stabs ? { stabs: wall } : {}), from: stabs ? 0 : (wall ?? 0), knows: drops ? 0 : (strays ?? 0), drops, until: Math.min(until, touches ?? Infinity, thrown ?? Infinity), bounce: path.marks.find((m) => m.on === 'turf')?.t ?? Infinity,
     home: home && home.t, green: film.green[seat] ?? 1, leap: film.legs[seat]!.leap, masters: film.masters[teamOf(seat)],
   });
-  // Whoever still lies on the floor after a dive has to let it go.
+  // Whoever is still on the floor after a dive or a fall has to let it go.
   return found && s.at + found.u < standsAgain(film, seat, s.at) + PUSHES_OFF ? null : found;
 }
 
 /** Seconds after the hit of a dive at which they stand again, and in which somebody can go for the next ball from there. */
 const STANDS_AGAIN = 1.5;
 const PUSHES_OFF = 0.34;
-/** From when on player `who` stands on their feet again after the last dive that they made before film time `t`. Long ago when they made none. */
-export const standsAgain = (film: Film, who: number, t = Infinity): number =>
-  (film.strokes.findLast((s) => s.hitter === who && s.contact.dive > 0 && s.at < t)?.at ?? -Infinity) + STANDS_AGAIN;
+/** How whoever played this stroke goes down after it, if they do. */
+export const downAfter = (film: Film, s: Stroke): Fall | null => fallOf(s, film.green[s.hitter] ?? 1, film.left[s.hitter] ?? false);
+/** From when on player `who` stands on their feet again after the last time before film time `t` that they dived or fell. Long ago when they never did. */
+export const standsAgain = (film: Film, who: number, t = Infinity): number => {
+  const s = film.strokes.findLast((q) => q.hitter === who && q.at < t && (q.contact.dive > 0 || downAfter(film, q) !== null));
+  return s ? s.at + (s.contact.dive > 0 ? STANDS_AGAIN : FALLEN) : -Infinity;
+};
 
 /** Metres from where it touches the fence within which a ball that dies there hasn't gone anywhere. */
 const THERE = 1.5;

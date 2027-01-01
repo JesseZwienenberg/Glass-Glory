@@ -11,6 +11,8 @@ import { goesAround, moveFeet, stand, type Coming, type Foot, type Dancing, type
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
+import { tumbleSteps, tumbling } from './tumble.ts';
+import { LANDED, landSteps, legOut, staysFor } from './landing.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
 import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SORRY, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, springs, stanceFor, tapAt, tapOn, tapSwing, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
@@ -673,6 +675,18 @@ function looksOut(f: Figure, p: Puppet, a: Cue): void {
 /** How often that is looked at and how many seconds before. And how near the ball is then, in metres, for somebody who runs so many metres per second at most. */
 const LOOKS = { every: 0.025, sees: [0.27, 0.16, 0.08], near: 1.35, runs: 8 } as const;
 
+/** How high the leg goes after this smash. Whoever turns out to run on right away puts it down sooner, but not in one picture. */
+function landsWith(p: Puppet, s: Swing, { t, path }: Cue): number {
+  const [from, to] = [path!(s.t - t), path!(s.t + LANDED - t)];
+  const much = s.swings! * staysFor(Math.hypot(to.x - from.x, to.z - from.z));
+  const had = p.lands?.t === s.t ? p.lands.much : much;
+  const now = had + clamp(much - had, -PUTS_DOWN * p.dt, PUTS_DOWN * p.dt);
+  if (p.dt > 0 || !p.lands) p.lands = { t: s.t, much: now };
+  return now;
+}
+/** How much of it goes away in a second then. */
+const PUTS_DOWN = 6;
+
 export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   foresee(f, p, a);
   looksOut(f, p, a);
@@ -1139,19 +1153,29 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   rot.chest.makeRotationFromEuler(euler.set(
     pitch - arch, (key.twist + chestTwist) * (1 - 0.5 * square) + 0.2 * under * (1 - inSwing) + g.chest[1]! * trunkOf + idle[7]! * wait, -lean + g.chest[2]! * trunkOf - sway * 0.012 * (still - wait) + idle[8]! * wait, 'YXZ',
   ));
+  // After a full smash they come down on one leg, and the other one swings out.
+  const smashed = a.skill > 0 && a.path && !a.out ? a.swings.find((s) => s.swings && t > s.t - 0.1 && t < s.t + LANDED) : undefined;
+  const swings = smashed ? landsWith(p, smashed, a) : 0;
+  const out = smashed ? legOut(swings, t - smashed.t) : null;
+  if (out) {
+    rot.pelvis.premultiply(tmp.m.makeRotationZ(-out.hips));
+    rot.chest.premultiply(tmp.m.makeRotationZ(-out.chest));
+  }
   rot.spine.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.pelvis).slerp(tmp.r.setFromRotationMatrix(rot.chest), 0.5));
 
   // Whoever throws themselves at a ball does nothing else. All of that lies along the way of the dive, however the body was turned for it.
   // The same for whoever hits it between their own legs, along the way that they face then.
-  const whole = a.swings.reduce<Swing | undefined>((near, s) => ((s.dive || goesBetween(s)) && Math.abs(t - s.t) < Math.abs(t - (near?.t ?? t + 2)) ? s : near), undefined);
-  const [thrown, through] = whole?.dive ? [whole, undefined] : [undefined, whole];
+  const whole = a.swings.reduce<Swing | undefined>((near, s) => ((s.dive || goesBetween(s) || (s.falls && t > s.t)) && Math.abs(t - s.t) < Math.abs(t - (near?.t ?? t + 2)) ? s : near), undefined);
+  const [thrown, fell, through] = [whole?.dive ? whole : undefined, whole?.falls, whole?.dive || whole?.falls ? undefined : whole];
   const faced = through && { x: 0, z: looksTo(p.seat) * (AWAY.has(through.kind) ? -1 : 1) };
-  const [wayX, wayZ] = thrown ? toLocal(thrown.dive!.to.x, thrown.dive!.to.z) : faced ? toLocal(faced.x, faced.z) : [0, 1];
+  const [wayX, wayZ] = thrown ? toLocal(thrown.dive!.to.x, thrown.dive!.to.z) : fell ? toLocal(fell.way.x, fell.way.z) : faced ? toLocal(faced.x, faced.z) : [0, 1];
   /** Where they stand for it, and something in the scene as seen along that way: to the side of the free hand, and ahead. */
   const stood = through && stanceFor(p.seat, p.left, through, a.skill);
   const alongIt = (x: number, z: number): P2 => ({ x: faced!.z * hand * x, z: faced!.z * z });
+  const gone = fell && { x: fell.from.x - a.x, z: fell.from.z - a.z };
+  const tumbles = fell && gone ? tumbling(fell, t - whole!.t, { x: (gone.x * fell.way.z - gone.z * fell.way.x) * hand, z: gone.x * fell.way.x + gone.z * fell.way.z }, D.s) : null;
   const plunge = thrown ? plunging(thrown.dive!, thrown.at.y, t - thrown.t, (a.x - thrown.at.x) * thrown.dive!.to.x + (a.z - thrown.at.z) * thrown.dive!.to.z, { s: D.s, arm: (D.upper + D.fore) * 0.985 + D.fist + D.sweet, back: D.shoulderY - D.hipY })
-    : through ? between(through.kind as Between, through.at.y, t - through.t, through.since ?? 9, alongIt(a.x - stood!.x, a.z - stood!.z), alongIt(a.vx, a.vz), D.s) : null;
+    : through ? between(through.kind as Between, through.at.y, t - through.t, through.since ?? 9, alongIt(a.x - stood!.x, a.z - stood!.z), alongIt(a.vx, a.vz), D.s) : tumbles;
   const flies = plunge?.much ?? 0;
   /** From there to the body. Once they are up it turns along with them, and only the feet stay where they are. */
   const lies = Math.atan2(wayX, wayZ);
@@ -1967,11 +1991,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   // A last long step to a ball has steps of its own.
   const far = a.swings.find((s) => s.lunge && Math.abs(t - s.t) < 0.7 && t >= (s.from ?? -Infinity));
   const falls = thrown ? diveSteps(thrown.dive!, thrown.at, t - thrown.t, D.s) : null;
-  const reaches = falls ?? (far ? lungeSteps(far.lunge!, far.at, t - far.t, D.s, yaw, { x: ex, z: ez })
-    : a.astride ? straddles(a.astride.legs, a.astride.u, D.s, yaw, { x: ex, z: ez }) : null);
+  const reaches = falls ?? (fell ? tumbleSteps(fell, t - whole!.t, p.feet) : null) ?? (far ? lungeSteps(far.lunge!, far.at, t - far.t, D.s, yaw, { x: ex, z: ez })
+    : a.astride ? straddles(a.astride.legs, a.astride.u, D.s, yaw, { x: ex, z: ez })
+    : smashed && swings > 0.3 ? landSteps(t - smashed.t, D.s, yaw, { x: ex, z: ez }, (u) => { const by = a.path!(u); return { x: a.x + by.x, z: a.z + by.z }; }) : null);
   if (reaches) drift.x = drift.z = 0;
   // With a ball between their legs the feet are where `tweener.ts` has them, and when it lets go of them they go on from there.
-  if (through && plunge && plunge.legs > 0.99) p.feet = plunge.feet.map((leg, i) => {
+  if ((through || fell) && plunge && plunge.legs > 0.99) p.feet = plunge.feet.map((leg, i) => {
     const at = tmp.a.set(leg.x, leg.y, leg.z).applyMatrix4(onFloor);
     const [x, z] = toWorld(at.x, at.z);
     const place = { x: a.x + x, z: a.z + z, yaw: yaw + hand * (lies + (i ? -1 : 1) * leg.out * TOES_OUT) };
@@ -2039,10 +2064,16 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const leg = plunge?.feet[i];
     const trails = plunge?.legs ?? 0;
     const shows = V();
+    /** The knee at the back of somebody who goes down on a hand. */
+    const kneels = side > 0 ? (tumbles?.kneels ?? 0) : 0;
+    if (kneels > 0) {
+      shows.set(0.1, -1, 0.25).normalize().applyMatrix4(onFloor);
+      j.pole.normalize().lerp(shows, kneels).normalize();
+    }
     if (leg && trails > 0) {
       j.ankle.lerp(tmp.a.set(leg.x, leg.y, leg.z).applyMatrix4(onFloor), trails);
       // A foot on its way there is off the floor.
-      if (through && t < through.t) j.ankle.y += 4 * trails * (1 - trails) * STEPS_UP * D.s;
+      if (fell || (through && t < through.t)) j.ankle.y += 4 * trails * (1 - trails) * STEPS_UP * D.s;
       shows.set(side * leg.out, Math.sin(leg.knee), Math.cos(leg.knee)).normalize().applyMatrix4(onFloor);
       j.pole.normalize().lerp(shows, trails).normalize();
       roll = mix(roll, leg.roll, trails);
@@ -2053,6 +2084,13 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     }
     // The heel goes up in the jump, and not while the knees still bend for it.
     const swung = side < 0 ? (key.heel ?? 0) * smooth((0.24 - (D.hipY - hips.y) / D.s) / 0.14) : 0;
+    const swinging = side < 0 && out ? out.much : 0;
+    if (swinging > 0) {
+      const leg = out!.long * (D.thigh + D.shin);
+      j.ankle.lerp(tmp.a.set(...out!.way).multiplyScalar(leg).add(hip), swinging);
+      shows.set(Math.sin(facing), -0.25, Math.cos(facing)).normalize();
+      j.pole.normalize().lerp(shows, swinging).normalize();
+    }
     if (swung > 0) {
       j.ankle.y += 0.3 * swung * D.s;
       j.ankle.z -= 0.34 * swung * D.s;
@@ -2060,7 +2098,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     }
     reach(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee);
     // And no knee.
-    if (trails > 0 && offFloor(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee, KNEELS * D.s, side)) shows.copy(j.pole);
+    if ((trails > 0 || kneels > 0) && offFloor(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee, KNEELS * D.s, side)) shows.copy(j.pole);
     const opens = p.opens[i]!;
     const down = V().subVectors(j.ankle, hip).normalize();
     {
@@ -2102,7 +2140,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       if (Math.abs(opens.is) + Math.abs(opens.by) < 1e-4) opens.is = opens.by = 0;
       if (opens.is) reach(hip, j.ankle, D.thigh, D.shin, j.pole.applyAxisAngle(down, opens.is), j.knee);
     }
-    const kneeAhead = (): THREE.Vector3 => (trails > 0 ? j.front.set(Math.sin(knee), 0, Math.cos(knee)).lerp(shows, trails) : j.front.set(Math.sin(knee), 0, Math.cos(knee))).applyAxisAngle(down, opens.is);
+    const kneeAhead = (): THREE.Vector3 => (swinging > 0 ? j.front.set(Math.sin(knee), 0, Math.cos(knee)).lerp(shows, swinging) : trails > 0 || kneels > 0 ? j.front.set(Math.sin(knee), 0, Math.cos(knee)).lerp(shows, Math.max(trails, kneels)) : j.front.set(Math.sin(knee), 0, Math.cos(knee))).applyAxisAngle(down, opens.is);
     ahead(hip, j.knee, kneeAhead());
     // The arm takes a moment to go around a leg, and a knee comes up fast: so it goes around where the knee is going.
     const [seen, going] = [p.kneed[i]!, p.dt > 1e-4 ? KNEES_IN / p.dt : 0];
@@ -2117,12 +2155,22 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const [rs, rc] = [Math.sin(roll), Math.cos(roll)];
     j.front.set(fs * rc, -rs, fc * rc);
     j.up.set(fs * rs, rc, fc * rs);
+    if (swinging > 0) {
+      // That foot hangs on the leg, with the toes pointed.
+      const along = V().subVectors(j.ankle, j.knee).normalize();
+      const ahead = shows.clone().addScaledVector(along, -shows.dot(along)).normalize();
+      const [ps, pc] = [Math.sin(out!.points), Math.cos(out!.points)];
+      j.front.lerp(V().addScaledVector(ahead, pc).addScaledVector(along, ps), swinging).normalize();
+      j.up.lerp(V().addScaledVector(ahead, ps).addScaledVector(along, -pc), swinging);
+      j.up.addScaledVector(j.front, -j.up.dot(j.front)).normalize();
+    }
     set(sole, orient(tmp.m, j.ankle, j.up, j.front));
     j.ball.copy(j.ankle).addScaledVector(j.up, -high).addScaledVector(j.front.normalize(), long);
     // On the floor the toes stay flat while the heel comes up.
     const flat = trails > 0 ? mix(clamp(roll, 0, 1.2), 0.2, smooth((roll - 1.6) / 0.5)) : clamp(roll, 0, 0.8) * (foot.k < 0 && !air ? 1 : 0.35);
     const [ts, tc] = [Math.sin(roll - flat), Math.cos(roll - flat)];
-    set(toe, orient(tmp.m, j.ball, j.up.set(fs * ts, tc, fc * ts), j.front.set(fs * tc, -ts, fc * tc)));
+    if (swinging > 0) set(toe, orient(tmp.m, j.ball, j.up, j.front));
+    else set(toe, orient(tmp.m, j.ball, j.up.set(fs * ts, tc, fc * ts), j.front.set(fs * tc, -ts, fc * tc)));
   });
   return went;
 }
