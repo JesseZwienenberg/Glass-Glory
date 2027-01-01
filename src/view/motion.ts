@@ -361,10 +361,10 @@ const NO_SWING = 0.55;
 const AT_FEET = 0.4;
 
 /**
- * Whether a ball that is tapped out from here goes across the body, to the side of the free hand (`left`: they hold the racket in that one). It always leaves
+ * Whether a ball that is tapped out from here goes across the body, to the side of the free hand (`left`: they hold the racket in that one). It nearly always leaves
  * over the side that is nearest, so the place on the court says which hand it is and not where the ball comes: a forehand goes across, a backhand to the side
- * of the racket. The other way around the ball goes against the swing. Only by hand it can be aimed at the other side: `goes` says which way across the court it
- * really went, when that is known.
+ * of the racket. The other way around the ball goes against the swing. By hand it can be aimed at the other side, and the computer does that when somebody waits
+ * for it out there (`VENTURE`): `goes` says which way across the court it really went, when that is known.
  */
 export const across = (c: Contact, left: boolean, goes = 0): boolean => (goes || tapAim(c)[0] - c.x) > 0 === c.y > 0 !== left;
 /**
@@ -614,8 +614,8 @@ export class Puppet {
   /** The head as it is on court, however the body turns under it, and how fast both of these change: it is heavy. */
   private faced = 0;
   private readonly heads = { yaw: 0, pitch: 0 };
-  /** Where the elbows stick out, the free arm first, which way the face of the racket looks, and on which side of the handle both wrists are: none of that spins around in one picture. */
-  readonly holds: (N3 | null)[] = [null, null, null, null, null, null];
+  /** Where the elbows stick out, the free arm first, which way the face of the racket looks, on which side of the handle both wrists are, and on which side of its shoulder the hand with the racket is: none of that spins around in one picture. */
+  readonly holds: (N3 | null)[] = [null, null, null, null, null, null, null];
   /** On which side of the racket the free hand is, 1 for behind its face and -1 for in front of it, and 0 when that is not known yet. */
   behind = 0;
   /** Where that hand is and how it is turned, seen from the racket, and how fast both change. */

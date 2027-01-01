@@ -721,7 +721,8 @@ export function findContacts(
   const dives = legs.dive > 0 && legs.dives > f.dare && fromStage === 0 && !body.out;
   const fronts = legs.fronts > 0 && fromStage === 0;
   // When and from where they would run out of the court.
-  const doubts = f.leftT < Infinity && !own;
+  // Whoever is out there already, or on the way through the gate, has nothing to wait for.
+  const doubts = f.leftT < Infinity && !own && !(f.ventures && (body.out || isOutside(body.tx)));
   const waited = awaits(f.kick, body);
   const inside = f.prompt && !own && !legs.bold && staysIn(f.kick, body);
   const wary = f.doubts * (1 - legs.eager);
