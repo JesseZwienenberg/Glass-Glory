@@ -341,6 +341,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   if (ctx.rules >= Rules.Patient && FAMILIES[spec.family] === 'drive') v += q * (PRESSES.worth * pressedOf(reply.kind, z, depth, reply.speed, s.heavy, CRAFT.pressed) + (spec.name === 'volley' ? PRESSES.back * between(depth, PRESSES.from, PRESSES.to) : 0));
   if (ctx.rules >= Rules.Home && isLob(spec) && reply.kind === Kind.Overhead) v -= q * PUNISHED.costs * (1 - between(reply.depth, PUNISHED.short, PUNISHED.deep)) * Math.max(0, 1 - seats[reply.who]!.green / PUNISHED.green);
   if (s.lent > 0) v += spunHome(s);
+  if (ctx.rules >= Rules.Knows && spec.name === 'boast' && kind !== Kind.Behind) v -= p * spoiltBy(seats, first);
   if (!c.strewn || kind !== Kind.Outside) return v;
   return isLob(spec) ? v + p * (ALONG.at + ALONG.on * tx * Math.sign(c.x)) : v - THROUGH;
 }
@@ -352,6 +353,14 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
 export const SPUN = { worth: 0.1, all: 90 };
 /** That for the option in `arc` and `reply`. */
 const spunHome = (s: Stroke): number => SPUN.worth * Math.min(1, s.lent / SPUN.all) * arc.inChance * reply.home;
+
+/**
+ * And what a boast `costs` whoever plays it, because it gives the others that spin: in full against people up to `strong`, and nothing against those from `weak` on, who don't have the arm to bring such a ball back (`green`, about levels 3 and 6). At level 2
+ * a boast won 25 points in 100 before `Rules.Lent` and 16 since, and the best other shot on the same balls 24, but they boasted as often as ever. Not for somebody who has been passed: that boast is the save it is there for.
+ */
+export const SPOILS = { costs: 0.08, strong: 0.3, weak: 0.7 };
+/** That against the two from this seat on. */
+const spoiltBy = (seats: readonly Seat[], first: number): number => SPOILS.costs * (1 - between((seats[first]!.green + seats[first + 1]!.green) / 2, SPOILS.strong, SPOILS.weak));
 
 /**
  * And what a lob costs that somebody strong takes close enough to the net to smash it home or out, in full up to `short` metres from it and nothing from `deep` on. Nobody as `green` as this does that often.
@@ -613,6 +622,7 @@ function rather(r: Rally, c: Contact, spec: ShotSpec, power: number): number {
   if (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High) by -= SHARP.leaves * easyOf(r);
   if (spec === SHOT_SPECS.volley && c.kind === Kind.Volley) by += SHARP.punch * power * easyOf(r);
   if (stroke.lent > 0) by += spunHome(stroke);
+  if (r.ctx.rules >= Rules.Knows && spec === SHOT_SPECS.boast && c.kind !== Kind.Behind) by -= arc.inChance * spoiltBy(r.ctx.seats, teamOf(r.hitter) === 0 ? 2 : 0);
   return by;
 }
 /** How easy the volley is that somebody at the net lets go by when they take this ball after the bounce, from 0 to 1. */

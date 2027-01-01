@@ -188,7 +188,7 @@ export const Rules = {
   Bullet: 76,
   /** One of the pair also runs in for a smash from further back when good players below the very top hit it, as they did at level 0. See `RUSH`. */
   Everywhere: 77,
-  /** Computer players know what some of their own shots are worth: a flat smash that is only nearly hard enough to fly home sits up for the others, so whoever can't hit it that hard plays a kick. See `SHARP.flat`. */
+  /** Computer players know what their boast and their flat smash are worth. A boast gives the others topspin for a kick, so somebody who has the ball in front of them plays fewer: see `SPOILS`. And a flat smash that is only nearly hard enough to fly home sits up for the others, so whoever can't hit it that hard plays a kick: see `SHARP.flat`. */
   Knows: 82,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];

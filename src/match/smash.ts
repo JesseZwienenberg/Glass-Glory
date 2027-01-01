@@ -149,8 +149,8 @@ export const smashNote = (bar: number, climb: number, home: Ends = null, boast =
 export function smashSays(bar: number, most: number, climb: number, home: Ends = null, boast = false): string {
   if (most < 1 && bar >= most - 0.01) return 'No time for a kick: you have to be under a ball that drops.';
   if (boast) return boastSays(bar, home);
-  if (home === 'does') return 'It flies home: off their glass and back over the net.';
-  if (home === 'out') return 'It jumps out: off their glass and over the side fence.';
+  if (home === 'does') return 'Hit well, it flies home: off their glass and back over the net.';
+  if (home === 'out') return 'Hit well, it jumps out: off their glass and over the side fence.';
   if (bar < 0.08) return 'Flat: straight through, and it hardly jumps.';
   if (bar < 0.12) return 'Your usual flat smash.';
   if (bar <= TURNS) return climb <= 0 ? 'More topspin: safer over the net.' : climb < SIDE.from ? 'It climbs off the glass, but seldom over the side yet.' : 'Nearly a kick: it can jump over the side already.';
@@ -162,8 +162,8 @@ export function smashSays(bar: number, most: number, climb: number, home: Ends =
 }
 /** The same for a ball that comes off their own back glass: that spin is there for whoever goes along with it. */
 function boastSays(bar: number, home: Ends): string {
-  if (home === 'does') return 'With the spin of their boast it flies home, back over the net.';
-  if (home === 'out') return 'With the spin of their boast it jumps out over the side fence.';
+  if (home === 'does') return 'Hit well, the spin of their boast brings it home over the net.';
+  if (home === 'out') return 'Hit well, the spin of their boast takes it out over the side.';
   if (bar < 0.12) return 'Flat: the spin of their boast is no use to you. A kick takes it along.';
   return bar <= TURNS ? 'More topspin takes more of the spin of their boast along.' : 'The spin of their boast comes on top of yours: it jumps higher.';
 }
