@@ -958,13 +958,17 @@ One line each: what was chosen, and why.
 ## Landscape on a computer (1 January)
 
 - **A wide window shows a match in all of it** (Jesse: simulated matches on a PC should look "a bit more like it does on TV"; "Yes, build that"): the score stays in the corner with both pairs and the games, also during a rally, because there is room for it.
-- **The shape of the window decides, and not the device**: whoever makes the window small and upright gets the phone layout at once. A phone on its side is too low to count, and is asked to turn upright as before.
-- **With a mouse a window may be lower** (400 pixels and not 480): a laptop with the page at 150 % was asked to turn its phone upright. A phone on its side still is.
+- **The shape of the window decides, and not the device**: whoever makes the window small and upright gets the phone layout at once, and a laptop with the page at 150 % gets the one of a phone on its side.
 - **Escape goes back, like the back button of a phone**: everybody tries that first on a computer. In a match it opens the menu, and on the front page it does nothing.
 - **What I choose from stands beside the court and not under it**: a wide window has no height to spare. The picture only moves aside as far as it has to.
 - **Menus are a column on the left, with the court next to them**: one rule for every screen, so a new one fits by itself. Text that runs across a whole monitor is hard to read.
 - **Watching a match starts from the low camera of a broadcast in a wide window, and playing does not**: that is what Jesse asked it for, and aiming is easier from higher up. Another view that is picked there is kept apart from the one on a phone.
 - **At most about four million pixels are drawn on a sharp, large screen**: more can hardly be seen and would cost the smooth picture.
+- **A phone that is turned on its side gets landscape too** (Jesse, the same evening: "when I rotate my phone sideways, that I also use landscape mode on my phone"): it is the wide layout in small, and no third one, so a new screen only has to fit.
+- **"Play" goes under the right thumb there, and how to hit it under the left**: that is how a phone is held on its side. The court gives up a little on either side for it, so no finger is ever over the players.
+- **The bench asks its question across the court on such a phone**: nobody plays between the sets, and all four answers have to be in sight within ten seconds.
+- **With a lesson above them the shots only show their names there**: there is no height for both, and what a shot is for comes as soon as it is tapped.
+- **Turning the phone never counts as a swipe**: fingers that were on the screen are forgotten, and a target that was being dragged goes back, because a finger that holds the phone moves along.
 
 ## The short replays from beside the court (1 January)
 
@@ -1281,7 +1285,7 @@ Jesse asked for a menu like the team selection of FIFA, with a search, suggested
 - **The small faces are one baked picture** (140 kB) and not drawn on the phone: a hundred faces would take seconds while somebody swipes.
 - **Chances show after 50 matches of the computer** (from the test): before that the number jumped up to 20 points and looked as certain as the last one.
 - **My own pair is complete after one choice** (from the test): two taps on the same big button put somebody else in my place.
-- **On a computer the four are buttons in the menu as well** (Jesse: "the left side is so empty here"): with a mouse you look for what to press in the menu, and not on court. A phone has no room for it and stays as it was.
+- **On a computer the four are buttons in the menu as well** (Jesse: "the left side is so empty here"): with a mouse you look for what to press in the menu, and not on court. An upright phone has no room for it and stays as it was.
 - **A last name is found although only its letter is shown** (from the test): in a list of hundreds with the same first name there is no other way, and it gives nothing away to whoever doesn't know the name.
 
 ## A smash keeps its speed off the glass (1 January)

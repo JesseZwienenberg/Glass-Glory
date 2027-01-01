@@ -103,17 +103,21 @@ Rules for the look: orange is us and the one main button of a screen, blue is th
 
 ## A wide window
 
-On a computer the game is in landscape (`src/app/shape.ts`). `wide` is true from 900 by 481 pixels and 5:4 on, and with a mouse from 900 by 401, because a laptop with the page made larger has a window that low. Then the page has the class `wide`: its styles are the last block of `src/ui/style.css`. Without it nothing is different from a phone. What is lower than that gets the class `flat`, and a line that asks to turn the phone or to make the window larger.
+On a computer the game is in landscape, and on a phone that lies on its side too (`src/app/shape.ts`). `wide` is true from 900 pixels wide and 5:4 on, and then the page has the class `wide`. Without it nothing is different from an upright phone. A wide window of at most 480 pixels high (`LOW`) is `low` as well, from 560 wide and 3:2 on: a phone on its side, or a laptop with the page made larger. Their styles are the last blocks of `src/ui/style.css`, those for `.low` after those for `.wide`.
 
 - **A match fills the window**: the screens in `FILLS`, a puzzle on court and the bench. What I choose from stands on the left, and `MatchScreen` tells the director how far it goes (`setInsets`, `left`).
-- **Any other screen is a menu**: a column as wide as `--column` on the left (400 to 480 pixels), with the court next to it. A new screen does that by itself. One that wants the whole window goes into `FILLS` and makes its own layout with `.wide`.
+- **Any other screen is a menu**: a column as wide as `--column` on the left (400 to 480 pixels, and 320 to 400 in a low window), with the court next to it. A new screen does that by itself. One that wants the whole window goes into `FILLS` and makes its own layout with `.wide`.
 - **The picture moves aside, the camera does not** (`slide` in `director.ts`, with the view offset of Three.js): the middle of the court comes to the middle of what is free, without looking at it from the side. `rigFor` gets a `Wide` and fits the court into what is left; `Rig.aside` says how far it has to move. In a wide window `lift` of a film or a parade counts as nothing, because nothing covers the bottom.
 - A page that covers the court on a phone leaves the last picture standing beside it, and draws it once more when the window changes.
 - **The friendly match menu is a column too**: the names of the four stand on the players beside it, and in the spotlight the small faces fill the rest of the column in rows. The row of players on court stands further apart (`apart` in `Troupe.parade`), and the arrow keys go along it.
 - **Escape does what the back button of a phone does** (`src/app/back.ts`), but never leaves the page.
 - Watching has a view of its own there (`settings.wideView`), the low camera to begin with.
+- **A phone on its side has a thumb on either end**: how to hit it is on the left, and "Play" is bottom right, where the stick for the camera is during the rally. The empty `.thumb` in `MatchScreen` keeps that place, so the court (`right` in `setInsets`) doesn't jump when "Play" comes. The tools stand two by two in the corner above it, and the buttons of a replay in one row at the bottom.
+- **Turning the phone changes only the picture.** The match doesn't know about it: the shot, the target and the dials stay. Fingers that are on the screen are forgotten (`drop` in `director.ts`), because what they move to would count as a swipe, and a target that was being dragged goes back. `fitInto` puts the picture of a menu back to where it would have been from the start (`asks`).
+- **The camera hole of a phone**: `#app` stays clear of it (`--safe-left`, `--safe-right`), and what darkens the court goes on underneath.
+- **The installed game may turn** since 1 January (`orientation` in the manifest). Whoever installed it before that has the old lock until Android looks for changes, so the page asks for it itself as well (`watchShape`).
 
-`tests/shape.test.ts` checks in ten windows that the whole court is beside the panel and the menu. To look at it: any browser window, or a viewport of 1440 by 800.
+`tests/shape.test.ts` checks in fourteen windows that the whole court is beside the panel and the menu. To look at it: a viewport of 1440 by 800, and one of 740 by 332 with touch. A new screen has to work in both, and upright.
 
 ## Learning the game
 
