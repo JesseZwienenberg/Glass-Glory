@@ -86,6 +86,8 @@ function covers(eye: THREE.Vector3, x: number, y: number, z: number): number {
 }
 /** From this far from the net on a camera stands behind an end of the court. */
 const BEHIND = 9.5;
+/** How many metres further the haze starts for a camera that is low and far away. */
+const CLEAR = 22;
 /** How far beside the court that still counts, because a lamp is wide and players are tall, in metres. */
 const LAMP = 3;
 
@@ -372,7 +374,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     lamps.forEach((l, i) => { l.intensity = v.lamps[i]!.strength * (i === 0 ? sun : 1); });
     lamplight.dark(v.shadows.dark * sun);
     if (v.shade) v.shade.material.opacity = sun;
-    weather.set(e, v.day ? 'day' : e.indoor ? 'roof' : 'night');
+    weather.set(e, v.day ? 'day' : e.indoor && !v.open ? 'roof' : 'night', v.horizon);
   };
 
   /** What isn't drawn now: the end behind the camera, and the lamps that make way for it. */
@@ -437,7 +439,10 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
         m.uniforms.uAge!.value = f.glass.age;
       }
       // The high cameras stand further off; the haze must not swallow the court.
-      fog.near = Math.max(30, f.camera.position.length() + 4);
+      // One that is low as well, as on television, has the whole far end in the picture: there the haze starts behind it.
+      const stands = f.camera.position.length();
+      const clear = CLEAR * smooth((14 - f.camera.position.y) / 4) * smooth((stands - 18) / 6);
+      fog.near = Math.max(30, stands + 4) + clear;
       fog.far = fog.near + 32;
       const hide = Math.max(f.calm, f.top);
       // From right behind the glass a post would stand in front of whoever is filmed.

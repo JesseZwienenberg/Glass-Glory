@@ -18,4 +18,5 @@ export const MOMENT_LINES = {
   slipping: 'It is slipping away. They look over at you.',
   set: 'Between the sets. You have ten seconds.',
   closing: 'Super tiebreak. One thing you can still say.',
+  third: 'One set all. The third set decides it, and they look at you.',
 } as const;

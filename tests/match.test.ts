@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { Match, KEY_POINT_CAP, KEY_POINT_FLOOR, KEY_POINT_RESERVE, autoMatch, isKeyPoint, isMatchPoint, type MatchSetup } from '../src/sim/match.ts';
+import { Match, KEY_POINT_CAP, KEY_POINT_FLOOR, KEY_POINT_RESERVE, THIRD_SET_KEY_POINTS, autoMatch, isKeyPoint, isMatchPoint, keyPointCap, type MatchSetup } from '../src/sim/match.ts';
 import { attributeLevel, attributesFor, levelOf, makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { newChoice, type Choice } from '../src/sim/rally.ts';
-import { newScore, addPoint } from '../src/sim/score.ts';
+import { USUAL_FORMAT, newScore, addPoint } from '../src/sim/score.ts';
 import { ATTRIBUTES, STYLES, type SimPair } from '../src/sim/types.ts';
 
 const pair = (name: string, rating: number): SimPair => ({
@@ -102,6 +102,52 @@ describe('key points', () => {
     for (let i = 0; i < 9; i++) addPoint(s, 0);
     expect(isMatchPoint(s)).toBe(true);
     expect(isKeyPoint(s, 0, KEY_POINT_CAP - 1)).toBe(true);
+  });
+
+  test('a third set has some of its own', () => {
+    const s = newScore([0, 2, 1, 3], USUAL_FORMAT);
+    expect(isKeyPoint(s, 99, KEY_POINT_CAP - KEY_POINT_RESERVE)).toBe(false);
+    for (const winner of [0, 1] as const) for (let i = 0; i < 24; i++) addPoint(s, winner);
+    expect([s.mode, s.sets.length]).toEqual(['game', 2]);
+    const cap = KEY_POINT_CAP + THIRD_SET_KEY_POINTS;
+    expect(keyPointCap(s)).toBe(cap);
+    expect(isKeyPoint(s, 99, cap - 3)).toBe(true);
+    expect(isKeyPoint(s, 99, cap - 2)).toBe(false);
+    for (let i = 0; i < 23; i++) addPoint(s, 0);
+    expect(isMatchPoint(s)).toBe(true);
+    expect(isKeyPoint(s, 0, cap - 1)).toBe(true);
+    expect(isKeyPoint(s, 0, cap)).toBe(false);
+  });
+
+  test('a match keeps its scoring when it is saved, and the receivers choose at a star point', () => {
+    const made: MatchSetup = { ...setup(8), format: USUAL_FORMAT };
+    const m = new Match(made);
+    for (const c of 'aaabbbabab') addPoint(m.score, c === 'a' ? 0 : 1);
+    expect(m.plan().why).toBe('starPoint');
+    const again = new Match(made, JSON.parse(JSON.stringify(m.save())));
+    expect(again.score.format).toEqual(USUAL_FORMAT);
+    expect(again.winChance).toBe(m.winChance);
+    expect(again.plan()).toEqual(m.plan());
+  });
+
+  test('at a star point the better returner receives, whichever side that is', () => {
+    const sides = new Set<number>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const m = new Match({ ...setup(seed), format: USUAL_FORMAT });
+      for (const c of 'aaabbbabab') addPoint(m.score, c === 'a' ? 0 : 1);
+      const [left, right] = [2, 3].map((i) => m.ctx.seats[i]!.player.attributes.serve);
+      const { receiver } = m.startPoint();
+      expect(receiver).toBe(right! >= left! ? 3 : 2);
+      sides.add(receiver);
+    }
+    expect(sides.size).toBe(2);
+  });
+
+  test('a match that was saved before there was a choice goes on as it was', () => {
+    const m = new Match(setup(9));
+    expect(m.save().score).not.toHaveProperty('format');
+    for (const c of 'aaabbb') addPoint(m.score, c === 'a' ? 0 : 1);
+    expect(m.plan().why).toBe('goldenPoint');
   });
 
   test('one without a stroke of mine does not count', () => {

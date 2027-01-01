@@ -3,6 +3,7 @@ import { reachesLevel } from '../sim/levels.ts';
 import { ratingChange, type Pair, type RatingChange } from '../sim/rating.ts';
 import { hash } from '../sim/rng.ts';
 import type { Conditions } from '../sim/physics.ts';
+import type { Format } from '../sim/score.ts';
 import type { SimPlayer } from '../sim/types.ts';
 import { createMatchDay, mySeat, playFixture, settleDay } from '../team/day.ts';
 import { problemsWith } from '../team/lineup.ts';
@@ -45,12 +46,17 @@ export function conditionsOf(c: Career): Conditions | null {
 /** A heavy week makes for heavy legs, but nobody starts a match on their knees. */
 export const startFatigue = (fatigue: number): number => Math.round(Math.max(0, fatigue - 0.2) * 0.25 * 1000) / 1000;
 
+/** How the matches of this week are scored: once the line-up is confirmed nothing changes any more. */
+const formatNow = (c: Career): Format | undefined => (c.day?.lineUp ? c.day.format : c.format);
+
 /** The match day for `src/team`: requests, their line-up, who is absent. Always the same for the same career. */
 export function matchDayOf(c: Career): MatchDay {
   const them = opponentOf(c);
   if (c.phase !== 'matchDay' || !them) throw new Error('There is no match day now');
+  const format = formatNow(c);
   return createMatchDay({
     seed: daySeed(c),
+    ...(format && { format }),
     me: ME,
     us: mySquad(c),
     them: them.squad,
@@ -66,7 +72,7 @@ export function confirmLineUp(c: Career, lineUp: LineUp): Career {
   const problems = problemsWith(matchDayOf(c), lineUp);
   if (problems.length > 0) throw new Error(problems[0]!.line);
   if (c.day!.lineUp) throw new Error('The line-up is already confirmed');
-  return { ...c, day: { ...c.day!, lineUp } };
+  return { ...c, day: { ...c.day!, lineUp, ...(c.format && { format: c.format }) } };
 }
 
 /** Keeps the result of one of our three matches. */
@@ -92,7 +98,7 @@ export function playOtherTies(c: Career): OtherTie[] {
     if (tie.home === c.club || tie.away === c.club) return [];
     const home = clubOf(c, tie.home);
     const s = hash(seed, index, 333);
-    const { us, them, result } = playFixture(home.squad, clubOf(c, tie.away).squad, s, conditionsOn(home.court, c.calendar.season, s), inventPerson);
+    const { us, them, result } = playFixture(home.squad, clubOf(c, tie.away).squad, s, conditionsOn(home.court, c.calendar.season, s), inventPerson, formatNow(c));
     return [{ index, home: us, away: them, result: tieResult(result) }];
   });
 }

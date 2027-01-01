@@ -244,8 +244,8 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
   tap: {
     prep: [
       // Down on the side of the arm: in front of them the net is too close for that.
-      { u: -0.38, r: [-0.34, 1.02, 0.14], d: [-0.8, 0.12, 0.1], l: [0.25, 1, 0.18], twist: -0.12, pitch: 0.1, low: 0.05 },
-      { u: -0.2, r: [-0.38, 0.95, 0.07], d: [-0.36, -0.82, -0.42], l: [0.27, 0.95, 0.12], twist: -0.22, pitch: 0.13, low: 0.05 },
+      { u: -0.46, r: [-0.34, 1.02, 0.14], d: [-0.8, 0.12, 0.1], l: [0.25, 1, 0.18], twist: -0.12, pitch: 0.1, low: 0.05 },
+      { u: -0.3, r: [-0.37, 0.93, 0.12], d: [-0.32, -0.92, -0.2], l: [0.27, 0.95, 0.12], twist: -0.16, pitch: 0.14, low: 0.05 },
     ],
     hit: { d: [-0.2, -0.88, 0.42], l: [0.28, 0.92, 0.04], twist: 0.12, pitch: 0.27, low: 0.06 },
     after: [],
@@ -341,11 +341,12 @@ export interface Swing {
   from?: number;
 }
 
-/** The net gives, so the racket goes on into it for a moment, and then falls back out of it to beside the leg. */
+/** The net gives, so the racket goes on into it, comes along with it when it swings back (`giveAt`), and then falls back out of it to beside the leg. */
 export const tapOn = (contact: Key): Key[] => [
-  { ...contact, u: 0.06, r: [contact.r[0], contact.r[1], contact.r[2] + 0.05] },
-  { ...contact, u: 0.22, r: [contact.r[0] - 0.04, contact.r[1] + 0.02, contact.r[2] - 0.2], d: [-0.25, -0.95, 0.12], twist: 0, pitch: 0.18, low: 0.05 },
-  ...[0.42, 1].map((u): Key => ({ ...contact, u, r: [-0.34, 0.86, 0.1], d: [-0.12, -0.97, 0.2], l: [0.27, 0.9, 0.06], twist: 0, pitch: 0.05, low: 0.02 })),
+  { ...contact, u: 0.06, r: [contact.r[0], contact.r[1], contact.r[2] + 0.07], pitch: contact.pitch + 0.07 },
+  { ...contact, u: 0.14, r: [contact.r[0], contact.r[1], contact.r[2] + 0.035], pitch: contact.pitch + 0.03 },
+  { ...contact, u: 0.34, r: [contact.r[0] - 0.04, contact.r[1] + 0.02, contact.r[2] - 0.2], d: [-0.25, -0.95, 0.12], twist: 0, pitch: 0.18, low: 0.05 },
+  ...[0.55, 1].map((u): Key => ({ ...contact, u, r: [-0.34, 0.86, 0.1], d: [-0.12, -0.97, 0.2], l: [0.27, 0.9, 0.06], twist: 0, pitch: 0.05, low: 0.02 })),
 ];
 /** Seconds after the tap until nothing of it is left: for 1 second the racket hangs beside the leg, and then it comes up again bit by bit. */
 export const TAP_LASTS = 1.5;
@@ -660,6 +661,9 @@ export class Puppet {
   readonly mover: Mover;
   flow: Flow | null = null;
   flowing = 0;
+  /** They run as hard as they can, and how much of that there is to see, from 0 to 1. */
+  private sprints = false;
+  sprinting = 0;
   /** The hit of the other pair for which they make the split step of a recording. */
   leapt = -Infinity;
   /** How big they are, seen from somebody of 1.8 m. */
@@ -832,6 +836,8 @@ export class Puppet {
     const calm = c.strolls ? 1 : (c.carry ?? 0);
     // It has to begin before the rules would begin with theirs.
     const next = calm > 0 || c.skill < SPLITS ? undefined : c.splits.find((s) => c.t < s + SPLIT_FROM && c.t > s + SPLIT_FROM - 0.1);
+    this.sprints = this.dashes(c);
+    this.sprinting = this.fresh ? Number(this.sprints) : clamp(this.sprinting + (this.sprints ? dt : -dt) / SPRINT.takes, 0, 1);
     const by = this.mover.step(dt, {
       v: seen(c.vx, c.vz),
       at: (u) => {
@@ -847,15 +853,27 @@ export class Puppet {
         const [at, go] = [seen(f.x - c.x, f.z - c.z), seen(f.vx - c.vx, f.vz - c.vz)];
         return { ...at, vx: go.x, vz: go.z };
       }),
-      habit: habitOf(c.skill, calm, this.manner, this.tired), whose: this.manner.whose.reduce((all, name) => all | whoIs(name), 0), calm, split: next === undefined || this.leapt === next ? null : next + SPLIT_TOP - c.t,
+      habit: habitOf(c.skill, calm, this.manner, this.tired), whose: this.manner.whose.reduce((all, name) => all | whoIs(name), 0), calm, split: next === undefined || this.leapt === next ? null : next + SPLIT_TOP - c.t, sprints: this.sprints,
     });
     if (next !== undefined && this.mover.splits) this.leapt = next;
     this.flow = this.asThey(this.mover.flow(), calm, Math.hypot(c.vx, c.vz) / this.size, dt);
     return by * hand;
   }
 
+  /** Whether they run as hard as they can: after a smash or through the gate, or anywhere when they go that fast, and in the direction that they look. */
+  private dashes(c: Cue): boolean {
+    if (c.strolls || (c.carry ?? 0) > 0 || !c.path) return false;
+    const { x, z } = c.path(SPRINT.ahead);
+    const [v, soon] = [Math.hypot(c.vx, c.vz), Math.hypot(x, z) / SPRINT.ahead];
+    const way = Math.abs(wrap(Math.atan2(x, z) - baseYaw(this.seat) - this.turn));
+    const { from: [slow, fast], most } = this.sprints ? SPRINT.stops : SPRINT.starts;
+    const from = (c.runs ?? 0) > 0.5 ? slow : fast;
+    return v > from && soon > from && way < most;
+  }
+
   /** The recording, as they would do it: on a walk everybody has their own way. */
   private asThey({ moment, going }: Flow, calm: number, v: number, dt: number): Flow {
+    if (this.sprinting > 0) moment = { ...moment, pitch: moment.pitch + SPRINT.leans * smooth(this.sprinting) };
     if (calm <= 0.01) return { moment, going };
     wayOf(this.manner.walks, this.tired, this.mover.round, smooth((v - 0.25) / 0.7), this.wayTo);
     const soon = this.fresh ? 1 : 1 - Math.exp(-12 * dt);
@@ -1018,7 +1036,8 @@ export class Puppet {
     else if (led !== null) {
       const coils = high !== null && c.t + LAGS > this.back!.t + this.back!.coils;
       const quick = swing || coils ? 13 : high !== null ? SIDE_ON.quick : mix(SWAYED, 9, smooth((goes - 1.5) / 1.5));
-      const [most, soon] = [mix(high !== null && !coils ? SIDE_ON.turns : SPINS_AT, STROLLS.turns, calm) * dt, mix(TURNS_IN, STROLLS.starts, calm) * dt * dt];
+      const easy = (high !== null && !coils) || (swing?.calmly && Math.abs(turn) < SIDE_ON.turns * (swing.t - c.t - READIES));
+      const [most, soon] = [mix(easy ? SIDE_ON.turns : SPINS_AT, STROLLS.turns, calm) * dt, mix(TURNS_IN, STROLLS.starts, calm) * dt * dt];
       const by = clamp((swing || coils ? 0 : led) + turn * (1 - Math.exp(-quick * dt)), -most, most);
       const was = clamp(this.turned, -most, most);
       this.turned = clamp(by, was - soon, was + soon);
@@ -1148,6 +1167,11 @@ const NOTICES_LATER = 0.1;
 /** For a ball that bounces first: at most so long before the hit, but always so long before it touches the glass. */
 const LONGEST = 1.4;
 const BEFORE_GLASS = 0.6;
+/**
+ * Whoever runs as hard as they can (`SPRINTS` in `flow.ts`): metres per second `from` which they do and below which they stop, now and so many seconds `ahead`, on a run
+ * after a smash or through the gate and on any other one, with how far the way may be from where they look at the `most`, in radians. `takes`: seconds until all of it is there, `leans`: how far they lean forward, in radians, for which the people who were recorded at one pace had no reason.
+ */
+const SPRINT = { starts: { from: [2, 4], most: 0.7 }, stops: { from: [1.5, 3], most: 1.1 }, ahead: 0.3, takes: 0.25, leans: 0.28 } as const;
 /** Seconds after which the way of a run says over which shoulder they turn to go there. */
 const FURTHER = 0.7;
 /** Radians: further than this somebody turns the other way around, behind the back. */
@@ -1185,6 +1209,8 @@ const SIDES = 2.6;
 /** How far the chest opens up to what somebody looks at, for a head that is turned so far: that is how people look over their shoulder. */
 const opens = (head: number): number => clamp(head * 0.35, -0.45, 0.45) + Math.sign(head) * clamp((Math.abs(head) - NECK) * 0.8, 0, 0.44);
 const SPINS_AT = 11;
+/** Whoever ran out for a ball and is there early turns to it more calmly, for as long as that leaves them so many seconds before the hit. */
+const READIES = 0.3;
 /** And how quickly they are at that speed in a rally, per second per second. */
 const TURNS_IN = 170;
 
