@@ -4,7 +4,7 @@
  * A walk is worked out once, step by step, so that nobody walks through somebody else. Only looks: the engine starts every point
  * with everybody in place.
  */
-import { place, tryOf, type Film, type Next, type Path } from '../match/film.ts';
+import { place, standsAgain, tryOf, type Film, type Next, type Path } from '../match/film.ts';
 import { HALF_WIDTH, facing, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import { bringOf, doneAt, errandOf, leavesAt, liesAt, type Bring, type Errand } from './bring.ts';
@@ -313,7 +313,7 @@ export function pauseAfter(film: Film): Pause | null {
   const side = outOf(film);
   const wins = (seat: number): boolean => over.winner === teamOf(seat);
   const gave = [0, 1, 2, 3].map((seat) => gaveUp(film, seat));
-  const ready = (seat: number): number => (wins(seat) ? five.at + PARTS : (gave[seat] ?? over.at + LOST));
+  const ready = (seat: number): number => (wins(seat) ? five.at + PARTS : Math.max(gave[seat] ?? over.at + LOST, standsAgain(film, seat)));
   const startOf = (seat: number, at: number): Step & { out: boolean } => {
     const mine = five.pair[seat % 2]!;
     if (wins(seat)) return { x: mine.x, z: mine.z, vx: 0, vz: 0, out: false };

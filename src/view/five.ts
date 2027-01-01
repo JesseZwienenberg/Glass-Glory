@@ -2,7 +2,7 @@
  * What the pair that wins a point does afterwards: they walk to each other and give each other a high five, with the
  * hand that holds no racket. All of it follows from the film, so every camera and every replay sees the same one.
  */
-import { place, type Film } from '../match/film.ts';
+import { place, standsAgain, type Film } from '../match/film.ts';
 import { facing, teamOf } from '../sim/court.ts';
 import type { Spot } from '../sim/movement.ts';
 import { doorstep } from './gate.ts';
@@ -102,14 +102,16 @@ export function fiveOf(film: Film): Five | null {
   const far = Math.max(...[a, b].map((p, i) => long(p, near(p)) + long(near(p), pair[i as 0 | 1])));
   const takes = clamp(far / WALK + 0.25, TIME[0], a.out || b.out ? LONGEST : TIME[1]);
   // They take their time for a fist, but the high five never comes later than when they had waited for the ball to be dead.
-  const at = over.early === undefined ? glad + takes : Math.min(Math.max(glad + takes, over.at + MEETS, glad + TIME_FOR[1] + RAISES), over.at + SEES + takes);
+  // And whoever won it with a dive has to get up before that.
+  const up = Math.max(standsAgain(film, first), standsAgain(film, first + 1));
+  const at = Math.max(up + takes, over.early === undefined ? glad + takes : Math.min(Math.max(glad + takes, over.at + MEETS, glad + TIME_FOR[1] + RAISES), over.at + SEES + takes));
   const { hitter } = film.strokes.at(-1)!;
   const much = over.early === undefined ? 0 : smooth((at - RAISES - glad - TIME_FOR[0]) / (TIME_FOR[1] - TIME_FOR[0]));
   const fist = (seat: number): number => much * (teamOf(hitter) !== over.winner ? FISTS.given : seat === hitter ? FISTS.hitter : FISTS.mate);
   const mine = teamOf(hitter) === over.winner;
   const chance = chanceOf('five', Math.round(over.at * 1000), hitter);
   const rise = (mine ? RISE.won : RISE.given) + (over.early === undefined ? 0 : RISE.early) + RISE.differs * (2 * chance - 1);
-  const five = { rise, first: mine ? hitter : first + (chance < 0.5 ? 0 : 1), glad, from: Math.max(glad, at - Math.max(takes, far / SLOWEST)), at, fists: [fist(first), fist(first + 1)] as const, hands, pair };
+  const five = { rise, first: mine ? hitter : first + (chance < 0.5 ? 0 : 1), glad, from: Math.max(glad, up, at - Math.max(takes, far / SLOWEST)), at, fists: [fist(first), fist(first + 1)] as const, hands, pair };
   known.set(over, five);
   return five;
 }

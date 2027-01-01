@@ -229,6 +229,23 @@ const HAS = { stop: 0.4, go: 0.7 } as const;
 const SPARES = 0.7;
 /** How far a leg goes down for every metre that it is long when its knee begins to go under it. */
 const LEVEL = 0.6;
+/** How high a knee and an elbow are that are on the floor, in metres for somebody of 1.8 m. */
+const KNEELS = 0.055;
+const LEANS = 0.04;
+/** Keeps a knee or an elbow between `from` and `to` out of the floor, `least` metres up: it goes out to its own side as far as it has to. Changes `pole` and `mid` when that is so. */
+function offFloor(from: THREE.Vector3, to: THREE.Vector3, upper: number, lower: number, pole: THREE.Vector3, mid: THREE.Vector3, least: number, side: number): boolean {
+  if (mid.y >= least) return false;
+  const d = new THREE.Vector3().subVectors(to, from).normalize();
+  const off = new THREE.Vector3().subVectors(mid, from);
+  const k = off.dot(d);
+  off.addScaledVector(d, -k);
+  const up = new THREE.Vector3(0, 1, 0).addScaledVector(d, -d.y).normalize();
+  const c = clamp((least - from.y - k * d.y) / Math.max(0.01, off.length() * up.y), -1, 1);
+  pole.crossVectors(up, d);
+  pole.multiplyScalar((pole.x < 0 ? -side : side) * Math.sqrt(1 - c * c)).addScaledVector(up, c);
+  reach(from, to, upper, lower, pole, mid);
+  return true;
+}
 /** How far the upper lids hang, and how far they turn to close the eyes. */
 const LIDS = 0.06;
 const SHUT = 0.55;
@@ -991,10 +1008,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   // Whoever throws themselves at a ball does nothing else. All of that lies along the way of the dive, however the body was turned for it.
   const thrown = a.swings.find((s) => s.dive && Math.abs(t - s.t) < 2);
   const [wayX, wayZ] = thrown ? toLocal(thrown.dive!.to.x, thrown.dive!.to.z) : [0, 1];
-  const plunge = thrown ? plunging(thrown.at.y, t - thrown.t, (a.x - thrown.at.x) * thrown.dive!.to.x + (a.z - thrown.at.z) * thrown.dive!.to.z, D.s) : null;
+  const plunge = thrown ? plunging(thrown.dive!, thrown.at.y, t - thrown.t, (a.x - thrown.at.x) * thrown.dive!.to.x + (a.z - thrown.at.z) * thrown.dive!.to.z, { s: D.s, arm: (D.upper + D.fore) * 0.985 + D.fist + D.sweet, back: D.shoulderY - D.hipY }) : null;
   const flies = plunge?.much ?? 0;
-  /** From there to the body. */
-  const lying = M().makeRotationY(Math.atan2(wayX, wayZ));
+  /** From there to the body. Once they are up it turns along with them, and only the feet stay where they are. */
+  const lies = Math.atan2(wayX, wayZ);
+  const lying = M().makeRotationY(lies * (thrown ? 1 - smooth((t - thrown.t - 1.2) / 0.15) : 1));
+  const onFloor = M().makeRotationY(lies);
   const thereAt = (at: P3, out: THREE.Vector3): THREE.Vector3 => out.set(at.x, at.y, at.z).applyMatrix4(lying);
   if (plunge && flies > 0) {
     for (const [r, over, rolls] of [[rot.pelvis, plunge.pelvis, 0.4 * plunge.rolls], [rot.chest, plunge.chest, plunge.rolls]] as const) {
@@ -1002,7 +1021,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       r.makeRotationFromQuaternion(tmp.r.setFromRotationMatrix(r).slerp(to, flies));
     }
     rot.spine.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.pelvis).slerp(tmp.r.setFromRotationMatrix(rot.chest), 0.5));
-    j.hips.lerp(tmp.a.set(0, plunge.hips, 0), flies);
+    j.hips.lerp(tmp.a.set(0, plunge.hips, plunge.ahead).applyMatrix4(lying), flies);
   }
 
   const set = (bone: number, m: THREE.Matrix4): void => {
@@ -1137,10 +1156,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (plunge && flies > 0) {
     j.handR.lerp(thereAt(plunge.r, tmp.a), flies);
     j.handL.lerp(thereAt(plunge.l, tmp.a), flies);
-    j.dir.lerp(thereAt(plunge.d, tmp.a).normalize(), flies).normalize();
+    tmp.q.setFromUnitVectors(j.dir.normalize(), thereAt(plunge.d, tmp.a).normalize());
+    j.dir.applyQuaternion(tmp.r.identity().slerp(tmp.q, flies));
     if (plunge.hits > 0) {
       // At the hit arm and racket are one line from the shoulder to the ball, and what they are short the whole body flies further.
-      const ball = V(...local(thrown!.at));
+      const ball = V(...local(thrown!.at)).add(tmp.a.set(0, 0, plunge.goes).applyMatrix4(lying));
       const arm = (D.upper + D.fore) * 0.985 + D.fist;
       for (let i = 0; i < 5; i++) {
         shoulderOf(-1, ball, j.shR);
@@ -1375,8 +1395,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     j.handR.x += x;
     j.handR.z += z;
   }
+  if (flies > 0) j.handR.y = Math.max(j.handR.y, LEANS * D.s + Math.max(0, wanted.y));
   p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), most);
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
+  if (flies > 0) offFloor(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR, LEANS * D.s, -1);
   j.fist.copy(j.handR).sub(wanted);
   const handle = orient(M(), j.handR, wanted, j.dir);
   arm(-1, j.shR, j.elR, j.handR, looseR, handle, 1);
@@ -1432,11 +1454,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     d.y = Math.max(d.y, 0.35 * Math.hypot(d.x, d.z));
     j.handL.lerp(tmp.b.copy(j.shL).addScaledVector(d.normalize(), (D.upper + D.fore) * 0.96), aim);
   }
-  if (hold > 0.01) {
+  const helps = hold * (1 - flies);
+  if (helps > 0.01) {
     const throat = j.grip.copy(j.fist).addScaledVector(j.dir, 0.125 * D.s);
     p.holds[4] = wristOf(throat, j.shL, j.pole, D.palm, j.ankle, [1.5, 2.1], p.holds[4]!);
     palm = orient(M(), j.ankle, tmp.a.copy(j.ankle).sub(throat), j.dir);
-    much = smooth(hold);
+    much = smooth(helps);
     j.handL.lerp(j.ankle, much);
   }
   if (clap > 0) {
@@ -1474,10 +1497,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     if (g.much > 0.001) [palm, much] = [holds, Math.max(much, g.much)];
   }
   unfolds(j.handL, j.shL, 1);
-  if (!tells) j.handL.add(aways('l', tmp.a).multiplyScalar(1 - smooth(hold)));
+  if (!tells) j.handL.add(aways('l', tmp.a).multiplyScalar(1 - smooth(helps)));
   gives(j.handL);
+  if (flies > 0) j.handL.y = Math.max(j.handL.y, LEANS * D.s);
   p.holds[0] = steady(p.holds[0]!, j.pole, tmp.a.subVectors(j.handL, j.shL), most);
   reach(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL);
+  if (flies > 0) offFloor(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL, LEANS * D.s, 1);
   if (tells) {
     const face = racket.addScaledVector(j.dir, -racket.dot(j.dir)).normalize();
     tells({ r: [j.shR, j.elR, j.handR], l: [j.shL, j.elL, j.handL], racket: { at: j.fist.clone().addScaledVector(j.dir, 0.27 * D.s), face }, back: [waist, neck, tmp.a.subVectors(head, neck).setLength(0.1 * D.s).add(head).clone()] }, local);
@@ -1585,10 +1610,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const trails = plunge?.legs ?? 0;
     const shows = V();
     if (leg && trails > 0) {
-      j.ankle.lerp(thereAt(leg, tmp.a), trails);
-      shows.set(0, Math.sin(leg.knee), Math.cos(leg.knee)).applyMatrix4(lying);
+      j.ankle.lerp(tmp.a.set(leg.x, leg.y, leg.z).applyMatrix4(onFloor), trails);
+      shows.set(0, Math.sin(leg.knee), Math.cos(leg.knee)).applyMatrix4(onFloor);
       j.pole.normalize().lerp(shows, trails).normalize();
       roll = mix(roll, leg.roll, trails);
+      // No toes in the floor.
+      j.ankle.y = Math.max(j.ankle.y, high * Math.cos(roll) + long * Math.sin(Math.min(roll, 2.4)) + 0.02);
       way = mix(way, Math.atan2(wayX, wayZ), trails);
       [fs, fc] = [Math.sin(way), Math.cos(way)];
     }
@@ -1603,6 +1630,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       roll += 0.8 * swung;
     }
     reach(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee);
+    // And no knee.
+    if (trails > 0 && offFloor(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee, KNEELS * D.s, side)) shows.copy(j.pole);
     const opens = p.opens[i]!;
     const down = V().subVectors(j.ankle, hip).normalize();
     {
@@ -1644,7 +1673,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     set(sole, orient(tmp.m, j.ankle, j.up, j.front));
     j.ball.copy(j.ankle).addScaledVector(j.up, -high).addScaledVector(j.front.normalize(), long);
     // On the floor the toes stay flat while the heel comes up.
-    const flat = clamp(roll, 0, 0.8) * (foot.k < 0 && !air ? 1 : 0.35);
+    const flat = trails > 0 ? mix(clamp(roll, 0, 1.2), 0.2, smooth((roll - 1.6) / 0.5)) : clamp(roll, 0, 0.8) * (foot.k < 0 && !air ? 1 : 0.35);
     const [ts, tc] = [Math.sin(roll - flat), Math.cos(roll - flat)];
     set(toe, orient(tmp.m, j.ball, j.up.set(fs * ts, tc, fc * ts), j.front.set(fs * tc, -ts, fc * tc)));
   });

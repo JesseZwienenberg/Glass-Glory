@@ -4,7 +4,7 @@ import { Kind, type Contact, type ContactKind } from '../sim/contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import type { Shot } from '../sim/types.ts';
-import { REGROUP, ballAt, ballOn, overFor, place, shuffles, strokeAt, tryOf, type Film, type Path, type Stroke } from '../match/film.ts';
+import { REGROUP, ballAt, ballOn, overFor, place, shuffles, standsAgain, strokeAt, tryOf, type Film, type Path, type Stroke } from '../match/film.ts';
 import type { Try } from '../match/tries.ts';
 import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
@@ -664,8 +664,10 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
   const next = film.strokes[i + 1];
   const taker = takerOf(film, i);
   const age = t - s.at;
+  // Nobody goes for it while they get up from the floor.
+  const stands = smooth((t - standsAgain(film, seat, t)) / 0.3);
   // A ball that everybody can see is going out goes past them, and that is all.
-  if (taker === seat || age < SEEN || t > overFor(film, seat) || tryOf(film, i, seat)) return null;
+  if (taker === seat || stands <= 0 || age < SEEN || t > overFor(film, seat) || tryOf(film, i, seat)) return null;
   const end = taker < 0 ? s.path.dead : next ? next.at - s.at : film.pending!.contact.t;
   const last = Math.min(COMING, end - age);
   const far = (u: number): number => {
@@ -694,7 +696,7 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
   const feet = smooth((AT_FEET.near - near) / AT_FEET.fades) * smooth((AT_FEET.high - at.y) / AT_FEET.fades);
   const gone = smooth((y * (teamOf(seat) === 0 ? 1 : -1)) / GONE);
   const high = smooth((PASSES - at.y) / 0.4);
-  const much = (1 - gone) * smooth((GOES_OUT - near) / 0.5) * smooth(1.2 - when / COMING) * high * (taker < 0 ? 1 : 0.6) * (1 - feet);
+  const much = stands * (1 - gone) * smooth((GOES_OUT - near) / 0.5) * smooth(1.2 - when / COMING) * high * (taker < 0 ? 1 : 0.6) * (1 - feet);
   return { at, much, step: taker < 0 ? clamp(near - 0.8, 0, 0.7) * much : 0 };
 }
 
@@ -1075,7 +1077,10 @@ function diveOf(film: Film, c: Contact, seat: number, at: P3, t: number): Dive |
   place(film, seat, t, spot);
   const [x, z] = [at.x - spot.x, at.z + spot.y];
   const far = Math.max(0.01, Math.hypot(x, z));
-  return { to: { x: x / far, z: z / far }, hand: film.left[seat] ? -1 : 1 };
+  const to = { x: x / far, z: z / far };
+  /** How far it is that way to something at `at` metres from the middle. */
+  const until = (is: number, goes: number, ...at: number[]): number => Math.min(...at.map((p) => (goes * (p - is) > 0 ? (p - is) / goes : Infinity)));
+  return { to, hand: film.left[seat] ? -1 : 1, room: Math.min(until(at.x, to.x, -HALF_WIDTH, HALF_WIDTH), until(at.z, to.z, -HALF_LENGTH, 0, HALF_LENGTH)) };
 }
 /** How far they turn for it: whoever has their back to the net is turned already. */
 const facing = ({ x, z }: P2, seat: number): number => wrap(Math.atan2(x, z) - baseYaw(seat));

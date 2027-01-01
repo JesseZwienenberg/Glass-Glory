@@ -1034,12 +1034,14 @@ export class Puppet {
     }
     const calm = c.strolls ? 1 : (c.carry ?? 0);
     const led = this.follows(c, dt);
+    // Whoever has just got up from the floor doesn't spin around.
+    const spins = SPINS_AT * c.swings.reduce((k, s) => (s.dive && c.t > s.t ? k * mix(RISES, 1, smooth((c.t - s.t - DOWN_FOR) / 0.6)) : k), 1);
     this.spare = 0;
     if (this.fresh) this.turn = this.want;
     else if (led !== null) {
       const coils = high !== null && c.t + LAGS > this.back!.t + this.back!.coils;
       const quick = swing || coils ? 13 : high !== null ? SIDE_ON.quick : mix(SWAYED, 9, smooth((goes - 1.5) / 1.5));
-      const [most, soon] = [mix(high !== null && !coils ? SIDE_ON.turns : SPINS_AT, STROLLS.turns, calm) * dt, mix(TURNS_IN, STROLLS.starts, calm) * dt * dt];
+      const [most, soon] = [mix(high !== null && !coils ? SIDE_ON.turns : spins, STROLLS.turns, calm) * dt, mix(TURNS_IN, STROLLS.starts, calm) * dt * dt];
       const by = clamp((swing || coils ? 0 : led) + turn * (1 - Math.exp(-quick * dt)), -most, most);
       const was = clamp(this.turned, -most, most);
       this.turned = clamp(by, was - soon, was + soon);
@@ -1047,7 +1049,7 @@ export class Puppet {
       this.spare = turn;
     }
     else {
-      const by = clamp(turn * (1 - Math.exp(-(swing ? 13 : 9) * dt)), -SPINS_AT * dt, SPINS_AT * dt);
+      const by = clamp(turn * (1 - Math.exp(-(swing ? 13 : 9) * dt)), -spins * dt, spins * dt);
       this.turn += by;
       this.legs -= by;
     }
@@ -1206,6 +1208,8 @@ const SIDES = 2.6;
 /** How far the chest opens up to what somebody looks at, for a head that is turned so far: that is how people look over their shoulder. */
 const opens = (head: number): number => clamp(head * 0.35, -0.45, 0.45) + Math.sign(head) * clamp((Math.abs(head) - NECK) * 0.8, 0, 0.44);
 const SPINS_AT = 11;
+/** How much of that is left right after a dive. */
+const RISES = 0.35;
 /** And how quickly they are at that speed in a rally, per second per second. */
 const TURNS_IN = 170;
 

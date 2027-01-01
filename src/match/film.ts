@@ -975,11 +975,20 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
   // A ball that flies out is dead as soon as it touches something.
   const touches = s.end === End.Out ? path.marks[0]?.t : undefined;
   const thrown = s.turns.findLast((q) => q.seat === seat && q.thrown)?.body.since;
-  return tryFor({
+  const found = tryFor({
     ball, me, last, flies: s.end === End.Out, from: wall ?? 0, knows: drops ? 0 : (strays ?? 0), drops, until: Math.min(until, touches ?? Infinity, thrown ?? Infinity), bounce: path.marks.find((m) => m.on === 'turf')?.t ?? Infinity,
     home: home && home.t, green: film.green[seat] ?? 1, leap: film.legs[seat]!.leap, masters: film.masters[teamOf(seat)],
   });
+  // Whoever still lies on the floor after a dive has to let it go.
+  return found && s.at + found.u < standsAgain(film, seat, s.at) + PUSHES_OFF ? null : found;
 }
+
+/** Seconds after the hit of a dive at which they stand again, and in which somebody can go for the next ball from there. */
+const STANDS_AGAIN = 1.5;
+const PUSHES_OFF = 0.34;
+/** From when on player `who` stands on their feet again after the last dive that they made before film time `t`. Long ago when they made none. */
+export const standsAgain = (film: Film, who: number, t = Infinity): number =>
+  (film.strokes.findLast((s) => s.hitter === who && s.contact.dive > 0 && s.at < t)?.at ?? -Infinity) + STANDS_AGAIN;
 
 /** Metres from where it touches the fence within which a ball that dies there hasn't gone anywhere. */
 const THERE = 1.5;

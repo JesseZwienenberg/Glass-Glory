@@ -12,6 +12,8 @@ export interface Dive {
   to: P2;
   /** 1 for a racket in the right hand, -1 for one in the left. */
   hand: 1 | -1;
+  /** Metres from the ball to the glass, the fence or the net, along that way. */
+  room: number;
 }
 
 /** Metres from the hips to the ball: at the hit, when they lie still, and where they get up (`DIVES.gap` in contact.ts). And how far the ball is to the side of the racket at the hit. */
@@ -82,6 +84,10 @@ export interface Plunging {
   /** From 0 to 1: how much of the body does this, and of the legs. And how much the racket is at the ball. */
   much: number; legs: number; hits: number;
   hips: number;
+  /** How far the hips are ahead of where they go (`slides`), because this body is shorter or longer than that from the racket to the hips. */
+  ahead: number;
+  /** How much further than at the hit they are. */
+  goes: number;
   /** How far the hips and the chest lean over, how far the body rolls around its own length to the side of the free hand, and how far the head does. */
   pelvis: number; chest: number; rolls: number; nods: number;
   /** The hand with the racket, which way that points and how flat it lies, and the free hand. */
@@ -112,11 +118,14 @@ function framesFor(y: number): Frame[] {
     [lands + 0.11, LIES - 0.01, 1.55, 1.44, 0.1, 0.45, -0.16, 0.06, 0.9, 0.1, 0, 1, 1, 0.3, 0.04, 0.62, 0.14, 0.26, -0.77, 2.2, -1.45, -0.14, 0.13, -0.79, 2.25, -1.5],
     [ON_FLOOR, LIES, 1.53, 1.32, 0, 0.35, -0.33, 0.06, 0.7, 0.3, 0, 1, 1, 0.28, 0.04, 0.5, 0.15, 0.09, -0.79, 2.1, -1.5, -0.15, 0.09, -0.79, 2.1, -1.5],
     [0.8, 0.31, 1.2, 0.95, -0.03, 0.3, -0.32, 0.06, 0.58, 0.3, 0, 1, 1, 0.26, 0.04, 0.5, 0.14, 0.09, -0.72, 1.7, -1.3, -0.14, 0.09, -0.72, 1.7, -1.3],
-    [1.04, 0.47, 0.85, 0.72, -0.05, 0.2, -0.34, 0.34, 0.42, 0.15, -0.45, 0.8, 0.4, 0.17, 0.5, 0.1, 0.15, 0.1, -0.12, 0.1, 0.3, -0.13, 0.11, -0.66, 1.2, -0.9],
+    [0.93, 0.4, 1, 0.83, -0.04, 0.25, -0.33, 0.14, 0.5, 0.22, -0.3, 0.9, 0.75, 0.22, 0.2, 0.3, 0.15, 0.13, -0.5, 1.3, -0.5, -0.14, 0.1, -0.69, 1.45, -1.1],
+    [1.06, 0.47, 0.85, 0.72, -0.05, 0.2, -0.34, 0.34, 0.42, 0.15, -0.45, 0.8, 0.4, 0.17, 0.5, 0.1, 0.15, 0.1, -0.12, 0.1, 0.3, -0.13, 0.11, -0.66, 1.2, -0.9],
     [1.28, 0.68, 0.5, 0.46, 0, 0.12, -0.36, 0.78, 0.2, 0.05, 0.1, 0.95, 0, 0.2, 0.74, 0, 0.16, 0.1, -0.12, 0.05, 0.25, -0.14, 0.14, -0.64, 0.95, -0.3],
     [1.55, 0.86, 0.2, 0.26, 0, 0.05, -0.28, 1, 0.1, 0.3, 0.75, 0.5, 0, 0.22, 1, 0.06, 0.17, 0.1, -0.14, 0.05, 0.2, -0.17, 0.1, -0.5, 0.4, 0.2],
   ];
 }
+/** Metres from the hand to the middle of the racket. */
+const SWEET = 0.27;
 /** How high the hips are of somebody who lies on their front. */
 const LIES = 0.16;
 
@@ -135,8 +144,13 @@ function along(f: readonly Frame[], i: number, n: number, u: number): number {
   return (2 * k3 - 3 * k2 + 1) * p[n]! + (k3 - 2 * k2 + k) * long * at(i) + (3 * k2 - 2 * k3) * q[n]! + (k3 - k2) * long * at(i + 1);
 }
 
-/** The body `u` seconds after the hit of a ball that was `y` metres high, or nothing when none of it is to be seen. `far` is how far the hips are from where that was, along the way of the dive, and `s` how large the body is. */
-export function plunging(y: number, u: number, far: number, s: number): Plunging | null {
+/** How large somebody is, as in `figure.ts`, and how far it is from the shoulder to the middle of the racket with a straight arm, and from the hips to the shoulders. */
+interface Body { s: number; arm: number; back: number }
+/** Metres of the racket beyond its middle, and a little more, that stay free of a wall. */
+const TIP = 0.19;
+
+/** The body `u` seconds after the hit of a ball that was `y` metres high, or nothing when none of it is to be seen. `far` is how far the hips are from where that was, along the way of the dive. */
+export function plunging({ room }: Dive, y: number, u: number, far: number, { s, arm, back }: Body): Plunging | null {
   if (u <= SEEN.from || u >= SEEN.to) return null;
   const f = framesFor(y / s);
   let i = 0;
@@ -146,9 +160,19 @@ export function plunging(y: number, u: number, far: number, s: number): Plunging
   const at = (n: number): P3 => ({ x: v(n) * s, y: v(n + 1) * s, z: (v(n + 2) - moved) * s });
   const foot = (n: number): Ankle => ({ ...at(n), roll: v(n + 3), knee: v(n + 4) });
   const off = landsAt(y / s) - FLIES;
+  const shoulder = back * Math.cos(f[2]![3]!) + f[2]![1]! * s;
+  const longer = Math.sqrt(Math.max(0.1, arm ** 2 - (y - shoulder) ** 2)) + back - FAR.hits;
+  const ahead = -longer * smooth((u - SEEN.from) / -SEEN.from) * (1 - smooth(u / 0.45));
+  const [r, d] = [at(6), { x: v(9), y: v(10), z: v(11) }];
+  r.z -= ahead;
+  // Before a wall they pull the racket in after the hit, and hold it beside their head.
+  const over = (far + ahead + r.z + (SWEET * s * d.z) / Math.hypot(d.x, d.y, d.z) - (room - TIP)) * smooth(u / 0.1);
+  const pulls = over < -0.1 ? 0 : over > 0.1 ? over : (over + 0.1) ** 2 / 0.4;
+  r.z -= pulls;
+  r.x -= 0.5 * pulls;
   return {
     much: smooth((u - SEEN.from) / (off - SEEN.from)) * (1 - smooth((u - 1.34) / (SEEN.to - 1.34))), legs: smooth((u - off + 0.07) / 0.15) * (1 - smooth((u - 1.24) / 0.2)),
-    hits: smooth(1.5 - Math.abs(u) / 0.05), hips: v(1) * s, pelvis: v(2), chest: v(3), rolls: v(4), nods: v(5), r: at(6), d: { x: v(9), y: v(10), z: v(11) }, flat: v(12), l: at(13), feet: [foot(16), foot(21)],
+    hits: smooth(1.5 - Math.abs(u) / 0.05), hips: v(1) * s, ahead, goes: slides(y, u) + FAR.hits, pelvis: v(2), chest: v(3), rolls: v(4), nods: v(5), r, d, flat: v(12), l: at(13), feet: [foot(16), foot(21)],
   };
 }
 
@@ -157,7 +181,7 @@ const STANDS = { from: 0.6, to: 1.34 } as const;
 /** Where the feet are then, for `feet.ts`: it takes over from there. */
 export function diveSteps(d: Dive, at: P3, u: number, s: number): [Dancing, Dancing] | null {
   if (u < STANDS.from || u > STANDS.to) return null;
-  const [near, last] = [framesFor(at.y / s), 1.04];
+  const [near, last] = [framesFor(at.y / s), 1.06];
   const i = near.findIndex((f) => f[0] === last);
   const yaw = Math.atan2(d.to.x, d.to.z);
   const free = { x: d.to.z * d.hand, z: -d.to.x * d.hand };
