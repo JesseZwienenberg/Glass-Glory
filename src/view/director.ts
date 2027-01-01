@@ -1611,7 +1611,7 @@ export class Director {
   /** How far a low camera has swung aside after a ball into the side fence, in degrees. */
   private swung = 0;
 
-  /** From 0 to 1: the high five is over, and they are walking to the next point or to the bench. */
+  /** From 0 to 1: the high five is over, and they are walking to the next point or off the court. */
   private parting(f: Film): number {
     return f.next ? smooth((this.t - fiveOf(f)!.at - 0.35) / 0.9) : 0;
   }

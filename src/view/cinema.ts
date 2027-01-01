@@ -10,7 +10,7 @@ import type { Moment } from '../match/replay.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Shot } from './camera.ts';
 import { fiveOf } from './five.ts';
-import { BENCH, clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
+import { clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
 import { diveOf, standsAt } from './troupe.ts';
 
 export type Camera = (t: number, out: Shot) => void;
@@ -109,15 +109,6 @@ function aimAt(eye: P3, p: P3): Aim {
 }
 /** Whether the net is in between. */
 const netted = (eye: P3, p: P3): boolean => eye.z * p.z < 0 && mix(eye.y, p.y, eye.z / (eye.z - p.z)) < NET;
-/** Whether one of the benches beside the court stands in front of their legs, for a camera beside the court. */
-function benched(eye: P3, p: P3): boolean {
-  const k = (Math.sign(eye.x) * BENCH.x - eye.x) / (p.x - eye.x);
-  return k > 0 && k < 1 && mix(eye.y, LEGS, k) < SEAT && Math.abs(Math.abs(mix(eye.z, p.z, k)) - BENCH.z) < BENCH_LONG;
-}
-/** How high a bench is, half of how long it is, with a hand to spare, and how low on them a camera wants to see. In metres. */
-const SEAT = 0.55;
-const BENCH_LONG = 1.4;
-const LEGS = 0.1;
 /** The same direction, the short way round from another one. */
 const unwound = (yaw: number, was: number): number => yaw - Math.round((yaw - was) / (2 * Math.PI)) * 2 * Math.PI;
 
@@ -127,7 +118,7 @@ const OFF = [5, 6.4] as const;
 const FLOOR = [HALF_WIDTH + 0.9, 11.2] as const;
 /** For a ball on the court it stands that far from it, when it is on the court itself. */
 const OFF_IN = [4.6, 6.5, 8.5] as const;
-/** And beside the court that far from the middle, in front of the glass of the courts next door, and up to so far from the net: past that there are benches. */
+/** And beside the court that far from the middle, in front of the glass of the courts next door, and up to so far from the net. */
 const AISLE = [6.4, 7.2] as const;
 const ALONG = 6.5;
 /** It rather stands this far from them than closer or further away, in metres, and looks across the court rather than along it: from so many degrees on that counts. */
@@ -198,7 +189,7 @@ function follow(film: Film, s: Stroke, aspect: number, { outside, plain }: Momen
       was = Number.isNaN(was) ? yaw : unwound(yaw, was);
       lo = Math.min(lo, was);
       hi = Math.max(hi, was);
-      bad += (hides(people, own ? hitter : -1, p, to) + Math.max(0, (beside ? NEAREST : 3.2) - away) * 3 + (!outside && netted(p, to) ? 1 : 0) + (beside && benched(p, to) ? 1.5 : 0)) / n;
+      bad += (hides(people, own ? hitter : -1, p, to) + Math.max(0, (beside ? NEAREST : 3.2) - away) * 3 + (!outside && netted(p, to) ? 1 : 0)) / n;
     }
     bad += deg(hi - lo) / 40;
     const [dx, dz] = [p.x - hit.x, p.z - hit.z];

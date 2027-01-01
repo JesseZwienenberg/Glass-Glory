@@ -73,6 +73,11 @@ test.each(Object.entries(VENUES))('%s', (_, build) => {
   expect(small.filter((a) => !a.end).flatMap((a) => ends.filter((b) => b.near.intersectsBox(a.near)).map((b) => `${say(a.piece)} and ${say(b.piece)}`)), 'loses a part').toEqual([]);
 
   const all = parts.flatMap(({ pieces }) => pieces);
+
+  // No benches there in reality (Jesse), and it is where people run. What is higher is a lamp on its arm.
+  const beside = new THREE.Box3(new THREE.Vector3(5.3, 0.1, -8.5), new THREE.Vector3(9, 1.5, 8.5));
+  const other = new THREE.Box3(new THREE.Vector3(-9, 0.1, -8.5), new THREE.Vector3(-5.3, 1.5, 8.5));
+  expect(all.filter(({ box }) => box.max.y < 3 && (beside.intersectsBox(box) || other.intersectsBox(box))).map(say), 'stands beside the court').toEqual([]);
   const ray = new THREE.Ray();
   const hit = new THREE.Vector3();
   for (const { x, y, z, turn, seat } of sat.all as Watcher[]) {

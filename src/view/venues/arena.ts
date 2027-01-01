@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, canvasTexture } from '../court.ts';
 import { shared, world } from '../fx.ts';
 import { brand, shapeOf, type Brand } from './brands.ts';
-import { barBetween, benches, floor, halos, onlyDirect, people, Place, Props, sign, turfTexture, type Turf } from './kit.ts';
+import { barBetween, floor, halos, onlyDirect, people, Place, Props, sign, turfTexture, type Turf } from './kit.ts';
 import { stands, type Block } from './stands.ts';
 import type { Venue } from './venue.ts';
 
@@ -41,8 +41,8 @@ export interface Arena {
   /** On the floor: in the corner next to our glass, and beside the court on our side of the net and on theirs. */
   names: { corner: Brand; side: readonly [Brand, Brand]; ink?: string };
   cars: readonly [string, string];
-  /** Seats for the players, and the sides of their benches. */
-  chairs: readonly [string, string];
+  /** The seats for the players. */
+  chairs: string;
   posts: string;
   gates: string;
   glass: string;
@@ -257,7 +257,7 @@ export function arena(a: Arena): Venue {
     if (z > 0) label.rotation.y = Math.PI;
     place.put(label);
   }
-  const [chair, arm] = [a.chairs[0], new THREE.Color(a.chairs[0]).multiplyScalar(0.66)];
+  const [chair, arm] = [a.chairs, new THREE.Color(a.chairs).multiplyScalar(0.66)];
   for (const z of [-3.6, 3.6]) {
     lit.box(-12.38, 0.065, z, 0.72, 0.13, 2.5, '#0c0d11');
     lit.of('cloth', () => lit.box(-12.35, 0.3, z, 0.85, 0.34, 2.6, chair).box(-12.72, 0.66, z, 0.2, 0.62, 2.6, chair).box(-12.35, 0.5, z - 1.25, 0.8, 0.24, 0.16, arm).box(-12.35, 0.5, z + 1.25, 0.8, 0.24, 0.16, arm));
@@ -267,7 +267,6 @@ export function arena(a: Arena): Venue {
     for (const t of [0.4, 2.5, 4.6]) lit.bar([x, 1.3, z], [x + 0.55 * Math.cos(t), 0, z + 0.55 * Math.sin(t)], 0.045, '#17181d');
     lit.add(new THREE.BoxGeometry(0.3, 0.32, 0.85).rotateY(Math.atan2(x, z)).translate(x, 1.5, z), '#17181d');
   }
-  benches(lit, ...a.chairs);
   // The high chair beside the net, on four legs that stand wide. It makes way for a camera on that side.
   const [cx, up] = [-12.2, 1.86];
   const legs = [-1, 1].flatMap((s) => [
@@ -283,7 +282,6 @@ export function arena(a: Arena): Venue {
   // On the floor, readable for our own camera, whatever end we are at: they turn along with us, as does the long board at the foot of our glass.
   const front = new THREE.Group();
   const { ink = '#ffffff' } = a.names;
-  // The first stands past the end of the benches, or they would lie on top of it.
   for (const [id, x, z, w, along] of [[a.names.corner, 6.25, 10.05, 1.5, false], [a.names.side[0], 6.7, 3.4, 2.6, true], [a.names.side[1], 6.7, -4.2, 2.6, true]] as const) {
     const m = sign(w, w * 0.24, (c, cw, ch) => brand(c, id, cw / 2, ch / 2, cw, ch * 0.94, ink, a.floor.glow[1]), 0.86, 512);
     m.geometry.rotateX(-Math.PI / 2);

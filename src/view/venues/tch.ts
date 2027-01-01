@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { box, canvasTexture } from '../court.ts';
 import { world } from '../fx.ts';
 import { shaded } from '../lamplight.ts';
-import { benches, dice, lettering, onlyDirect, people, Place, Props, sign, turfTexture } from './kit.ts';
+import { dice, lettering, onlyDirect, people, Place, Props, sign, turfTexture } from './kit.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
@@ -142,7 +142,6 @@ export function tch(): Venue {
   const more = dice(77);
   for (const [x, z, tall] of [[-12.5, 19, 12], [-16, 27, 13], [-8, 29, 11], [-1.5, 31, 13], [5, 29.5, 12], [12.5, 28, 13], [16.5, 19.5, 11], [22, 26, 12], [-22, 17, 12], [-26, 28, 12], [28, 14, 12]] as const) lit.whole(() => tree(lit, x, z, tall, more));
   lit.box(-6.3, 3.6, 15.4, 0.08, 7.2, 0.08, '#eceae4').box(-5.6, 6.55, 15.4, 1.4, 0.3, 0.03, '#b8402f').box(-5.6, 6.25, 15.4, 1.4, 0.3, 0.03, '#f3efe4').box(-5.6, 5.95, 15.4, 1.4, 0.3, 0.03, '#2a4f8f');
-  benches(lit, '#8a6a48', '#2a2b2d');
 
   // A light mast, two globes on poles, and the goal on the field next door.
   lit.box(7.2, 4.6, -11.6, 0.16, 9.2, 0.16, '#b9bcbd').box(7.2, 9.1, -11.4, 1.5, 0.22, 0.5, '#8d9192');

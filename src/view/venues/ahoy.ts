@@ -107,7 +107,7 @@ export const ahoy = (): Venue => arena({
   ads: [{ id: 'cupra' }, { id: 'heineken', foot: '#10185e' }, { id: 'audemars' }],
   names: { corner: 'dentons', side: ['cupra', 'decathlon'] },
   cars: ['#3f5a4c', '#aeb9c4'],
-  chairs: ['#1f3fae', '#0d1020'],
+  chairs: '#1f3fae',
   posts: '#1b2f9c',
   gates: '#1b2f9c',
   glass: '#a9cdf5',
