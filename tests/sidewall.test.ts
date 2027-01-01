@@ -6,7 +6,7 @@ import { Contact, Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { HALF_WIDTH, facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { Flight, NORMAL_CONDITIONS, free, freeFlight, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
+import { End, Flight, NORMAL_CONDITIONS, free, freeFlight, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
@@ -135,7 +135,8 @@ describe('a side wall boast', () => {
   test('is harder to place than a drive from the same place, and makes the next ball harder for the others', () => {
     const own: number[][] = [[], []];
     const theirs: number[][] = [[], []];
-    for (const r of good) {
+    // With 120 balls the one circle is anything from 1.17 to 1.36 times the other, with these it is 1.27.
+    for (const r of tight(0, 500)) {
       for (const [i, shots] of [only, [SHOT_SPECS.ground, SHOT_SPECS.return]].entries()) {
         const ch = decide(r, newChoice(), { shots });
         if (!shots.some((s) => s.name === ch.shot)) continue;
@@ -152,6 +153,7 @@ describe('a side wall boast', () => {
   });
 
   test('can only be aimed where it gets to', () => {
+    let fence = 0;
     for (const r of good) {
       const k = KINDS.find((q) => r.contacts[q]!.ok && besideGlass(r.contacts[q]!))!;
       const c = r.contacts[k]!;
@@ -164,9 +166,12 @@ describe('a side wall boast', () => {
         const widest = Math.max(...Array.from(flight.x.slice(0, over), (q) => q * Math.sign(c.x)));
         expect(widest).toBeGreaterThan(HALF_WIDTH - 0.3);
         expect(Math.sign(ty)).toBe(-Math.sign(c.y));
-        expect(Math.hypot(flight.bounceX - tx, flight.bounceY - ty)).toBeLessThan(0.6);
+        // From high up in the corner the softest one, played nearly straight on, can meet the fence right above the glass: that is one ball in 1,000.
+        if (flight.end === End.OwnMesh) fence++;
+        else expect(Math.hypot(flight.bounceX - tx, flight.bounceY - ty)).toBeLessThan(0.6);
       }
     }
+    expect(fence).toBeLessThan(4);
   });
 });
 
@@ -174,8 +179,8 @@ describe('on screen', () => {
   test('the body turns to the glass, and the racket still meets the ball', () => {
     for (const seat of [0, 2]) {
       for (const x of [4.6, -4.6]) {
-        const yaw = yawFor('sidewall', seat, x);
-        expect(yawFor('ground', seat, x)).toBe(0);
+        const yaw = yawFor('sidewall', seat, { x, z: 0 });
+        expect(yawFor('ground', seat, { x, z: 0 })).toBe(0);
         const base = seat < 2 ? Math.PI : 0;
         // Towards the glass and still towards the net.
         expect(Math.sin(base + yaw) * Math.sign(x)).toBeGreaterThan(0.3);

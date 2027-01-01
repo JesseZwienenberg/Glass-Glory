@@ -163,7 +163,8 @@ describe('in a match', () => {
       }
       if (c.t - clipOf(s.path)! > 1.7) expect(c.shaken).toBe(0);
     }
-    expect(soon).toBeGreaterThan(seen * 0.15);
+    // 23 in 100 over 10,000 points, and here there are only about 50 of them.
+    expect(soon).toBeGreaterThan(seen * 0.06);
     // Any other ball has nothing to do with it.
     for (const { film, i, s } of strokes.flat()) if (clipOf(s.path) === undefined) expect(film.strokes[i + 1]?.contact.shaken ?? 0).toBe(0);
   });

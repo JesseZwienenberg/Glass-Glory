@@ -2,14 +2,13 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { AS_USUAL, BACK, COVER, DASH, HOLDS, RUSH, SOONER, dashedAt, HUNTS, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, STAYS, TOGETHER, coverSpot, goesFor, hasCalled, heldLine, homeOf, hunterOf, lineAfter, lineDepth, spotX, waitFor, type Called, type Line, type Shout } from './formation.ts';
+import { AS_USUAL, BACK, COVER, DASH, HOLDS, RUSH, SOONER, dashedAt, rushedAt, HUNTS, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, STAYS, TOGETHER, coverSpot, goesFor, hasCalled, heldLine, homeOf, hunterOf, lineAfter, lineDepth, spotX, waitFor, type Called, type Line, type Shout } from './formation.ts';
 import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, lightOf, sprint, FOOTWORK, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
 import { rhythmOf } from './signature.ts';
 import {
   SHOT_SPECS,
-  dropsFrom,
   flightTime,
   gauge,
   isLob,
@@ -23,7 +22,7 @@ import {
   spreadFactor,
   spreadOf,
   strays,
-  strokeOf,
+  strokeAt,
   type Spread,
   type Stroke,
   WORN,
@@ -668,7 +667,7 @@ export class Rally {
     // 2. The stroke, with the error this player makes on this ball.
     const strokeSeed = hash(this.seed, this.strokes, 1);
     rng.reseed(strokeSeed);
-    strokeOf(seat.skills, ch, stroke, dropsFrom(c));
+    strokeAt(seat.skills, ch, c, stroke);
     // One draw for both: a soft ball that comes up goes long as well.
     const luck = c.rise > 0 || c.pressed > 0 ? rng.gauss() : 0;
     const ty = ch.ty + dir * strays(c, stroke, luck);
@@ -1644,7 +1643,7 @@ export class Rally {
     const near = dashedAt(this.ctx.rules, green);
     return [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && (
       (c.comfort >= (this.ctx.rules >= Rules.Eager && Math.abs(c.y) < SOONER.near ? SOONER.comfort : DASH.comfort) && Math.abs(c.y) <= near) ||
-      (this.linesUp(c) && c.comfort >= RUSH.comfort && Math.abs(c.y) <= RUSH.further - RUSH.fewer * green)));
+      (this.linesUp(c) && c.comfort >= RUSH.comfort && Math.abs(c.y) <= rushedAt(this.ctx.rules, green))));
   }
   /** Whether this is a smash that everybody sees coming for so long that one of them always runs in for it: see `RUSH`. */
   private linesUp(c: Contact): boolean {
