@@ -173,6 +173,11 @@ export function dangerOf(t: Take | null): string {
 
 /** How often a shot has to land in before the game puts it ready. */
 const FAIRLY_SURE = 0.7;
+/**
+ * From this many metres wide, as one standard deviation, a lob out of the air lands anywhere, and then the plain volley stands ready, also when they can volley that one at ease. It was the other way around, so a hard ball low at the feet had a lob
+ * ready with a ring over the whole court (Jesse: "some volleys had the spread of the entire field, and then when I did them, they were kind of looking like lobs instead of volleys").
+ */
+const ANYWHERE = 1.6;
 
 /** What stands ready: with `time` for it and no further than `far` from the net a smash that can win the point goes before anything calmer. The better my own `eye`, the more it goes by what wins, and otherwise by the `order` of the list. */
 export const STANDS = { time: 0.3, far: 6, eye: 1, order: 0.02 };
@@ -218,9 +223,9 @@ export function startChoice(r: Rally, contacts: readonly Contact[] = r.contacts)
   // The ones that come to mind first are looked at first, because it takes a while to see whether somebody gets to a ball at ease.
   for (const { ch, sure } of all.sort((a, b) => b.worth - a.worth)) {
     if (sure) return ch;
-    const { flight, chanceIn, weak } = previewShot(r, ch);
+    const { flight, chanceIn, weak, ellipse } = previewShot(r, ch);
     const good = chanceIn - weak;
-    if (good <= most || dangerOf(takenBy(r, ch, flight))) continue;
+    if (good <= most || (ch.shot === 'lob' && c.kind === Kind.Volley && ellipse.long > ANYWHERE) || dangerOf(takenBy(r, ch, flight))) continue;
     if (good >= FAIRLY_SURE) return ch;
     [safest, most] = [ch, good];
   }

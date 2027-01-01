@@ -38,7 +38,8 @@ describe('a volley from halfway up the court', () => {
   });
 
   test('is what it was close to the net, at the height of the shoulder, for a slow ball and off the glass', () => {
-    const [now, then] = [context(0), context(0, 1, Rules.Pinned)];
+    // Since `Rules.Surer` any difficult ball goes up a bit for a level 0: see `calm.test.ts`.
+    const [now, then] = [context(0, 1, Rules.Bolts), context(0, 1, Rules.Pinned)];
     for (const [depth, z, speed, kind, more] of [
       [2.5, 0.5, 14, Kind.Volley, {}],
       [EARNED.near, 0.5, 14, Kind.Volley, {}],

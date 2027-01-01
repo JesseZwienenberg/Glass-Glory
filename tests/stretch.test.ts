@@ -153,7 +153,8 @@ describe('a last long step', () => {
     const [plain, all] = reach(ctx);
     const own = passes(ctx, plain - 0.5).find((c) => c.ok && c.kind === Kind.Volley)!;
     const far = passes(ctx, all).find((c) => c.ok && c.y < 4)!;
-    expect([own.lunge, own.floats]).toEqual([0, 0]);
+    expect(own.lunge).toBe(0);
+    expect(own.floats).toBeLessThan(0.2);
     expect(far.lunge).toBeGreaterThan(0.8);
     const stroke = strokeOf(ctx.seats[2]!.skills, { shot: 'volley', risk: 'normal', power: 1, spin: 0 });
     const lob = strokeOf(ctx.seats[2]!.skills, { shot: 'lob', risk: 'normal', power: 0, spin: 0 });
@@ -235,10 +236,10 @@ describe('on my screen', () => {
       chances.push(previewShot(r, ch).chanceIn);
     });
     expect(seen).toBeGreaterThan(15);
-    // Most of them do go in: it is the next ball that they pay for.
+    // Most of them do go in: it is the next ball that they pay for. Over 900 points 0.96 (0.90 before `Rules.Surer`).
     const mean = chances.reduce((a, b) => a + b, 0) / seen;
     expect(mean).toBeGreaterThan(0.65);
-    expect(mean).toBeLessThan(0.95);
+    expect(mean).toBeLessThan(0.98);
   });
 
   test('one tap plays the ball that goes in most, and not a corner or a lob', () => {

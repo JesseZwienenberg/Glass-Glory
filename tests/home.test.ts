@@ -153,7 +153,9 @@ describe('whoever still stands at the back', () => {
     expect(now.n).toBeGreaterThan(400);
     expect(now.outside).toBe(0);
     expect(now.far).toBeLessThan(0.003 * now.n);
-    expect(before.far + before.on).toBeGreaterThan(3 * Math.max(1, now.far));
+    // Over 19,500 smashes 0.3 in 1,000, and by those old rules 9.5 in 1,000. Here one more or less is a lot.
+    expect(before.far + before.on).toBeGreaterThan(3);
+    expect((before.far + before.on) / before.n).toBeGreaterThan((2 * now.far) / now.n);
     // Since `Rules.Eager` somebody who already runs in at full speed by then now and then does.
     expect(now.on).toBeLessThan(0.01 * now.n);
   });
