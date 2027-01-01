@@ -252,8 +252,9 @@ describe('what the net and the fence stop, they also stop in the picture', () =>
       if (y * y1 < 0 && Math.abs(x) < HALF_WIDTH && z < netHeight(x)) found.net = true;
       const [far, far1] = [Math.abs(x) - HALF_WIDTH, Math.abs(x1) - HALF_WIDTH];
       // Only from the outside in, and over the top or right under the top of the gate it may be a few centimetres off, because the engine takes larger steps than this.
+      // Behind the back glass there is no fence beside them any more: a ball that rolls on out there passes that line freely.
       const fits = [0.05, 0].some((off) => pastFence(Math.abs(y), Math.max(z, z1) + off));
-      if (far > 0 && far1 <= 0 && (!fits || (Math.abs(y) < 0.04 && z < 0.9))) found.fence = true;
+      if (far > 0 && far1 <= 0 && Math.abs(y) < HALF_LENGTH && (!fits || (Math.abs(y) < 0.04 && z < 0.9))) found.fence = true;
       [x, y, z] = [x1, y1, z1];
     }
     return found;
