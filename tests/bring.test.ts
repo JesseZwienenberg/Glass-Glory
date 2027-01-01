@@ -144,7 +144,8 @@ describe('who brings the ball', () => {
   });
 
   test('sets off for where it goes in the end, also when the camera moves before the point is over', () => {
-    const f = bouncedBack[0]!;
+    // Not every one of them is fetched, as above.
+    const f = bouncedBack.find((q) => pauseAfter(q)!.bring)!;
     const { path } = f.strokes.at(-1)!;
     const { then } = path;
     const pause = pauseAfter(f)!;
