@@ -8,9 +8,19 @@ const NEAR = 40;
 
 export interface Tap { at: number; x: number; y: number; on: unknown }
 
-/** Whether this tap was meant for what was here before. */
-export const strayed = (last: Tap | null, now: Tap): boolean =>
-  last !== null && now.on !== last.on && now.at - last.at < QUICK && Math.hypot(now.x - last.x, now.y - last.y) < NEAR;
+/** Something that goes dark first makes people tap again: for so long after the tap, and after what comes next is there. */
+const DARK = 2500;
+const LOOKS = 900;
+let cut = -Infinity;
+/** What a tap put an end to through the dark is over now. */
+export const cameOut = (): void => {
+  cut = performance.now();
+};
+
+/** Whether this tap was meant for what was here before. `out`: when something came out of the dark. */
+export const strayed = (last: Tap | null, now: Tap, out = -Infinity): boolean =>
+  last !== null && now.on !== last.on && Math.hypot(now.x - last.x, now.y - last.y) < NEAR
+  && (now.at - last.at < QUICK || (out > last.at && now.at - last.at < DARK && now.at - out < LOOKS));
 
 /** Milliseconds in which nobody can have seen what has just come up. */
 const RISING = 350;
@@ -77,7 +87,7 @@ const slides = (e: Event): boolean => e.target instanceof HTMLInputElement && e.
 export function guardTaps(): void {
   manyFingers();
   addEventListener('pointerdown', (e) => {
-    echo = strayed(last, { at: e.timeStamp, x: e.clientX, y: e.clientY, on: e.target instanceof Element ? e.target.closest('button, a, label, input') ?? e.target : null });
+    echo = strayed(last, { at: e.timeStamp, x: e.clientX, y: e.clientY, on: e.target instanceof Element ? e.target.closest('button, a, label, input') ?? e.target : null }, cut);
   }, { capture: true });
   for (const kind of ['touchstart', 'mousedown'] as const) {
     addEventListener(kind, (e) => {
@@ -88,7 +98,7 @@ export function guardTaps(): void {
     // Keys and screen readers have no place on the screen, and choose what they press.
     if (e.detail === 0 || !(e.target instanceof Element)) return;
     const now: Tap = { at: e.timeStamp, x: e.clientX, y: e.clientY, on: e.target.closest('button, a, label, input') ?? e.target };
-    if (twice(e) || strayed(last, now) || (unseen(now.at, risen) && e.target.closest('.panel'))) {
+    if (twice(e) || strayed(last, now, cut) || (unseen(now.at, risen) && e.target.closest('.panel'))) {
       e.stopPropagation();
       e.preventDefault();
     } else last = now;

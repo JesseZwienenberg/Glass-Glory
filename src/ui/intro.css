@@ -76,6 +76,12 @@
 .in-club .in-strap li { background: #fbf7ec; color: #23262f; text-transform: none; letter-spacing: 0; }
 .in-club .in-photo p { text-transform: none; }
 
+/* A small phone: both pairs have to fit, also below a long title. */
+@media (max-height: 620px) {
+  .in-pair { width: min(62%, 36vh); }
+  .in-board { gap: 6px; padding: 12px 0 52px; }
+}
+
 /* --- A wide window: names bottom left, the pairs beside each other --- */
 .wide .in-ident { top: 56%; }
 .wide .in-lower { left: 48px; bottom: 11%; width: 380px; transform: none; animation-name: intro-open-left; }

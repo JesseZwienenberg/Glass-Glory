@@ -116,6 +116,12 @@ describe('before a match', () => {
     }
   });
 
+  test('a pair that walks in is named as it walks, from left to right', () => {
+    introduce(setup, [], director, then);
+    asked!.on.take(0, [3, 2]);
+    expect(intro.value!.walkers.value).toEqual([3, 2]);
+  });
+
   test('the match starts once: when it is over, or when I skip it', () => {
     introduce(setup, [], director, then);
     const { skip } = intro.value!;

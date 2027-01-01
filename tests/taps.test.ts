@@ -17,3 +17,13 @@ test('a thumb that was running does not press a button that comes up under it', 
   expect(unseen(1500, 1000)).toBe(false);
   expect(unseen(1500, -Infinity)).toBe(false);
 });
+
+test('whoever taps again because the picture is still dark does not press what comes out of it', () => {
+  const skip = tap(0, 'Skip');
+  expect(strayed(skip, tap(1000, 'Next point'), 600)).toBe(true);
+  // Somewhere else, or after a good look, it is meant.
+  expect(strayed(skip, tap(1000, 'Play', 500), 600)).toBe(false);
+  expect(strayed(skip, tap(1600, 'Next point'), 600)).toBe(false);
+  // What ended by itself has no tap to go with it.
+  expect(strayed(skip, tap(20600, 'Next point'), 20000)).toBe(false);
+});

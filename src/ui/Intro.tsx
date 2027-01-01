@@ -45,7 +45,7 @@ function Words({ clip, take }: { clip: Clip; take: Take }) {
       </div>
     );
     case 'board': return <Board clip={clip} take={take} />;
-    case 'walk': return <Names clip={clip} seats={[2 * take.pair!, 2 * take.pair! + 1]} />;
+    case 'walk': return <Names clip={clip} seats={clip.walkers.value} />;
     case 'face':
     case 'warms': return <Names clip={clip} seats={[take.seat!]} />;
     case 'photo': return <Photo clip={clip} />;

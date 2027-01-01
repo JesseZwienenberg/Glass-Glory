@@ -11,6 +11,7 @@ import type { Portrait } from '../view/opening/opening.ts';
 import { isWoman, type Look } from '../view/figure.ts';
 import { callThem, knownBy } from './people.ts';
 import { settings } from './settings.ts';
+import { cameOut } from './taps.ts';
 
 export interface Clip {
   /** On an arena of the tour, and not at a club. */
@@ -27,6 +28,8 @@ export interface Clip {
   /** Which one is on now, and -1 before the first one. */
   at: ReadonlySignal<number>;
   portraits: ReadonlySignal<readonly [Portrait, Portrait] | null>;
+  /** Who walks in now, from left to right. */
+  walkers: ReadonlySignal<readonly number[]>;
   /** So many photos have been taken. */
   flashes: ReadonlySignal<number>;
   skip: () => void;
@@ -60,7 +63,7 @@ export function introduce(setup: MatchSetup, looks: readonly Look[], director: D
   const names = people.map((p) => called[p.id]!);
   const nations = people.map((p) => knownBy(p.id)?.nation);
   const women = looks.filter(isWoman).length;
-  const [at, portraits, flashes] = [signal(-1), signal<Clip['portraits']['value']>(null), signal(0)];
+  const [at, portraits, flashes, walkers] = [signal(-1), signal<Clip['portraits']['value']>(null), signal(0), signal<readonly number[]>([])];
   /** Somebody in the stands came for one of them: with a flag, if there is one, and otherwise with a name on a banner. "You" is no name. */
   const order = [0, 1, 2, 3].map((i) => (i + seed) % 4);
   const fan = order.find((i) => nations[i]) ?? order.find((i) => names[i] !== 'You')!;
@@ -70,6 +73,7 @@ export function introduce(setup: MatchSetup, looks: readonly Look[], director: D
     gone = true;
     intro.value = null;
     leave = () => {};
+    cameOut();
     return true;
   };
   leave = () => void ends();
@@ -81,11 +85,12 @@ export function introduce(setup: MatchSetup, looks: readonly Look[], director: D
   };
   intro.value = {
     tour, place: court.name, badge: title ?? (tour ? roundFor(seed) : 'Friendly match'), kind: women === 0 ? 'Men’s' : women === looks.length ? 'Women’s' : 'Mixed',
-    names, nations, takes, at, portraits, flashes, skip: goOn,
+    names, nations, takes, at, portraits, flashes, walkers, skip: goOn,
   };
   director.open({ takes, tour, event: court.name.toUpperCase(), flag: nations[fan] ?? null, cheers: names[fan]!.toUpperCase() }, {
-    take: (i) => {
+    take: (i, seats) => {
       if (gone) return;
+      walkers.value = seats;
       at.value = i;
       const { sight } = takes[i]!;
       if (!tour) return;

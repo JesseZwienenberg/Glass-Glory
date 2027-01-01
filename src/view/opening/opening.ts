@@ -29,8 +29,8 @@ export interface Showing {
 /** `seats`: who stands left in it, and who right. */
 export interface Portrait { picture: HTMLCanvasElement; seats: readonly [number, number] }
 export interface Cues {
-  /** This take starts. */
-  take: (i: number) => void;
+  /** This take starts. `walkers`: who walks in, from left to right. */
+  take: (i: number, walkers: readonly number[]) => void;
   /** The pictures of both pairs, for the board. */
   portraits: (pairs: readonly [Portrait, Portrait]) => void;
   /** Somebody takes a photo. */
@@ -142,7 +142,8 @@ export class Opening {
       this.t = 0;
       this.starts = true;
       this.flashed = false;
-      this.on.take(this.i);
+      const { sight, pair, flip } = takes[this.i]!;
+      this.on.take(this.i, sight === 'walk' ? this.beside(pair!, flip) : []);
     } else if (next && !this.done) {
       this.done = true;
       this.on.end();
@@ -198,6 +199,11 @@ export class Opening {
     camera.far = FAR;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+  }
+
+  /** The picture lies down, so it shows less from top to bottom. */
+  private get lies(): boolean {
+    return this.stage.aspect() > SQUARE;
   }
 
   /** Nothing of the court is in the picture. */
@@ -272,7 +278,8 @@ export class Opening {
     flower.rotation.set(0.16 * (1 - lands) * s, s * spins * (1 - smooth(k / 0.8)) + 0.12 * Math.sin(this.clock * 1.1), (1 - near) * 1.7 * s);
     flower.scale.setScalar(mix(1, 0.74, lands));
     this.bright = smooth(k / 0.08);
-    this.shoot(view([0, 0, 8], [0, 0, 0], 3.3), view([0, 0, 7.6], [0, 0, 0], 3.3), k, 0);
+    const wide = this.lies ? 4.3 : 3.3;
+    this.shoot(view([0, 0, 8], [0, 0, 0], wide), view([0, 0, 7.6], [0, 0, 0], wide), k, 0);
   }
 
   private filmPlace({ way, flip, long }: Take): void {
@@ -370,7 +377,7 @@ export class Opening {
       // Backwards in front of them, from low, and with a look up at the name.
       [view([0, 1.5, TUNNEL + 3.4], [0, 1.5, from], 2.9), view([0, 1.45, TUNNEL + 4.4], [0, 1.45, from + WALKS * long], 2.5)],
       [view([s * 0.9, 0.55, TUNNEL + 2.9], [0, 1.75, from], 3.1), view([s * 0.5, 0.7, TUNNEL + 3.9], [0, 1.4, from + WALKS * long], 2.5)],
-      [view([s * 0.5, 2.3, TUNNEL + 4.2], [0, 2.9, TUNNEL - 2.2], 3.1), view([s * 0.2, 1.6, TUNNEL + 4.4], [0, 1.45, from + WALKS * long], 2.6)],
+      [this.lies ? view([s * 0.5, 2, TUNNEL + 4.2], [0, 2.05, TUNNEL - 2.2], 4.6) : view([s * 0.5, 2.3, TUNNEL + 4.2], [0, 2.9, TUNNEL - 2.2], 3.1), view([s * 0.2, 1.6, TUNNEL + 4.4], [0, 1.45, from + WALKS * long], 2.6)],
     ] as const)[way]!;
     this.shoot(a, b, smooth(0.5 + (k - 0.5) * 0.9), 1.6);
     const seats = this.beside(pair!, flip);
@@ -496,8 +503,8 @@ export class Opening {
     const s = flip ? -1 : 1;
     const k = this.t / long;
     const [a, b] = ([
-      // Over the shoulder of one of them, and from the side along the net.
-      [view([s * 2.9, 1.95, 3.7], [s * 1.55, 1.25, -0.4], 2.5), view([s * 2.6, 1.85, 3.5], [s * 1.6, 1.25, -0.4], 2.2)],
+      // Between the two of them, and from the side along the net.
+      [view([s * 1.9, 1.95, 3.9], [s * 1.6, 1.25, -0.4], 2.7), view([s * 1.72, 1.85, 3.7], [s * 1.62, 1.25, -0.4], 2.4)],
       [view([-s * 2.6, 1.3, 2], [s * 1.6, 1.3, 0], 2.7), view([-s * 2.1, 1.4, 1.6], [s * 1.6, 1.3, 0], 2.3)],
     ] as const)[way]!;
     this.shoot(a, b, k, 1.6);
