@@ -1004,6 +1004,17 @@ One line each: what was chosen, and why.
 - **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
 - **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
 
+## The arenas of Premier Padel (1 January)
+
+- **Twelve new arenas follow Jesse's pictures, and fifteen are our own idea** (1 January, Jesse: "For all tournaments without a photo, just try to think of what it would probably look like"). For those we looked up where they are played: an ice rink in Bordeaux, the Plaza Mayor in Valladolid, a desert club near the pyramids for NewGiza. For Abu Dhabi, Durban and Riyadh we found no place, so they are made up entirely.
+- **Rotterdam Ahoy is now called "Rotterdam P2"** in the list, like the other tournaments. It is the same court with the same id, so whoever chose it keeps it.
+- **The sponsors in an arena are those on its picture; the others have the sponsors of the whole tour**: a made-up local sponsor would look wrong. Names of players and logos of television channels stay out.
+- **All arenas come from one builder**: Jesse asked not to put too much effort into it, and a fault repaired once is now repaired in all of them.
+- **A list to choose from, instead of a button that goes to the next court**: with 32 of them that would take 31 taps.
+- **Only six arenas are in the open air**: Cancún, Italy, Mexico, NewGiza, Paris and Valladolid. Brussels has a tent, and that counts as a roof: no wind and no rain.
+- **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
+- **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.
+
 ## The spin of a boast (1 January)
 
 - **Only a smash with topspin uses it** (`LENT`, `Rules.Lent`), not a víbora, a bandeja or a rulo: Jesse asked for the kick, and a shot with slice would have to stop that spin first.
