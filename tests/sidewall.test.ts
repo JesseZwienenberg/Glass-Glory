@@ -175,8 +175,8 @@ describe('on screen', () => {
   test('the body turns to the glass, and the racket still meets the ball', () => {
     for (const seat of [0, 2]) {
       for (const x of [4.6, -4.6]) {
-        const yaw = yawFor('sidewall', seat, x);
-        expect(yawFor('ground', seat, x)).toBe(0);
+        const yaw = yawFor('sidewall', seat, { x, z: 0 });
+        expect(yawFor('ground', seat, { x, z: 0 })).toBe(0);
         const base = seat < 2 ? Math.PI : 0;
         // Towards the glass and still towards the net.
         expect(Math.sin(base + yaw) * Math.sign(x)).toBeGreaterThan(0.3);
