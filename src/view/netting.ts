@@ -64,8 +64,8 @@ export function offNet(p: THREE.Vector3, radius: number, dent: Dent | null): voi
   p.z *= room / away;
 }
 
-/** How much higher a ball has to be to lie on an edge that it is `up` above and `past` beside. */
-const over = (up: number, past: number, radius: number): number => Math.max(0, Math.sqrt(Math.max(0, radius * radius - past * past)) - up);
+/** How much higher a ball has to be to lie on an edge that it is `up` above and `past` beside: nothing for one that is nowhere near it. */
+const over = (up: number, past: number, radius: number): number => (Math.abs(past) >= radius ? 0 : Math.max(0, Math.sqrt(radius * radius - past * past) - up));
 
 /** Bends the sheet of `netSheet`. Returns whether it hangs still again. */
 export function bend(sheet: THREE.BufferGeometry, dent: Dent | null): boolean {

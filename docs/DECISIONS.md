@@ -1332,3 +1332,4 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **The runner who goes in before the smash stays** (Jesse, 31 December: "Always at least one of the players should walk up"): only the one at the back does something else now.
 - **A last-ditch block comes back 2 times in 3 and wins 15 points in 100**: it is an effort and no way out, and a good smash has to stay worth hitting.
 - **In the picture they only run when they could just make it at a sprint**: the run is a hope then, and otherwise it is what Jesse saw and didn't believe.
+- **Only the new blocks fail that often** (`Rules.Sturdy`, found by the test of `Rules.Blocks`): the ones that players could already make were right as they were, and Jesse asked for more of them, not for worse ones.
