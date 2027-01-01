@@ -83,6 +83,9 @@ describe('finding somebody', () => {
     mine.value = [own(1, { first: 'Anna', last: 'Nepberg' }), own(2, { first: 'Nepomuk', last: 'Anders' }), own(3, { first: 'Hans', last: 'Kanep' })];
     expect(peopleIn('own', { query: 'nep', level: 5 }).list).toEqual(['own-2', 'own-1', 'own-3']);
     expect(peopleIn('own', { query: 'anna nep', level: 5 }).list).toEqual(['own-1']);
+    // Only the letter can be seen, so that is what counts first.
+    mine.value = [own(1, { first: 'Anna', last: 'Schijnman' }), own(2, { first: 'Anna', last: 'Nepberg', rating: 8 })];
+    expect(peopleIn('own', { query: 'anna n', level: 5 }).list).toEqual(['own-2', 'own-1']);
   });
 
   test('puts men next to men, and people of a level next to that level', () => {
