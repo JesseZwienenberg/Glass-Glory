@@ -194,7 +194,7 @@ type Part = (typeof GIVES)[number];
 /** How far each of them has to go for that, for each of the `ways`, in metres. */
 type Gives = Record<Part, number[]>;
 /** That for one moment: as it counts now, and as it was worked out last, `seen` tells when that was. */
-interface Room { is: Gives; to: Gives; seen: number }
+interface Room { is: Gives; to: Gives; by: number[]; seen: number }
 
 /** Metres that stay free between the ball and a body, how thick that is, and how large the head of the racket is. */
 const FREE = 0.025;
@@ -270,31 +270,46 @@ const GOES = { r: 0.1, l: 0.1, trunk: 0.24 } as const;
 const PASSED = 0.15;
 /** How quickly they change their mind. */
 const LEARNS = 28;
+/** A trunk is heavy: it sets off and stops softly, this quickly, and once it is `leans` metres aside it doesn't go over to the other side any more. That would take longer than the ball does, and the hips would jump. */
+const HEAVY = { quick: 19, leans: 0.03 } as const;
 
+/** Brings every number of `is` to where it has to be, without a jolt. `by`: how fast each of them goes now. */
+function heavily(is: number[], by: number[], to: (i: number) => number, dt: number): void {
+  const e = Math.exp(-HEAVY.quick * dt);
+  for (let i = 0; i < is.length; i++) {
+    const off = is[i]! - to(i);
+    const go = (by[i]! + HEAVY.quick * off) * dt;
+    is[i] = to(i) + e * (off + go);
+    by[i] = e * (by[i]! - HEAVY.quick * go);
+  }
+}
+const none = (): { which: number; is: number[]; by: number[] } => ({ which: -1, is: [0, 0, 0, 0], by: [0, 0, 0, 0] });
 /** Everything of a body that is going aside for a ball right now. */
 export class Aways {
   /** For moments of `EVERY` seconds. */
   readonly rooms = new Map<number, Room>();
-  private readonly way: Record<Part, { which: number; is: number[] }> = { r: { which: -1, is: [0, 0, 0, 0] }, l: { which: -1, is: [0, 0, 0, 0] }, trunk: { which: -1, is: [0, 0, 0, 0] } };
+  private readonly way: Record<Part, { which: number; is: number[]; by: number[] }> = { r: none(), l: none(), trunk: none() };
   /** Which way the ball flies, in the scene. */
   readonly flies = new THREE.Vector3(0, 0, 1);
 
   clear(): void {
     this.rooms.clear();
-    for (const part of GIVES) Object.assign(this.way[part], { which: -1, is: [0, 0, 0, 0] });
+    for (const part of GIVES) Object.assign(this.way[part], none());
   }
 
   /** What was found for a moment. */
   add(n: number, to: Gives, seen: number): void {
-    this.rooms.set(n, { is: this.rooms.get(n)?.is ?? { r: [...to.r], l: [...to.l], trunk: [...to.trunk] }, to, seen });
+    const was = this.rooms.get(n);
+    this.rooms.set(n, { is: was?.is ?? { r: [...to.r], l: [...to.l], trunk: [...to.trunk] }, to, by: was?.by ?? [0, 0, 0, 0], seen });
   }
 
   /** The next picture. */
   goOn(t: number, dt: number, every: number): void {
     const k = 1 - Math.exp(-LEARNS * dt);
-    for (const [n, { is, to }] of this.rooms) {
+    for (const [n, { is, to, by }] of this.rooms) {
       if (n * every < t - GOES.trunk * 1.2) this.rooms.delete(n);
-      else for (const part of GIVES) is[part].forEach((v, i) => (is[part][i] = v + (to[part][i]! - v) * k));
+      else for (const part of ['r', 'l'] as const) is[part].forEach((v, i) => (is[part][i] = v + (to[part][i]! - v) * k));
+      heavily(is.trunk, by, (i) => to.trunk[i]!, dt);
     }
     for (const part of GIVES) {
       // One way for all of the moments: what helps for one of them can be in the way for the next.
@@ -308,11 +323,30 @@ export class Aways {
         if (most > 0 && costs < least) [least, which] = [costs, i];
       }
       if (which >= 0) {
-        if (way.which < 0) way.is.fill(0)[which] = 1;
-        way.which = which;
+        if (way.which < 0) {
+          way.by.fill(0);
+          way.is.fill(0)[which] = 1;
+        }
+        if (part !== 'trunk' || way.which < 0 || this.much(part, way.which, t, every) < HEAVY.leans) way.which = which;
       } else if (!this.rooms.size) way.which = -1;
-      if (way.which >= 0) way.is.forEach((v, i) => (way.is[i] = v + ((i === way.which ? 1 : 0) - v) * k));
+      if (way.which < 0) continue;
+      const to = (i: number): number => (i === way.which ? 1 : 0);
+      if (part === 'trunk') heavily(way.is, way.by, to, dt);
+      else way.is.forEach((v, i) => (way.is[i] = v + (to(i) - v) * k));
     }
+  }
+
+  /** How far that part goes at `t` on one of the ways. */
+  private much(part: Part, i: number, t: number, every: number): number {
+    let most = 0;
+    for (const [n, { is }] of this.rooms) most = Math.max(most, Math.min(MOST_ASIDE[part], is[part][i]!) * smooth(1.15 - Math.abs(n * every - t) / GOES[part]));
+    return most;
+  }
+
+  /** How far the trunk leans to the side at `t`. */
+  leans(t: number, every: number): number {
+    const { which, is } = this.way.trunk;
+    return which < 0 ? 0 : is[2]! * this.much('trunk', 2, t, every) - is[3]! * this.much('trunk', 3, t, every);
   }
 
   /** How far that part is aside at `t`. `flies` is the way of the ball seen from the body. */
@@ -321,10 +355,7 @@ export class Aways {
     if (this.way[part].which < 0) return out;
     waysOf(flies, this.flies.z < 0).forEach((way, i) => {
       const k = this.way[part].is[i]!;
-      if (k < 1e-3) return;
-      let most = 0;
-      for (const [n, { is }] of this.rooms) most = Math.max(most, Math.min(MOST_ASIDE[part], is[part][i]!) * smooth(1.15 - Math.abs(n * every - t) / GOES[part]));
-      out.addScaledVector(way, most * k);
+      if (k >= 1e-3) out.addScaledVector(way, this.much(part, i, t, every) * k);
     });
     return out;
   }

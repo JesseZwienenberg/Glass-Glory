@@ -188,6 +188,8 @@ export const Rules = {
   Bullet: 76,
   /** One of the pair also runs in for a smash from further back when good players below the very top hit it, as they did at level 0. See `RUSH`. */
   Everywhere: 77,
+  /** Whoever runs out of the court after a ball runs harder than anywhere on it: see `OUT_THERE` in `movement.ts`. */
+  Sprints: 78,
   /**
    * Somebody who sees that a ball is just too far for a last long step throws themselves at it now and then, and whoever has flair hits a low one between their legs with their face to the net:
    * see `DIVES` and `FRONT` in `contact.ts`.
