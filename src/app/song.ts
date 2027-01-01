@@ -22,35 +22,45 @@ export async function loadSong(): Promise<void> {
 }
 
 /** Whether this browser can play it. */
-const plays = (url: string): Promise<boolean> => new Promise((done) => {
-  const a = new Audio();
-  a.preload = 'metadata';
-  a.onloadedmetadata = () => done(a.duration > 0);
-  a.onerror = () => done(false);
-  a.src = url;
-});
+async function plays(f: File): Promise<boolean> {
+  const url = URL.createObjectURL(f);
+  const good = await new Promise<boolean>((done) => {
+    const a = new Audio();
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => done(a.duration > 0);
+    a.onerror = () => done(false);
+    a.src = url;
+  });
+  URL.revokeObjectURL(url);
+  if (!good || !f.type.startsWith('video/')) return good;
+  // A film may have no sound at all, and only says so when somebody takes the sound out.
+  return new OfflineAudioContext(1, 1, 8000).decodeAudioData(await f.arrayBuffer()).then(() => true, () => false);
+}
 
 /**
  * - `large`: more than `MOST`.
  * - `strange`: not music that this browser knows.
- * - `refused`: it plays until the page closes, because the phone doesn't keep it.
+ * - `refused`: it plays until the page closes, because there is no room to keep it. The one from before comes back then.
+ * - `passed`: I have picked something else in the meantime.
  */
-export type Answer = 'kept' | 'large' | 'strange' | 'refused';
+export type Answer = 'kept' | 'large' | 'strange' | 'refused' | 'passed';
+/** So many times I have picked or removed one: only the last time counts. */
+let picked = 0;
 
 export async function keepSong(f: File): Promise<Answer> {
+  const mine = ++picked;
   if (f.size > MOST * 1e6) return 'large';
-  const url = URL.createObjectURL(f);
-  const good = await plays(url);
-  URL.revokeObjectURL(url);
+  const good = await plays(f);
+  if (mine !== picked) return 'passed';
   if (!good) return 'strange';
   const s: Song = { name: f.name.replace(/\.\w{2,4}$/, ''), type: f.type, bytes: await f.arrayBuffer() };
-  // The last one that I picked counts, also when another window picked one too.
-  await drop(KEY);
+  if (mine !== picked) return 'passed';
   show(s);
   return (await put(KEY, s)) === 'kept' ? 'kept' : 'refused';
 }
 
 export async function forgetSong(): Promise<void> {
+  picked++;
   show(null);
   await drop(KEY);
 }

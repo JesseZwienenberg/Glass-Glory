@@ -78,7 +78,9 @@
 
 /* A small phone: both pairs have to fit, also below a long title. */
 @media (max-width: 340px) {
-  .in-pair .in-strap li { font-size: 21px; }
+  .in-pair .in-strap li { font-size: 20px; gap: 6px; }
+  .in-pair0 .in-strap li:nth-child(2) { margin-left: 24px; }
+  .in-pair1 .in-strap li:nth-child(2) { margin-right: 24px; }
 }
 @media (max-height: 620px) {
   .in-pair { width: min(62%, 36vh); }
