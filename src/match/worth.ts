@@ -16,6 +16,8 @@ export interface Worth {
   /** What it is mostly about, for the line that goes with it. */
   about: 'rally' | 'save' | 'trick' | 'finish';
   saves: number;
+  /** The part of the value that doesn't come from how it ended: a long rally, saves, a trick. */
+  rally: number;
 }
 
 export const WATCH = 3;
@@ -83,5 +85,5 @@ export function worthOf(film: Film, tricks: boolean): Worth {
   const best = [...saves, ...(trick > first ? [trick] : [])];
   let from = Math.max(first, Math.min(n - LEAST, ...best.map((i) => i - 1)));
   while (from < n - LEAST && over!.at - strokes[from]!.at > SECONDS) from++;
-  return { value: parts.finish ? total : total * GIVEN, from: Math.max(0, from), about, saves: saves.length };
+  return { value: parts.finish ? total : total * GIVEN, from: Math.max(0, from), about, saves: saves.length, rally: parts.rally + parts.save + parts.trick };
 }

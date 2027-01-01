@@ -1044,6 +1044,9 @@ One line each: what was chosen, and why.
 - **The umpire waits until the commentator has finished**, and a new serve ends whatever still had to be said: the match never waits for a voice.
 - **A call that had to wait is only said when that score is still on the board**: in a match with points that play themselves the board sometimes goes on first.
 - **The commentator never says that a lob is good when it is hit**: at level 0 one in four of those was smashed away at once. Smashes get a word half the time and have the most lines, because there are about 50 in a match at level 0.
+- **"¡Se marcha!", "¡Qué puntazo!" and "¡Sin piedad!" are said more than any other line** (Jesse, 1 January: what commentators "say quite a lot"): for a ball that goes out, for a point with a long rally, saves or a trick in it whoever wins it (`EPIC`), and for a smash of 120 km/h or more that is gone (`HARD`). Beginners don't hit that hard, so there nobody hears the last one.
+- **"Chiquita" is only said when it has won that pair the net** (Jesse, 1 January: not "every other point"): at their next ball both stand within 4.5 m of the net, which they didn't before, and the others don't any more. That is once or twice in a hundred points, instead of a word at three out of ten chiquitas.
+- **The Spanish umpire says "cero", not "nada"** (Jesse, 1 January).
 
 ## Fewer mistakes on difficult balls (1 January)
 

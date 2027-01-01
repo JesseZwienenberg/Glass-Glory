@@ -5,6 +5,9 @@ import { CLIPS } from '../src/audio/voices/clips.ts';
 import { COMMENTATOR, Commentator } from '../src/match/commentary.ts';
 import { UMPIRE, marcador } from '../src/match/marcador.ts';
 import { addPoint, newScore, type Format, type Score } from '../src/sim/score.ts';
+import { teamOf } from '../src/sim/court.ts';
+import type { Film } from '../src/match/film.ts';
+import { worthOf } from '../src/match/worth.ts';
 import { films } from './helpers.ts';
 
 const after = (points: string, format?: Format): string => marcador([...points].reduce<Score>((s, p) => addPoint(s, p === 'a' ? 0 : 1), newScore(undefined, format))).join(' ');
@@ -13,12 +16,12 @@ const SETS = 'a'.repeat(24) + 'b'.repeat(24);
 describe('the score in Spanish', () => {
   test('gives the server first', () => {
     expect(after('')).toBe('');
-    expect(after('a')).toBe('Quince, nada.');
-    expect(after('b')).toBe('Nada, quince.');
+    expect(after('a')).toBe('Quince, cero.');
+    expect(after('b')).toBe('Cero, quince.');
     expect(after('ab')).toBe('Quince iguales.');
     expect(after('ababab')).toBe('Punto de oro.');
     // The second game is served by the other pair.
-    expect(after('aaaab')).toBe('Quince, nada.');
+    expect(after('aaaab')).toBe('Quince, cero.');
   });
 
   test('counts games and sets', () => {
@@ -100,6 +103,63 @@ describe('the commentator', () => {
   });
 });
 
+describe('what commentators say all the time', () => {
+  const said = new Map<string, Film[]>();
+  const c = new Commentator();
+  let n = 0;
+  for (const film of films(0)) {
+    const line = c.end(film);
+    said.set(line, [...(said.get(line) ?? []), film]);
+    if (++n === 400) break;
+  }
+
+  test('¡Se marcha! is for a ball that goes out, and for nothing else', () => {
+    expect(said.get('¡Se marcha!')!.length).toBeGreaterThan(5);
+    for (const film of said.get('¡Se marcha!')!) expect(film.over!.reason).toBe('out');
+  });
+
+  test('¡Qué puntazo! is for a point with something in it, and never for a mistake', () => {
+    expect(said.get('¡Qué puntazo!')!.length).toBeGreaterThan(5);
+    for (const film of said.get('¡Qué puntazo!')!) {
+      expect(worthOf(film, true).rally).toBeGreaterThan(4);
+      expect(film.over!.winner).toBe(teamOf(film.strokes.at(-1)!.hitter));
+    }
+  });
+
+  test('¡Sin piedad! is for a smash at full speed that nobody gets', () => {
+    expect(said.get('¡Sin piedad!')!.length).toBeGreaterThan(3);
+    for (const film of said.get('¡Sin piedad!')!) {
+      const s = film.strokes.at(-1)!;
+      expect(['smash', 'kick']).toContain(s.shot);
+      expect(s.speed * 3.6).toBeGreaterThan(119);
+      expect(film.over!.winner).toBe(teamOf(s.hitter));
+    }
+  });
+});
+
+test('a chiquita only gets a word once it has won that pair the net', () => {
+  const c = new Commentator(() => 0);
+  let [chiquitas, words, points] = [0, 0, 0];
+  for (const film of films(3)) {
+    film.strokes.forEach((s, i) => {
+      if (s.shot === 'chiquita') chiquitas++;
+      if (!/chiquita/i.test(c.hit(s) ?? '')) return;
+      words++;
+      const team = teamOf(s.hitter);
+      const farthest = (at: typeof s, t: number): number => Math.max(...at.before.filter((_, seat) => teamOf(seat) === t).map((b) => Math.abs(b.y)));
+      const it = film.strokes[i - 2]!;
+      expect(it.shot).toBe('chiquita');
+      expect(teamOf(it.hitter)).toBe(team);
+      expect(farthest(it, team)).toBeGreaterThanOrEqual(4.5);
+      expect(farthest(s, team)).toBeLessThan(4.5);
+      expect(farthest(s, 1 - team)).toBeGreaterThanOrEqual(4.5);
+    });
+    if (++points === 400) break;
+  }
+  expect(words).toBeGreaterThan(3);
+  expect(words).toBeLessThan(chiquitas / 5);
+});
+
 describe('who speaks when', () => {
   let said: [number, number][];
   let talk: typeof import('../src/audio/talk.ts');
@@ -160,10 +220,10 @@ describe('who speaks when', () => {
     let board = 1;
     talk.exclaim('¡Punto!');
     talk.call(['Juego.'], () => board === 1);
-    talk.call(['Quince, nada.'], () => board === 2);
+    talk.call(['Quince, cero.'], () => board === 2);
     board = 2;
     vi.advanceTimersByTime(9000);
-    expect(said).toEqual([clip('commentator', '¡Punto!'), clip('umpire', 'Quince, nada.')]);
+    expect(said).toEqual([clip('commentator', '¡Punto!'), clip('umpire', 'Quince, cero.')]);
   });
 
   test('what had to wait until the next point is not said any more', () => {
