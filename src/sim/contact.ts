@@ -160,9 +160,9 @@ export const LEGS = {
 /**
  * And between the legs with the face to the net, for whoever likes to show off (`Legs.fronts`): a ball that comes at their feet, out of the air or right off the turf, between `low` and `high` metres up. They stand over it, `reach` metres
  * from it at the most, and the racket comes from behind them. So there has to be room, `net`, `glass` and `side` metres of it, it may not come faster than `fast` metres per second, it is no more than `past` metres behind where they
- * stood when it was hit, and they need `time` seconds after they have read it. Nobody does it with a ball that they can play at ease: with another way that is better than `enough` there is none.
+ * stood when it was hit, they need `time` seconds after they have read it, and they are there `stands` seconds before the ball: both feet have to come down. Nobody does it with a ball that they can play at ease: with another way that is better than `enough` there is none.
  */
-export const FRONT = { reach: 0.5, low: 0.2, high: 0.52, net: 1.5, glass: 1, side: 0.5, past: 0.5, fast: 14, time: 0.3, worth: 0.5, enough: 0.45 };
+export const FRONT = { reach: 0.5, low: 0.2, high: 0.52, net: 1.5, glass: 1, side: 0.5, past: 0.5, fast: 14, time: 0.3, stands: 0.1, worth: 0.5, enough: 0.45 };
 /**
  * A ball that comes off the wire goes its own way, and nobody knows which way until it does. What it is off by then an arm corrects without
  * thinking, up to `blink` metres. For more they first have to see it, and for what is further than the racket reaches from where it should have come (`arm`)
@@ -834,7 +834,7 @@ export function findContacts(
       depth - body.y * back < FRONT.past && time > FRONT.time && Math.hypot(f.vx[i]!, f.vy[i]!, f.vz[i]!) < FRONT.fast
     ) {
       const late = Math.min(seen, f.t[i]! - (trail ? reachedAt(trail, body, legs, x, y, FRONT.reach) : timeToReach(body, legs, x, y, FRONT.reach)) - hold);
-      const score = late <= 0 ? 0 : FRONT.worth * spare(Kind.Front, late);
+      const score = late <= FRONT.stands ? 0 : FRONT.worth * spare(Kind.Front, late);
       if (score > bestScore[Kind.Front]!) {
         bestScore[Kind.Front] = score;
         bestIndex[Kind.Front] = i;

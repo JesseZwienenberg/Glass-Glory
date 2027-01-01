@@ -11,6 +11,8 @@ const WIDE = 0.55;
 const OUT = 0.05;
 const SWINGS = 13;
 const CALMS = 5;
+/** How fast a ball would go that hits the net as hard as a racket that is tapped into it, in metres per second. */
+export const TAPPED = 8;
 /** After this many seconds it hangs still. */
 export const STILL = 1.2;
 

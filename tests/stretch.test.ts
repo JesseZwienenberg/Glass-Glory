@@ -64,6 +64,9 @@ function points(rating: number, count: number, each: (r: Rally, c: Contact, film
   });
 }
 
+/** A last long step, and not a dive: those are in `thrown.test.ts`. */
+const steps = (c: Contact): boolean => c.lunge > 0 && !(c.dive > 0);
+
 describe('a last long step', () => {
   test('gets everybody to a ball that is a little further, and good players the furthest', () => {
     const [best, weak] = [legsOf(plainPlayer('a', 0).attributes), legsOf(plainPlayer('a', 8).attributes)];
@@ -92,7 +95,7 @@ describe('a last long step', () => {
     let seen = 0;
     let could = 0;
     points(0, 180, (r) => {
-      if (!r.contacts.some((c) => c.ok && c.lunge > 0)) return;
+      if (!r.contacts.some((c) => c.ok && steps(c))) return;
       seen++;
       const { legs } = r.ctx.seats[r.hitter]!;
       const b = r.bodies[r.hitter]!;
@@ -224,7 +227,7 @@ describe('on my screen', () => {
     const chances: number[] = [];
     let seen = 0;
     points(0, 180, (r, c) => {
-      if (!(c.lunge > 0) || seen > 20) return;
+      if (!steps(c) || seen > 20) return;
       seen++;
       expect(feelOf(c)).toBe('At full stretch');
       const ch = decide(r, newChoice());
@@ -254,13 +257,13 @@ describe('on my screen', () => {
   });
 
   test.each([false, true])('the racket is on the ball with one foot far ahead and the hips low, and no foot glides (left-handers: %s)', (left) => {
-    const films = points(0, 200, () => {}).filter((f) => f.strokes.some((s) => s.contact.lunge > 0)).slice(0, 12);
+    const films = points(0, 200, () => {}).filter((f) => f.strokes.some((s) => steps(s.contact))).slice(0, 12);
     expect(films.length).toBe(12);
     const troupe = new Troupe();
     troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [left, left, left, left], () => ({ group: new THREE.Group(), leave() {} }));
     for (const f of films) {
       f.left.fill(left);
-      const s = f.strokes.find((x) => x.contact.lunge > 0)!;
+      const s = f.strokes.find((x) => steps(x.contact))!;
       const { figure, puppet } = troupe.actors[s.hitter]!;
       const bone = (b: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(figure.bones[b]!.matrixWorld);
       const sweet = (): THREE.Vector3 => new THREE.Vector3(0, figure.dims.sweet, 0).applyMatrix4(figure.bones[B.racket]!.matrixWorld);

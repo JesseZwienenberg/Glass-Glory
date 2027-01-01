@@ -582,6 +582,8 @@ export function estimateTwice(r: Rally, ch: Choice): number {
 }
 
 const shotNoise = new Float64Array(SHOTS.length);
+/** How many shots that is drawn for. The front tweener is the last one and isn't weighed against any other, and with a draw for it everybody would decide differently in every older point. */
+const MISJUDGED = SHOTS.indexOf('front');
 
 /**
  * What it costs to wait for a ball that the wire of the fence may hold, for every bit of chance that it does. By the time somebody plays it
@@ -750,7 +752,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   const hope = manner ? mostOf(manner, hot) : 0;
   // A misjudgement is about a shot, a moment or a spot. Drawing it per option would favour the
   // shots with the most options.
-  for (let i = 0; i < shotNoise.length; i++) shotNoise[i] = noise * 0.9 * rng.tri();
+  for (let i = 0; i < MISJUDGED; i++) shotNoise[i] = noise * 0.9 * rng.tri();
   const sees = mind.sight + (SHARP.sight - mind.sight) * sharp;
   topValue.fill(-9);
   const only = habit?.risk && POWER_OF[habit.risk.name];

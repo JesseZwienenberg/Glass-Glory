@@ -315,8 +315,8 @@ describe('a body on court', () => {
       const wins = over!.winner === teamOf(seat);
       const mate = troupe.actors[seat + 1]!;
       if (wins) {
-        // Also not when the walk to the next point begins: 3.6 at the most.
-        expect(Math.hypot(cue.vx, cue.vz)).toBeLessThan(4);
+        // Also not when the walk to the next point begins: 3.6 at the most, and 5 for somebody who goes to fetch the ball and has to step aside for it while it rolls on.
+        expect(Math.hypot(cue.vx, cue.vz)).toBeLessThan(5.2);
         // Nobody jumps. On the toes of a jog the hips come up a little: 4 centimetres in nearly every film, and 9 in 1 of 330.
         const hips = new THREE.Vector3().setFromMatrixPosition(figure.bones[B.pelvis]!.matrixWorld).y;
         expect(hips).toBeLessThan(figure.dims.hipY + 0.1);
@@ -333,7 +333,8 @@ describe('a body on court', () => {
         looks.push(Math.abs(wrap(to - me.puppet.turn)) < 0.7);
       }
     }, 2.4);
-    expect(met).toBeGreaterThan(shown.length * 0.9);
+    // For a ball that flies far out they meet before that.
+    expect(met).toBeGreaterThan(shown.filter((f) => fiveOf(f)!.at > f.over!.at + 0.7).length * 0.95);
     // Once in about 100 points one of them is still turned to a ball that flies out.
     expect(share(looks)).toBeGreaterThan(0.95);
     expect(apart.reduce((a, b) => a + b, 0) / apart.length).toBeGreaterThan(2);

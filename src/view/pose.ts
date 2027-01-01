@@ -16,6 +16,7 @@ import { ACTS, type Act } from './manner.ts';
 import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, stanceFor, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt } from './five.ts';
 import { chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
+import { TAPPED, giveAt } from './netting.ts';
 import { baseYaw, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
 import { LASTS, goingOf, momentOf, muchOf, paceOf, startOf, type Going, type Landing, type Moment } from './take.ts';
@@ -171,6 +172,9 @@ const JUMPED = 1;
 /** How far the tip of a racket is from the hand, in times the way to its middle, and metres that it stays away from the net before that. */
 const TIP = 1.75;
 const NET_ROOM = 0.08;
+/** Seconds after that tap until the racket is surely out of the net, and metres between the net and the middle of a racket that lies against it. */
+const OUT_OF_NET = 0.5;
+const IN_FRONT = 0.065;
 type Ease = (q: number) => number;
 /** From one pose to the next: into the ball the hand speeds up and the racket whips through after it, then both run out. The hand first, then the racket. */
 interface Pace { usual: Ease; hit: readonly [Ease, Ease]; out: readonly [Ease, Ease]; round?: number }
@@ -1416,6 +1420,21 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const by = NET_ROOM - room;
     const back = by > NET_ROOM ? by : by < -NET_ROOM ? 0 : (by + NET_ROOM) ** 2 / (4 * NET_ROOM);
     const [x, z] = toLocal(0, side * back * smooth((taps.t - t - 0.03) / 0.12));
+    j.handR.x += x;
+    j.handR.z += z;
+  }
+  // And after it they don't push it on through the net when they come running: no further than that gives.
+  const tapped = a.swings.find((s) => s.kind === 'tap' && t >= s.t && t < s.t + OUT_OF_NET);
+  if (tapped) {
+    const side = Math.sign(tapped.at.z);
+    const dent = { x: tapped.at.x, y: tapped.at.y, speed: TAPPED, side, age: t - tapped.t };
+    let back = 0;
+    for (const far of [1, TIP]) {
+      const p = tmp.a.copy(j.handR).addScaledVector(j.dir, D.sweet * far);
+      const [x, z] = toWorld(p.x, p.z);
+      back = Math.max(back, IN_FRONT + (giveAt(dent, x + a.x, p.y) - z - a.z) * side);
+    }
+    const [x, z] = toLocal(0, side * back * smooth((t - tapped.t) / 0.05) * (1 - smooth((t - tapped.t - OUT_OF_NET + 0.1) / 0.1)));
     j.handR.x += x;
     j.handR.z += z;
   }

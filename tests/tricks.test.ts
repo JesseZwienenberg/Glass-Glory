@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { finishOf, type Film } from '../src/match/film.ts';
 import { endingOf } from '../src/match/story.ts';
 import { Session, newSave } from '../src/match/session.ts';
-import { Restraint, TRICK_TEXT, trickFor, tricksFor, type Occasion, type Trick } from '../src/match/tricks.ts';
+import { Restraint, TRICK_TEXT, realTrick, trickFor, tricksFor, type Occasion, type Trick } from '../src/match/tricks.ts';
 import { Kind } from '../src/sim/contact.ts';
 import type { MatchSetup } from '../src/sim/match.ts';
 import { flairIn, makePlayer } from '../src/sim/players.ts';
@@ -34,7 +34,7 @@ const everybody = (seed: number, change: (p: SimPlayer) => SimPlayer): MatchSetu
 const magician = (p: SimPlayer): SimPlayer => makePlayer({ id: p.id, name: p.name, rating: 6.5, side: p.side, traits: ['flair'] });
 const shows = Array.from({ length: 12 }, (_, i) => i + 1).map((seed) => films(everybody(seed, magician)));
 /** What is only for show. A ball between the legs is a shot of its own: see `legs.test.ts`. */
-const tricksIn = (f: Film): Trick[] => f.strokes.flatMap((s) => (s.shot === 'tweener' ? [] : s.trick ?? []));
+const tricksIn = (f: Film): Trick[] => f.strokes.flatMap((s) => (realTrick(s.shot, s.contact) ? [] : s.trick ?? []));
 
 describe('who shows off', () => {
   test('whoever is known for it always has flair, and nobody else without a touch far above the rest', () => {
@@ -84,7 +84,7 @@ describe('when they show off', () => {
     for (const f of shows.flat()) {
       expect(tricksIn(f).length).toBeLessThan(2);
       const last = f.strokes.at(-1)!;
-      if (last.trick && last.shot !== 'tweener' && last.hitter < 2) expect(f.over!.winner).toBe(0);
+      if (last.trick && !realTrick(last.shot, last.contact) && last.hitter < 2) expect(f.over!.winner).toBe(0);
     }
     expect(shows.flat().some((f) => tricksIn(f).length)).toBe(true);
   });

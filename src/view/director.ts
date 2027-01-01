@@ -23,7 +23,7 @@ import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
 import { Guide, type Marks } from './guide.ts';
 import { buildHall, type Hall } from './hall.ts';
-import { STILL, offNet, type Dent } from './netting.ts';
+import { STILL, TAPPED, offNet, type Dent } from './netting.ts';
 import { follow } from './follow.ts';
 import { Hands } from './hands.ts';
 import { Orbit, type Scenery } from './orbit.ts';
@@ -192,8 +192,6 @@ const ownSide = (path: Path): Path['marks'][number] | null => {
 };
 /** Metres inside the gate in which somebody who comes back in still counts as outside. */
 const IN_THE_GATE = 0.6;
-/** How fast a ball would go that hits the net as hard as a racket that is tapped into it, in metres per second. */
-const TAPS = 8;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
 const SWIPE = 300;
 /** How much bigger the ring for my target is while there is no shot that goes with it. */
@@ -217,7 +215,7 @@ function dentOf(s: Stroke, age: number): Dent | null {
 /** And where a racket was tapped into it. */
 function tapDent(f: Film, t: number): Dent | null {
   const tap = tapOf(f);
-  return tap && t >= tap.t && t - tap.t <= STILL ? { x: tap.at.x, y: tap.at.y, speed: TAPS, side: Math.sign(tap.at.z), age: t - tap.t } : null;
+  return tap && t >= tap.t && t - tap.t <= STILL ? { x: tap.at.x, y: tap.at.y, speed: TAPPED, side: Math.sign(tap.at.z), age: t - tap.t } : null;
 }
 
 export class Director {
@@ -968,7 +966,7 @@ export class Director {
     });
     // Whoever taps a racket into the net for a ball that was too good is heard as well.
     const tap = tapOf(f);
-    if (tap && a < tap.t && b >= tap.t) this.on.mark?.({ t: tap.t, x: tap.at.x, y: -tap.at.z, z: tap.at.y, on: 'net', speed: TAPS }, slow);
+    if (tap && a < tap.t && b >= tap.t) this.on.mark?.({ t: tap.t, x: tap.at.x, y: -tap.at.z, z: tap.at.y, on: 'net', speed: TAPPED }, slow);
     const five = fiveOf(f);
     if (five && a < five.at && b >= five.at) this.on.clap?.(five.hands.x, -five.hands.z);
     const bring = this.troupe.bringing(f, b);

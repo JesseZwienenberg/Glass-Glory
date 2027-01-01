@@ -54,7 +54,7 @@ export interface Passing {
 }
 
 /** Up to so many metres short a ball is only just out of reach. */
-const BARELY = 0.65;
+export const BARELY = 0.65;
 /** A ball that drops so many metres closer than that is at their feet, and nobody makes a long step for it. */
 const AT_FEET = 0.3;
 /** Metres between the middle of the racket and the ball, at least. */

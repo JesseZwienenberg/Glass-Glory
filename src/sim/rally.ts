@@ -706,6 +706,8 @@ export class Rally {
       if (lob) this.lobsFromBack[team] = this.lobsFromBack[team]! + 1;
     }
     this.lastZone[team] = losesPoint(flight.end) || serving ? -1 : zoneOf(team, ch.tx, lob);
+    // Whoever lies on the floor gets up first, also when the ball never leaves their side.
+    if (c.dive > 0) bodies[h]!.delay = recoverDelay(stroke, c);
     if (flight.end === End.Net || flight.end === End.OwnFloor) {
       // Until it touches the tape they go for it as for any other.
       if (clipped) {

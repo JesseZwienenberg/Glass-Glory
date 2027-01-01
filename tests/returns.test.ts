@@ -1,6 +1,7 @@
 /** A smash that is brought back (`Rules.Returns`): it comes down in front of the smasher and not in their own back glass, a master also does it from halfway up the court, and whoever has run in can jump for it. */
 import { describe, expect, test } from 'vitest';
 import { ballOn, newFilm, place, shoot, tryOf } from '../src/match/film.ts';
+import { BARELY } from '../src/match/tries.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { HALF_LENGTH, facing, teamOf } from '../src/sim/court.ts';
@@ -161,6 +162,8 @@ test('in the picture nobody puts an arm up for one that flies home over them: th
       const tried = tryOf(film, film.strokes.length - 1, seat);
       if (z > 3.2 && z < 3.7) {
         jumped++;
+        // One that they can't even get near isn't worth a jump.
+        if (tried?.how === 'tap' && tried.short > BARELY) continue;
         // When it passes them, and not after it.
         expect(tried?.how).toBe('jump');
         expect(tried!.u).toBeGreaterThan(back - 0.5);

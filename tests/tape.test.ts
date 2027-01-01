@@ -174,7 +174,8 @@ describe('in a match', () => {
       if (i < film.strokes.length - 1) continue;
       const { shout, line } = endingOf(film, names);
       const finish = finishOf(film);
-      if (s.end === End.OwnFloor) {
+      // One from outside the court, hit against the other side of the net, isn't told as a ball that drops back.
+      if (s.end === End.OwnFloor && s.contact.kind !== Kind.Outside) {
         fell++;
         expect(finish).toBe('net');
         expect(line).toMatch(/clips the tape and drops back/);
