@@ -661,11 +661,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     /** Up to a ball that they don't get. */
     const jumps = s.from !== undefined && !lunge && s.kind !== 'tap';
     const first = jumps ? JUMPS_UP - BEFORE : take ? startOf(since) : Math.min(...both.map((x) => x.prep[0]!.u - BEFORE));
-<<<<<<< HEAD
-    const last = s.kind === 'tap' || jumps ? TAPPED : Math.max(...both.map((x) => x.after.at(-1)!.u + AFTER), take ? LASTS : 0, chop > 0 ? CHOPPED + AFTER : 0);
-=======
-    const last = s.kind === 'tap' ? TAP_LASTS : jumps ? JUMPED : Math.max(...both.map((x) => x.after.at(-1)!.u + AFTER), take ? LASTS : 0);
->>>>>>> origin/main
+    const last = s.kind === 'tap' ? TAP_LASTS : jumps ? JUMPED : Math.max(...both.map((x) => x.after.at(-1)!.u + AFTER), take ? LASTS : 0, chop > 0 ? CHOPPED + AFTER : 0);
     if (u < first || u > last || t < (s.from ?? -Infinity)) continue;
     // It takes over bit by bit from the one before it, and for a take from how somebody stands ready. And for a ball that they didn't see coming from how they are then.
     const start = Math.max(free, s.t + first, s.from ?? -Infinity);
@@ -1348,9 +1344,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     j.handR.add(aways('r', tmp.a).multiplyScalar(smooth((hit - 0.012) / 0.05)));
   }
   gives(j.handR);
-<<<<<<< HEAD
   stops(j.handR, wanted);
-=======
   // Whoever taps the net has often just turned around to it, right in front of it: until then the racket stays on their side, and the arm bends for that.
   const taps = a.swings.find((s) => s.kind === 'tap' && t < s.t);
   if (taps) {
@@ -1364,7 +1358,6 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     j.handR.x += x;
     j.handR.z += z;
   }
->>>>>>> origin/main
   p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), most);
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
   j.fist.copy(j.handR).sub(wanted);
