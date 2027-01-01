@@ -64,6 +64,13 @@ export const dashedAt = (rules: Rules, green: number): number => (rules >= Rules
  */
 export const COVER = { from: 0.7, less: 0.15, most: 2, over: 1.2, time: 0.6 };
 
+/**
+ * One of a pair at the net is lobbed, and the other one stays there (Jesse: "if it's not a super deep lob, the other player can often just stay at the net, because his teammate will do a vibora or bandeja and keep the opponents in the back").
+ * That is for an overhead from at most `deep` metres from the net that is at least this much `comfort`, and from `far` when the others don't walk up behind their lob. For one from further back, and for a ball that only comes off the glass, they go back together as they always did.
+ * Afterwards they are still at the net, and when the overhead was so good that the others only just get to it they step in `step` times as far as anybody else (`CLOSES` in `rally.ts`: "the player that is not doing the overhead can even step in afterwards if the vibora is really good").
+ */
+export const STAYS = { deep: 7.6, far: 8.6, comfort: 0.2, step: 1.6 };
+
 export const MID_DEPTH = 5.4;
 export const BACK_DEPTH = 8.2;
 /**
@@ -178,12 +185,12 @@ export function lineAfter(
   }
 }
 
-/** Where the partner goes while a team-mate at (cx, cy) plays the ball: `called` when the pair has agreed on something else than usual. */
-export function coverSpot(ctx: PointContext, seat: number, cx: number, cy: number, out: { x: number; y: number }, { line: held, crossed }: Pick<Called, 'line' | 'crossed'> = AS_USUAL): void {
+/** Where the partner goes while a team-mate at (cx, cy) plays the ball: `called` when the pair has agreed on something else than usual, and `stays` when they don't go back with them, see `STAYS`. */
+export function coverSpot(ctx: PointContext, seat: number, cx: number, cy: number, out: { x: number; y: number }, { line: held, crossed }: Pick<Called, 'line' | 'crossed'> = AS_USUAL, stays = false): void {
   const team = teamOf(seat);
   const dir = facing(team);
   const depth = -cy * dir;
-  const usual = depth > 6.6 ? BACK : depth > 5 ? MID : NET;
+  const usual = stays ? NET : depth > 6.6 ? BACK : depth > 5 ? MID : NET;
   const line: Line = held === null ? usual : ctx.rules >= Rules.Wish ? besideMate(held, usual) : held;
   // Slide in behind a team-mate who is pulled wide, or away from one who came across.
   const width = widthOf(ctx, line);

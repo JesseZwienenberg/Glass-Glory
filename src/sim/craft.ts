@@ -170,9 +170,11 @@ export const Rules = {
   Fakes: 67,
   /** One of the pair always runs in for a smash that they see coming, also for one from further back, and as soon as they see it. Hardly ever both. See `RUSH`. */
   Rushes: 68,
+  /** When one of a pair at the net is lobbed, the other one stays there as long as the lob isn't very deep, and goes along only when it is or when the ball is left for the glass: see `STAYS`. */
+  Stays: 70,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Rushes;
+export const NOW: Rules = Rules.Stays;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

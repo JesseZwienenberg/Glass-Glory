@@ -2,7 +2,7 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { AS_USUAL, BACK, COVER, DASH, RUSH, SOONER, dashedAt, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
+import { AS_USUAL, BACK, COVER, DASH, RUSH, SOONER, dashedAt, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, STAYS, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
 import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, lightOf, sprint, FOOTWORK, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -402,6 +402,8 @@ export class Rally {
   readonly chased = new Int32Array(4).fill(FRESH);
   /** Metres that the pair at the net steps in behind their last ball. */
   private closer = 0;
+  /** Who of the pair that has just hit an overhead has stayed at the net for it, or -1: see `STAYS`. */
+  private front = -1;
   /** Where they would be without a call, and whether everybody can see that their ball is going to be smashed. */
   private usual: Line = NET;
   private exposed = false;
@@ -469,6 +471,7 @@ export class Rally {
     this.line = o.line;
     this.landX = o.landX;
     this.closer = o.closer;
+    this.front = o.front;
     this.usual = o.usual;
     this.exposed = o.exposed;
     this.changing = o.changing;
@@ -1022,7 +1025,7 @@ export class Rally {
   private closeIn(team: Team): void {
     const { bodies } = this;
     this.closer = 0;
-    if (this.over || this.line !== NET) return;
+    if (this.over || (this.line !== NET && this.front < 0)) return;
     const o = this.bestOf();
     this.closer = CLOSES.step * inFull((scrambled(o) - CLOSES.from) / (CLOSES.to - CLOSES.from));
     if (!this.closer) return;
@@ -1037,7 +1040,7 @@ export class Rally {
   }
   /** How far from the net somebody stands who would be at `depth` and steps in. */
   private nearer(i: number, depth: number): number {
-    return Math.min(depth, Math.max(CLOSES.least, depth - this.closer * this.ctx.seats[i]!.legs.leap));
+    return Math.min(depth, Math.max(CLOSES.least, depth - this.closer * this.ctx.seats[i]!.legs.leap * (i === this.front ? STAYS.step : 1)));
   }
 
   /** The pair that has just hit stays back, unless the others let the ball bounce and have to play it from behind: from that bounce on they go up. See `OPENED`. */
@@ -1160,7 +1163,9 @@ export class Rally {
     const { ctx } = this;
     const { line, crossed } = this.called[teamOf(mate)];
     const side = Math.sign(homeOf(ctx, mate, true));
-    coverSpot(ctx, mate, o.x, o.y, cover, { line, crossed: crossed && !(o.x * side > IN_THE_WAY && this.bodies[mate]!.x * side < 0) });
+    const high = this.staysFor(mate, at);
+    const { x, y } = high ?? o;
+    coverSpot(ctx, mate, x, y, cover, { line, crossed: crossed && !(x * side > IN_THE_WAY && this.bodies[mate]!.x * side < 0) }, high !== undefined);
     const { manner } = ctx.seats[mate]!;
     if (manner && mate !== this.steerable && line === null) {
       const near = Math.abs(bodyAt(this.bodyOf(mate, at), ctx.seats[mate]!.legs, at, spot).y);
@@ -1172,6 +1177,14 @@ export class Rally {
     // Who wants to stay back doesn't come forward because the other one has to.
     const depth = Math.min(Math.abs(bodyAt(this.bodyOf(mate, at), ctx.seats[mate]!.legs, at, spot).y), lineDepth(ctx, mate, BACK));
     if (depth > Math.abs(cover.y)) cover.y = Math.sign(cover.y) * depth;
+  }
+
+  /** The overhead of their partner for which `mate` stays at the net, if there is one: see `STAYS`. */
+  private staysFor(mate: number, at: number): Contact | undefined {
+    const { ctx } = this;
+    if (ctx.rules < Rules.Stays || !isLob(SHOT_SPECS[this.incoming]) || this.called[teamOf(mate)].line === BACK) return undefined;
+    if (Math.abs(bodyAt(this.bodyOf(mate, at), ctx.seats[mate]!.legs, at, spot).y) > MID_DEPTH) return undefined;
+    return [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).filter((c) => c.ok && c.t > at && c.comfort >= STAYS.comfort && Math.abs(c.y) <= (this.line === NET ? STAYS.deep : STAYS.far)).sort((p, q) => q.comfort - p.comfort)[0];
   }
 
   /** What somebody who is steered can do with the ball that is on its way to their pair, as they run now. Returns the best comfort. */
@@ -1271,6 +1284,8 @@ export class Rally {
     const line = heldLine(called, usual, this.exposed);
     this.line = line;
     this.landX = landX;
+    // Whoever has stayed at the net while the other one hit it from behind is where they both want to be.
+    this.front = ctx.rules >= Rules.Stays && line !== BACK && FROM_HIGH.has(ch.shot) && Math.abs(bodies[mate]!.y) < MID_DEPTH ? mate : -1;
     for (const i of [h, mate]) {
       const b = bodies[i]!;
       const mind = ctx.seats[i]!.mind;
@@ -1295,7 +1310,7 @@ export class Rally {
       const lost = Math.max(0, mind.lost - CRAFT.sense.lost * sense);
       // Whoever has heard where to go knows.
       const sent = called === null && roll < lost ? MID : line;
-      const at = called === null ? this.ownLine(i, sent, lob && landDepth < SHORT_LOB) : line;
+      const at = i === this.front ? NET : called === null ? this.ownLine(i, sent, lob && landDepth < SHORT_LOB) : line;
       const still = ctx.seats[i]!.manner?.still === true;
       // Alone at the back somebody has to be able to get to both corners.
       const alone = at === BACK && sent !== BACK ? ALONE : 1;
@@ -1349,8 +1364,9 @@ export class Rally {
 
   /** Where a sensible player of the pair that has just hit goes, without the little that people are off that place. */
   spotOf(i: number): [number, number] {
-    const { ctx, line, landX } = this;
+    const { ctx, landX } = this;
     const { crossed } = this.called[teamOf(i)];
+    const line = i === this.front ? NET : this.line;
     const depth = lineDepth(ctx, i, line, landX, crossed);
     return [this.beside(i, spotX(ctx, i, line, landX, crossed)), -facing(teamOf(i)) * (line === NET && this.closer ? this.nearer(i, depth) : depth)];
   }
