@@ -11,6 +11,8 @@ import { FLOW, Rally, daringIn, flowOf, newChoice, strainOf } from '../src/sim/r
 import type { SimPair } from '../src/sim/types.ts';
 
 const pair = (id: string, rating: number): SimPair => ({ players: [makePlayer({ id: `${id}1`, rating, traits: null }), makePlayer({ id: `${id}2`, rating, traits: null })], chemistry: 0.5, tactic: 'balanced' });
+/** The rules as they were right before this. */
+const BEFORE = Math.max(...Object.values(Rules).filter((n) => n < Rules.Flow)) as Rules;
 function court(rating: number, rules: Rules = NOW): PointContext {
   const ctx = contextOf([pair('a', rating), pair('b', rating)], mindOf);
   playBy(ctx, rules);
@@ -29,7 +31,7 @@ describe('a long rally', () => {
   });
 
   test('is nothing special in points that were played before this was there', () => {
-    const old = court(3, Rules.Surer);
+    const old = court(3, BEFORE);
     expect(after(40, old)).toBe(0);
     expect(daringIn({ ctx: old, shots: 40 })).toBe(1);
   });
@@ -65,7 +67,7 @@ describe('a long rally', () => {
   });
 
   test('changes nothing about a point that is over by then', () => {
-    const [now, old] = [court(3), court(3, Rules.Surer)];
+    const [now, old] = [court(3, Rules.Flow), court(3, BEFORE)];
     let short = 0;
     let other = 0;
     for (let seed = 1; seed <= 150; seed++) {
