@@ -201,12 +201,19 @@ function Court({ p }: { p: Play }) {
   );
 }
 
-/** The words of a replay, and with them the way out of it (`children`). The words come and go every round, so all buttons are below them and never move. */
-export const Replay = ({ again, whole, children }: { again: Again; whole: () => void; children: ComponentChildren }) => (
-  <div class="lower replay" role="status">
+/** What there is to see in a replay. */
+export const Words = ({ again }: { again: Again }) => (
+  <>
     <p class="auto"><Rewind />{watching.value.tip ? 'Drag to turn, pinch to zoom' : 'Replay'}</p>
     {again.what && <strong key={again.what}>{again.what}</strong>}
     <p class="line">{again.who}</p>
+  </>
+);
+
+/** The words of a replay, and with them the way out of it (`children`). The words come and go every round, so all buttons are below them and never move. */
+export const Replay = ({ again, whole, children }: { again: Again; whole: () => void; children: ComponentChildren }) => (
+  <div class="lower replay" role="status">
+    <Words again={again} />
     <div class="rewinds">
       <Clockwork />
       {again.more && <button type="button" class="see-again" onClick={whole}><Rewind />From the serve</button>}
