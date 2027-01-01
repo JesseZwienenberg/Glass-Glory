@@ -197,6 +197,36 @@ describe('on court', () => {
   });
   const mean = (list: readonly number[]): number => list.reduce((a, b) => a + b, 0) / list.length;
 
+  test('good players wait in a rally like professionals on television: bent forward, wide at the net, and low between the strokes as well', () => {
+    /** Somebody of this level between two strokes: how far the back leans in degrees, how far the feet are apart at the net, and how much the hips go up and down. */
+    const waits = (green: number): { leans: number; wide: number; bobs: number } => {
+      const on = troupe([false, false, false, false]);
+      const [leans, wide, hips]: [number[], number[], number[]] = [[], [], []];
+      for (const film of films.slice(0, 10)) {
+        const f = { ...film, green: [green, green, green, green] } as Film;
+        watch(on, f, (t) => on.actors.forEach(({ cue, puppet }, seat) => {
+          if (t < 1 || puppet.flowing < 1 || Math.hypot(cue.vx, cue.vz) > 1 || f.strokes.some((q) => q.hitter === seat && Math.abs(q.at - t) < 0.5)) return;
+          const [hip, shoulder] = [at(on, seat, B.thighL).add(at(on, seat, B.thighR)).divideScalar(2), at(on, seat, B.armAL).add(at(on, seat, B.armAR)).divideScalar(2)];
+          const back = shoulder.sub(hip);
+          leans.push((Math.acos(back.y / back.length()) * 180) / Math.PI);
+          hips.push(hip.y);
+          const [a, b] = [at(on, seat, B.footL), at(on, seat, B.footR)];
+          if (Math.abs(cue.z) < 4.5) wide.push(Math.hypot(a.x - b.x, a.z - b.z));
+        }));
+      }
+      expect(wide.length).toBeGreaterThan(200);
+      const part = (list: number[], k: number): number => list.sort((a, b) => a - b)[Math.floor(k * list.length)]!;
+      return { leans: part(leans, 0.5), wide: part(wide, 0.5), bobs: part(hips, 0.9) - part(hips, 0.1) };
+    };
+    const [pro, fun] = [waits(0), waits(1)];
+    expect(pro.leans).toBeGreaterThan(25);
+    expect(pro.leans).toBeLessThan(40);
+    expect(pro.wide).toBeGreaterThan(0.6);
+    expect(pro.bobs).toBeLessThan(0.17);
+    expect(fun.leans).toBeLessThan(pro.leans - 5);
+    expect(fun.wide).toBeLessThan(pro.wide - 0.1);
+  });
+
   test('the same film looks the same every time', () => {
     const [a, b] = [troupe([false, true, false, false]), troupe([false, true, false, false])];
     const seen: number[][] = [[], []];
