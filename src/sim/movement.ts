@@ -42,7 +42,16 @@ export interface Legs {
   /** The share of the wait before they run out of the court after a ball that they don't need, and whether they also go when a smash finds them right at the back. */
   eager: number;
   bold: boolean;
+  /** How much faster they run on a way out of the court or back in, and how much sooner they are at that speed: see `OUT_THERE`. */
+  sprint: number;
+  bursts: number;
 }
+
+/**
+ * On court people run to a ball with the next stroke in mind. Whoever runs out through the gate after a smash just runs (Jesse: "players that are moving outside of the court to retrieve a smash are
+ * oftentimes not really running that fast [...] You can make them a bit faster"), so that is this much faster, and they are this much sooner at that speed.
+ */
+export const OUT_THERE = { speed: 1.12, start: 1.2 } as const;
 
 /** `by` is the quality of their legs, see `qualities.ts`. */
 export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, rules: Rules = NOW, by = 0): Legs {
@@ -63,6 +72,8 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     nimble: 0,
     eager: 0,
     bold: false,
+    sprint: 1,
+    bursts: 1,
   };
   if (rules >= Rules.Craft) {
     const dials = dialsOf(rules);
@@ -77,6 +88,7 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     legs.acceleration = (legs.acceleration + ((start - 0.028) * quick + (own * start * by) / speed) * fresh) * (1 - slow.all.start - slow.start * green);
   }
   if (rules >= Rules.Steps) legs.nimble = nimbleOf(greenOf(a));
+  if (rules >= Rules.Sprints) [legs.sprint, legs.bursts] = [OUT_THERE.speed, OUT_THERE.start];
   if (rules >= Rules.Stretch) legs.lunge = (LUNGE.best - (LUNGE.best - LUNGE.least) * Math.max(0, Math.min(1, greenOf(a)))) * (1 - LUNGE.tired * tired);
   if (own) {
     legs.reaction *= own.reaction;
@@ -287,8 +299,8 @@ function around(b: Body, legs: Legs, x: number, y: number, glide: number): boole
   way.by = way.last > 0 ? ey / way.last : 0;
   // Out here everybody turns around and runs: there is nothing to keep an eye on in between.
   const u = way.first > 0 ? b.vx * way.ax + b.vy * way.ay : b.vx * way.bx + b.vy * way.by;
-  way.top = legs.topSpeed;
-  way.acc = legs.acceleration;
+  way.top = legs.topSpeed * legs.sprint;
+  way.acc = legs.acceleration * legs.bursts;
   way.u0 = u <= 0 ? 0 : u > way.top ? way.top : u;
   way.bend = way.first > 0 ? Math.max(CORNER, way.ax * way.bx + way.ay * way.by) : 1;
   return true;

@@ -188,9 +188,11 @@ export const Rules = {
   Bullet: 76,
   /** One of the pair also runs in for a smash from further back when good players below the very top hit it, as they did at level 0. See `RUSH`. */
   Everywhere: 77,
+  /** Whoever runs out of the court after a ball runs harder than anywhere on it: see `OUT_THERE` in `movement.ts`. */
+  Sprints: 78,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Everywhere;
+export const NOW: Rules = Rules.Sprints;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
