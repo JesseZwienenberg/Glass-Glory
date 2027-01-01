@@ -1279,7 +1279,8 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **A tattoo around the whole neck is one piece of flowers and leaves with dark between them** (Jesse, 1 January: "so his entire neck is covered"): from the other side of the court it has to read as covered, and loose drawings don't.
 - **A tattoo is only around the whole neck when that was said**: "neck tattoo" stays the small ones on both sides.
 - **The compression sleeve is black when nobody says a colour**, and so are those of Tapia and Augsburger: a black one is sold with Tapia's name on it. It ends above the elbow, like the ones players wear against injuries. It is only a look.
-- **Whoever Jesse described without a skin colour or a nationality is white** (Jesse, 1 January). People of their database who aren't described stay a mix, like everybody who is made up: about them nothing was said.
+- **Whoever Jesse said nothing about is a white, right-handed man of about 30 with short blonde or dark hair** (Jesse, 1 January), unless the database says it is a woman: it guessed before, and got men wrong. Women mostly have a ponytail or a bun, because of our six plain faces only one has short hair.
+- **They choose from four faces for men and six for women**, each in some shades of hair. More faces would mean beards, grey hair or a hairline that is going, and that isn't plain.
 
 ## Nobody who is up the court walks back behind a good ball (1 January)
 
