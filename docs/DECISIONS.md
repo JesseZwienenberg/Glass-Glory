@@ -985,6 +985,14 @@ One line each: what was chosen, and why.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
 
+## The Spanish umpire and the commentator (1 January)
+
+- **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.
+- **The call stays English until somebody chooses Spanish, and the commentary is on**: Jesse asked for the first as an option, and for the second "right now".
+- **The commentator names no players**: every line is a recording, and there are too many names for that. This is the simple first version.
+- **The commentator says only now and then what shot it is** (`OFTEN`), and never two things within 2.6 seconds: every ball would only be noise.
+- **The umpire waits until the commentator has finished**, and a new serve ends whatever still had to be said: the match never waits for a voice.
+
 ## Fewer mistakes on difficult balls (1 January)
 
 - **A miss becomes a weak ball instead of the spread getting smaller** (`weak.ts`): with a smaller spread a difficult ball would come back as well as an easy one, and then pressure is worth nothing. This way it still loses the point, one ball later.

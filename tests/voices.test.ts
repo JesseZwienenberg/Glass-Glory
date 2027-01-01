@@ -1,0 +1,161 @@
+/** The Spanish umpire and the commentator: what they say, that it was recorded, and that they let each other finish. */
+import { statSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { CLIPS } from '../src/audio/voices/clips.ts';
+import { COMMENTATOR, Commentator } from '../src/match/commentary.ts';
+import { UMPIRE, marcador } from '../src/match/marcador.ts';
+import { addPoint, newScore, type Score } from '../src/sim/score.ts';
+import { films } from './helpers.ts';
+
+const after = (points: string): string => marcador([...points].reduce<Score>((s, p) => addPoint(s, p === 'a' ? 0 : 1), newScore())).join(' ');
+const SETS = 'a'.repeat(24) + 'b'.repeat(24);
+
+describe('the score in Spanish', () => {
+  test('gives the server first', () => {
+    expect(after('')).toBe('');
+    expect(after('a')).toBe('Quince, nada.');
+    expect(after('b')).toBe('Nada, quince.');
+    expect(after('ab')).toBe('Quince iguales.');
+    expect(after('ababab')).toBe('Punto de oro.');
+    // The second game is served by the other pair.
+    expect(after('aaaab')).toBe('Quince, nada.');
+  });
+
+  test('counts games and sets', () => {
+    expect(after('aaaa')).toBe('Juego. Un juego a cero.');
+    expect(after('aaaabbbb')).toBe('Juego. Uno iguales.');
+    expect(after('a'.repeat(24))).toBe('Juego y set. Un set a cero.');
+    expect(after(SETS)).toBe('Juego y set. Un set iguales. Súper tie-break.');
+    expect(after('a'.repeat(48))).toBe('Juego, set y partido.');
+    expect(after(`${SETS}ab`)).toBe('Uno iguales.');
+    expect(after(`${SETS}aaa`)).toMatch(/^(Cero, tres|Tres, cero)\.$/);
+  });
+
+  test('every call of a match was recorded', () => {
+    let calls = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const s = newScore();
+      let x = seed;
+      while (s.winner === null) {
+        x = (x * 48271) % 2147483647;
+        addPoint(s, x % 2 ? 0 : 1);
+        for (const part of marcador(s)) expect(CLIPS.umpire, part).toHaveProperty([part]);
+        calls++;
+      }
+    }
+    expect(calls).toBeGreaterThan(20000);
+  });
+});
+
+describe('the recordings', () => {
+  test.each([['umpire', UMPIRE], ['commentator', COMMENTATOR]] as const)('the %s has all lines, one behind the other', (who, lines) => {
+    expect(new Set(Object.keys(CLIPS[who]))).toEqual(new Set(lines));
+    let end = 0;
+    for (const [from, long] of Object.values(CLIPS[who]).sort((a, b) => a[0] - b[0])) {
+      expect(from).toBeGreaterThan(end + 0.1);
+      expect(long).toBeGreaterThan(0.2);
+      expect(long).toBeLessThan(4);
+      end = from + long;
+    }
+    // 48 kilobits for every second: the file really is that long.
+    expect(statSync(`src/audio/voices/${who}.mp3`).size / 6000).toBeGreaterThan(end);
+  });
+});
+
+describe('the commentator', () => {
+  test('finds words for every end, keeps quiet most of the time, and does not repeat himself', () => {
+    let x = 7;
+    const c = new Commentator(() => (x = (x * 48271) % 2147483647) / 2147483647);
+    let [points, strokes, words] = [0, 0, 0];
+    let last = '';
+    const known = new Set(COMMENTATOR);
+    for (const film of films(3)) {
+      let spoke = -Infinity;
+      for (const s of film.strokes) {
+        strokes++;
+        const word = c.hit(s);
+        if (!word) continue;
+        words++;
+        expect(known).toContain(word);
+        expect(s.at - spoke).toBeGreaterThan(2.5);
+        spoke = s.at;
+      }
+      const end = c.end(film);
+      expect(known).toContain(end);
+      expect(end).not.toBe(last);
+      last = end;
+      if (++points === 250) break;
+    }
+    expect(words / strokes).toBeGreaterThan(0.05);
+    expect(words / strokes).toBeLessThan(0.3);
+  });
+});
+
+describe('who speaks when', () => {
+  let said: [number, number][];
+  let talk: typeof import('../src/audio/talk.ts');
+  const node = (): object => ({ connect: () => {}, disconnect: () => {}, gain: { value: 0, setTargetAtTime: () => { said.push([-1, -1]); } } });
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    said = [];
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('fetch', async () => ({ arrayBuffer: async () => new ArrayBuffer(0) }));
+    vi.stubGlobal('OfflineAudioContext', class { decodeAudioData = async () => ({}); });
+    const ctx = { currentTime: 0, createGain: node, createBufferSource: () => ({ connect: () => {}, start: (_: number, from: number, long: number) => said.push([from, long]) }) };
+    vi.doMock('../src/audio/sound.ts', () => ({ booth: () => ({ ctx, umpire: {}, commentator: {} }) }));
+    talk = await import('../src/audio/talk.ts');
+    talk.invite('umpire');
+    talk.invite('commentator');
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.doUnmock('../src/audio/sound.ts');
+  });
+  const clip = (who: 'umpire' | 'commentator', line: string) => CLIPS[who][line]!;
+
+  test('the umpire waits for the commentator, and says all parts of a call', () => {
+    talk.exclaim('¡Punto!');
+    talk.call(['Juego.', 'Dos iguales.']);
+    expect(said).toEqual([clip('commentator', '¡Punto!')]);
+    vi.advanceTimersByTime(clip('commentator', '¡Punto!')[1] * 1000 + 200);
+    expect(said.slice(1)).toEqual([clip('umpire', 'Juego.'), clip('umpire', 'Dos iguales.')]);
+  });
+
+  test('what is said before the recordings are there comes as soon as they are, unless the point has started', async () => {
+    vi.resetModules();
+    const early = await import('../src/audio/talk.ts');
+    early.invite('commentator');
+    early.comment('¡Punto!');
+    early.onward();
+    early.comment('¡Bola de set!');
+    expect(said).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(said).toEqual([clip('commentator', '¡Bola de set!')]);
+  });
+
+  test('a word about the rally never comes late, and the end of a point cuts it off', () => {
+    talk.call(['Juego.']);
+    talk.remark('¡Dejada!');
+    vi.advanceTimersByTime(9000);
+    expect(said).toHaveLength(1);
+    talk.remark('¡Dejada!');
+    talk.exclaim('¡Punto!');
+    expect(said.slice(1)).toEqual([clip('commentator', '¡Dejada!'), [-1, -1], clip('commentator', '¡Punto!')]);
+  });
+
+  test('what had to wait until the next point is not said any more', () => {
+    talk.exclaim('¡Punto!');
+    talk.call(['Juego.']);
+    talk.onward();
+    vi.advanceTimersByTime(9000);
+    expect(said).toHaveLength(1);
+    // And a line that nobody recorded doesn't keep the rest waiting.
+    talk.call(['Treinta y uno.']);
+    talk.call(['Juego.']);
+    expect(said).toHaveLength(2);
+  });
+});
