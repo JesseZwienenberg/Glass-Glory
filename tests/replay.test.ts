@@ -308,7 +308,8 @@ describe('how it is filmed', () => {
 
   test('begins before the hit, also when the ball came from right in front of them', () => {
     let quick = 0;
-    for (const f of [...ordinary, ...special]) f.strokes.forEach((s, i) => {
+    // Two balls that fast after each other are rare, so that takes two matches more.
+    for (const f of [...ordinary, ...special, ...[3, 4].flatMap((seed) => points(setupFor(seed, 0)))]) f.strokes.forEach((s, i) => {
       if (i === 0 || s.at - f.strokes[i - 1]!.at > 0.4) return;
       quick++;
       for (const scene of scenesOf(f, [{ stroke: i, outside: false }], 0.46, false)) expect(s.at - scene.from).toBeGreaterThan(0.3);
