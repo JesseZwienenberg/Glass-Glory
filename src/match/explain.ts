@@ -42,6 +42,7 @@ const HALFWAY_UP = 0.5;
 /** Why this much power gives no more speed than this (in m/s), or nothing. */
 export function softSays(ch: Choice, c: Contact, speed: number): string {
   if (powerOf(ch) < 0.4 || SHOT_SPECS[ch.shot].apex > 0) return '';
+  if (c.dive > 0) return SOFT_TEXT.dive;
   if (c.lunge > 0) return SOFT_TEXT.reach;
   if (noTime(c)) return SOFT_TEXT.hurry;
   if (!c.forehand && lacking(c, ch.shot, 1) >= FEEBLE) return SOFT_TEXT.weak;
@@ -53,6 +54,10 @@ const SOFT = 19.5;
 /** And from here on nearly all that a harder swing has more than the usual one is gone. */
 const FEEBLE = 0.6;
 const DEEP = 6.5;
+/** A ball that I only get to with a dive. */
+const diveSays = (ch: Choice): string =>
+  SHOT_SPECS[ch.shot].apex > 0 ? 'Only with a dive: a lob gives you time to get up again, but it can land anywhere.'
+    : 'Only with a dive: it comes back soft and high, and you lie on the floor for a moment.';
 /** A ball that I only get to with a last long step. */
 const stretchSays = (ch: Choice): string =>
   ch.shot === 'boast' ? 'At full stretch: you can only flick it into the glass, and hope that it comes over.'
@@ -64,6 +69,7 @@ const UNSET = 0.35;
 /** What a ball that comes hard, or too soon, does to this choice, or nothing. */
 export function hurrySays(r: Rally, ch: Choice): string {
   const c = r.contacts[ch.contact]!;
+  if (c.dive > 0) return diveSays(ch);
   if (c.lunge > 0) return stretchSays(ch);
   if (c.fooled > 0) return 'It clipped the tape: you only just get your racket on it.';
   if (c.shaken > UNSET) return 'It clipped the tape and went another way: you are not set for it.';
@@ -85,7 +91,7 @@ export function hurrySays(r: Rally, ch: Choice): string {
 }
 
 /** When a ball is taken, in the order of `Kind`. */
-export const WAYS = ['overhead', 'out of the air', 'after the bounce', 'off the glass', 'high after the bounce', '', 'once it is out of the court', 'off your own back glass', 'between the legs', 'out of a jump', 'once it is past the net', 'right behind the net'];
+export const WAYS = ['overhead', 'out of the air', 'after the bounce', 'off the glass', 'high after the bounce', '', 'once it is out of the court', 'off your own back glass', 'between the legs', 'out of a jump', 'once it is past the net', 'right behind the net', 'between the legs'];
 
 /** "Low lob, deep on Ruben's side" */
 export function describe(c: Choice, team: number, n: Names): string {

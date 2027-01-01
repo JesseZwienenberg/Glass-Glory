@@ -921,6 +921,7 @@ One line each: what was chosen, and why.
 - **How much somebody loses depends on their own backhand** (`gapOf`): the gap between the two sides was only in the accuracy, and a good backhand should show in the pace as well.
 - **Volleys keep the same pace on both sides**: they borrow it from a ball that comes at 14 m/s, and Jesse asked for more power in a volley, not less.
 - **A ball goes past a body, in the picture only** (Jesse, 31 December: "Players should make sure to avoid the ball with their body ... they should turn around the ball. They shouldn't make big movements"): who gets to which ball stays the same, so nothing had to be balanced again. A body that is really in the way of a ball in the engine would make every ball at the glass harder, and Jesse asked for a movement, not for a rule.
+- **A trunk doesn't change sides once it leans out of the way of a ball** (3 centimetres, `HEAVY` in `dodge.ts`), and it sets off and stops softly: it sometimes went from one side to the other a tenth of a second before the hit, and the hips jumped 5 centimetres in one picture. In 160 strokes from outside the court 5 had such a jump, now none, and the ball still doesn't go through anybody.
 - **They mostly stand differently instead of stepping aside**: turned around the ball by up to 50 degrees and up to 20 cm further from it. A step aside just before a hit is a big movement, and the racket would miss the ball.
 - **Between the legs happens about once in a match**: only for a low ball that goes nearly under them anyway, when they haven't come running and have half a second before and after it. More often it looks like a trick.
 - **The room is for the ball as it is drawn**, which is nearly twice as large as a real one: what you see has to be free.
@@ -930,6 +931,8 @@ One line each: what was chosen, and why.
 - **Whoever runs out for a smash sprints in the picture, whatever their speed is** (Jesse, 1 January: "at least they should look like they are running"): they go 3.3 metres per second on average and 4.4 at the most, which for real people is a jog, and the recording that fitted best was a jog too: upright, with the feet low. The speed is the engine's, so the look had to change: long steps, a body that leans forward 13 degrees, arms that pump.
 - **One recording for every sprint**: the only other one that is fast enough has hips that shake at 8 metres per second, which is a mistake in the recording.
 - **They are early for a ball that they get, and not for one that they don't**: running hard and then waiting for it is what people do, but somebody who stands beside a ball that drops dead looks like they gave up.
+- **Outside they are 12 in 100 faster and 20 in 100 sooner at speed** (`OUT_THERE`, Jesse: "You can make them a bit faster, I think, and see how it feels and what the effect is"). Six more of 100 smashes that leave the court are fetched then, 36 instead of 30, and a smash still wins 75 points in 100 at level 0 (76 before). At 20 in 100 that cost the smash twice as much, and Jesse wants it to be strong.
+- **Only on a way through the gate, and for everybody the same share**: on court the speed of every level was weighed many times, and nobody asked for another one there.
 
 ## A lower camera, as on television (1 January)
 
@@ -1085,3 +1088,15 @@ One line each: what was chosen, and why.
 - **They still go back for three things**: a lob that is too short, a smash from within 5 metres and a ball so high that it can be hit down. Jesse names the fear of being punished as a reason, and in exactly those cases staying costs points.
 - **Good players don't walk off by mistake any more, weak ones do**: at level 0 it happened 12 times in 100 points and cannot be told from giving up the net for nothing. Losing your place is a part of being a beginner.
 - **Only a pair that is at the net already**: for one that comes from the back somebody still stays back for a smash, as Jesse asked (`DASH`).
+
+## The dive and the front tweener (1 January)
+
+- **Only the two that Jesse picked** (1 January: "You can add front tweener and div"): a shot between the legs with the face to the net, and a dive. The other ideas of that list stay ideas.
+- **A dive is a last resort and not a choice**: it is there when nothing else reaches the ball, for one such ball in four at level 0. With every one of them there would be more than ten in a match, and then it is nothing special any more.
+- **Anybody can dive, and only who has flair hits a ball between the legs**: a dive says how much somebody wants the ball, and a front tweener is for the show.
+- **A front tweener only for a ball that nobody can play at ease anyway** (`FRONT.enough`): otherwise Flair costs points, and a trait is worth as much as any other.
+- **Nobody counts on a dive**: the light, the second look and the others see it as a ball out of reach, because whether somebody goes for it can't be known beforehand.
+- **Whoever dives lies there for a while, and the partner covers** (`CRAFT.dive.down`): in the picture it takes a second and a half to get up, and a player who is back at once would glide over the floor.
+- **A dive only gets a replay when the ball came back**: one that ends in the net is a lost point, and Jesse wants to see cool moments.
+- **The older points and the puzzles are decided as they were**: the front tweener is the last in the list of shots, and the chance that computer players draw for every shot leaves it out (`MISJUDGED`).
+- **A dive that goes wrong seldom comes back weakly** (`KEPT.dives`): with the chance of any other miss 90 of 100 came back at level 0, more than after a long step, and then it is the easiest ball there is.

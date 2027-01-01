@@ -10,6 +10,8 @@ export const STRETCH = 1.45;
  * It is no longer a stroke, only a racket that gets there: see `Contact.lunge`.
  */
 export const LUNGE = { best: 0.4, least: 0.15, tired: 0.3 };
+/** And what a dive adds to that, in metres, in the same way: see `DIVES` in `contact.ts`. */
+export const LEAPS = { best: 0.9, least: 0.4, tired: 0.4 };
 /** Running back from the net is slower than running in: you turn, or you shuffle. */
 const RETREAT = 0.26;
 
@@ -25,10 +27,15 @@ export interface Legs {
   stretch: number;
   /** Metres that they get further than that when they throw themselves at it: see `LUNGE`. */
   lunge: number;
+  /** Metres that they get further than that when they dive for it, and how likely they are to do that, 0 to 1: see `DIVES` in `contact.ts`. */
+  dive: number;
+  dives: number;
   /** Share of the speed that is lost in running straight back. */
   retreat: number;
   /** How much they like to show off, 0 to 1: see `flairIn`. */
   showy: number;
+  /** The same for a ball between the legs with the face to the net: see `FRONT` in `contact.ts`. */
+  fronts: number;
   /** How well they catch a ball that goes back over the net, 0 to 1: see `leapOf`. */
   leap: number;
   /** Seconds after its bounce before they see that a ball is going to go back over the net, and run after it. */
@@ -42,7 +49,16 @@ export interface Legs {
   /** The share of the wait before they run out of the court after a ball that they don't need, and whether they also go when a smash finds them right at the back. */
   eager: number;
   bold: boolean;
+  /** How much faster they run on a way out of the court or back in, and how much sooner they are at that speed: see `OUT_THERE`. */
+  sprint: number;
+  bursts: number;
 }
+
+/**
+ * On court people run to a ball with the next stroke in mind. Whoever runs out through the gate after a smash just runs (Jesse: "players that are moving outside of the court to retrieve a smash are
+ * oftentimes not really running that fast [...] You can make them a bit faster"), so that is this much faster, and they are this much sooner at that speed.
+ */
+export const OUT_THERE = { speed: 1.12, start: 1.2 } as const;
 
 /** `by` is the quality of their legs, see `qualities.ts`. */
 export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, rules: Rules = NOW, by = 0): Legs {
@@ -54,8 +70,11 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     acceleration: (3.81 + 0.028 * a.speed) * (1 - 0.2 * tired),
     stretch: STRETCH,
     lunge: 0,
+    dive: 0,
+    dives: 0,
     retreat: RETREAT,
     showy: 0,
+    fronts: 0,
     leap: 0,
     wonder: -Infinity,
     unsure: 0,
@@ -63,6 +82,8 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     nimble: 0,
     eager: 0,
     bold: false,
+    sprint: 1,
+    bursts: 1,
   };
   if (rules >= Rules.Craft) {
     const dials = dialsOf(rules);
@@ -77,7 +98,9 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     legs.acceleration = (legs.acceleration + ((start - 0.028) * quick + (own * start * by) / speed) * fresh) * (1 - slow.all.start - slow.start * green);
   }
   if (rules >= Rules.Steps) legs.nimble = nimbleOf(greenOf(a));
+  if (rules >= Rules.Sprints) [legs.sprint, legs.bursts] = [OUT_THERE.speed, OUT_THERE.start];
   if (rules >= Rules.Stretch) legs.lunge = (LUNGE.best - (LUNGE.best - LUNGE.least) * Math.max(0, Math.min(1, greenOf(a)))) * (1 - LUNGE.tired * tired);
+  if (rules >= Rules.Thrown) legs.dive = (LEAPS.best - (LEAPS.best - LEAPS.least) * Math.max(0, Math.min(1, greenOf(a)))) * (1 - LEAPS.tired * tired);
   if (own) {
     legs.reaction *= own.reaction;
     legs.topSpeed *= own.speed;
@@ -287,8 +310,8 @@ function around(b: Body, legs: Legs, x: number, y: number, glide: number): boole
   way.by = way.last > 0 ? ey / way.last : 0;
   // Out here everybody turns around and runs: there is nothing to keep an eye on in between.
   const u = way.first > 0 ? b.vx * way.ax + b.vy * way.ay : b.vx * way.bx + b.vy * way.by;
-  way.top = legs.topSpeed;
-  way.acc = legs.acceleration;
+  way.top = legs.topSpeed * legs.sprint;
+  way.acc = legs.acceleration * legs.bursts;
   way.u0 = u <= 0 ? 0 : u > way.top ? way.top : u;
   way.bend = way.first > 0 ? Math.max(CORNER, way.ax * way.bx + way.ay * way.by) : 1;
   return true;

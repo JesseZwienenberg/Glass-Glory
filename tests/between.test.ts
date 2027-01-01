@@ -188,7 +188,9 @@ describe('from one point to the next', () => {
       for (t = -takes + dt; t < serve.at; t += dt) {
         troupe.update(g, t, dt, ball);
         const now = troupe.steps();
-        now.forEach((p, seat) => expect(Math.hypot(p.x - was[seat]!.x, p.z - was[seat]!.z) / dt, `seat ${seat} at ${t}`).toBeLessThan(seat === fetches ? FETCHES + 0.3 : 2.6));
+        // Whoever still ran behind their last ball slows down first.
+        const slows = Math.max(0, 1 - (t + takes) / 0.25);
+        now.forEach((p, seat) => expect(Math.hypot(p.x - was[seat]!.x, p.z - was[seat]!.z) / dt, `seat ${seat} at ${t}`).toBeLessThan(seat === fetches ? FETCHES + 0.3 : 2.6 + 0.9 * slows));
         was = now;
         // The ball is not in play yet, so whoever walks stands still in time for it.
         if (t > 1.2) for (const p of now) expect(Math.hypot(p.vx, p.vz)).toBeLessThan(0.9);

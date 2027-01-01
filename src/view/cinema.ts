@@ -13,7 +13,7 @@ import type { Shot } from './camera.ts';
 import { fiveOf } from './five.ts';
 import { SPIN } from './motion.ts';
 import { clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
-import { standsAt } from './troupe.ts';
+import { diveOf, standsAt } from './troupe.ts';
 
 export type Camera = (t: number, out: Shot) => void;
 
@@ -83,23 +83,23 @@ function hides(film: Film, except: number, eye: P3, p: P3, t: number): boolean {
 
 // --- A trick -------------------------------------------------------------------------------------
 
-/** Seconds of film before and after the hit. */
+/** Seconds of film before the hit. */
 const BEFORE = 0.95;
-const AFTER = 0.85;
+/** And after it, metres across the picture at the start and at the end (it comes closer all the time), how high the camera is then, and how high what it looks at. */
+interface Walks { after: number; across: readonly [number, number]; high: readonly [number, number]; look: readonly [number, number] }
+const USUAL: Walks = { after: 0.85, across: [2.9, 2.2], high: [1.6, 1.05], look: [1, 1] };
 /** Somebody who spins around starts that long before the hit. */
 const SPINS = SPIN.from + 0.5;
-/** Metres across the picture at the start and at the end: it comes closer all the time. */
-const ACROSS = [2.9, 2.2] as const;
 const FOV = 56;
-/** How high it is at the start and at the end. */
-const HIGH = [1.6, 1.05] as const;
 
 /**
  * From where a trick is best seen, in degrees around the player: 0 is from the net, 180 from behind, and more is towards the side of
  * the free hand. The camera walks from the first to the second. Between the legs the ball comes out on the side of the net. Behind a
  * back there is only something to see from behind, and eyes that look the other way are only seen from the front.
  */
-const ANGLES: Record<Trick, readonly [number, number]> = { under: [-20, 45], tweener: [45, -10], back: [165, 215], blind: [-25, 15], spin: [-20, 45] };
+const ANGLES: Record<Trick, readonly [number, number]> = { under: [-20, 45], tweener: [45, -10], front: [50, 5], back: [165, 215], blind: [-25, 15], spin: [-20, 45], dive: [-80, -45] };
+/** In a dive they are long and low, and it is only over when they begin to get up. There 0 is where they throw themselves to. */
+const LONG: Walks = { after: 1.3, across: [3.9, 3], high: [1.25, 0.85], look: [0.9, 0.45] };
 
 /** How far to stand back so that this many metres fit across the screen. */
 const awayFor = (across: number, aspect: number): number => Math.max(3.4, across / (2 * Math.tan(rad(FOV / 2)) * Math.min(1.1, aspect)));
@@ -108,6 +108,8 @@ const awayFor = (across: number, aspect: number): number => Math.max(3.4, across
 const NET = 1.02;
 const WALL = 0.4;
 const CLOSE = 2.8;
+/** And to one who lies on the floor. */
+const LONG_ENOUGH = 4;
 
 /** A walk around one player and along with them, from close by. Whoever wants less movement gets a camera that stands still. */
 function around(film: Film, s: Stroke, aspect: number, still: boolean): Omit<Scene, 'moment'> {
@@ -115,39 +117,49 @@ function around(film: Film, s: Stroke, aspect: number, still: boolean): Omit<Sce
   const them = near(film, s);
   const [a, b] = ANGLES[s.trick ?? 'under'];
   const side = film.left[s.hitter] ? -1 : 1;
-  const turned = looks(s.hitter) > 0 ? 0 : 180;
-  const [start, end] = [s.at - (s.trick === 'spin' ? SPINS : BEFORE), s.at + AFTER];
-  const stand = (t: number, more: number, out: Shot): void => {
+  const dive = s.trick === 'dive' ? diveOf(film, s.contact, s.hitter, toScene(s.contact.x, s.contact.y, s.contact.z), s.at) : undefined;
+  const turned = dive ? deg(Math.atan2(dive.to.x, dive.to.z)) : looks(s.hitter) > 0 ? 0 : 180;
+  const { after, across, high, look } = dive ? LONG : USUAL;
+  const [start, end] = [s.at - (s.trick === 'spin' ? SPINS : BEFORE), s.at + after];
+  /** In a dive the racket is much further ahead of the hips than the feet are behind them. */
+  const middle = (t: number): P2 => {
+    const p = along(them, t);
+    const k = dive ? 0.35 * smooth((t - s.at + 0.4) / 0.35) * (1 - smooth((t - s.at - 0.6) / 0.6)) : 0;
+    return { x: p.x + k * (dive?.to.x ?? 0), z: p.z + k * (dive?.to.z ?? 0) };
+  };
+  const stand = (t: number, more: number, way: 1 | -1, out: Shot): void => {
     const k = still ? 0.55 : clamp((t - start) / (end - start), 0, 1);
-    const angle = rad(mix(a, b, k) * side + turned + more);
-    const away = awayFor(mix(...ACROSS, smooth(k)), aspect);
-    const mid = still ? at : along(them, t);
-    out.pos.set(clamp(mid.x + Math.sin(angle) * away, WALL - HALF_WIDTH, HALF_WIDTH - WALL), mix(...HIGH, k), clamp(mid.z + Math.cos(angle) * away, WALL - HALF_LENGTH, HALF_LENGTH - WALL));
+    const angle = rad(mix(a, b, k) * side * way + turned + more);
+    const away = awayFor(mix(...across, smooth(k)), aspect);
+    const mid = still ? at : middle(t);
+    out.pos.set(clamp(mid.x + Math.sin(angle) * away, WALL - HALF_WIDTH, HALF_WIDTH - WALL), mix(...high, k), clamp(mid.z + Math.cos(angle) * away, WALL - HALF_LENGTH, HALF_LENGTH - WALL));
   };
 
   // Somebody else in front of the camera, the net, or no room for it there: then rather from a bit further around.
   let other = 0;
+  let way: 1 | -1 = 1;
   let least = Infinity;
   const eye = newShot();
-  for (const more of [0, 25, -25, 50, -50, 80, -80, 110, -110, 140, -140, 180]) {
-    let bad = Math.abs(more) / 60;
+  // A dive is as good to see from the other side.
+  for (const by of dive ? [1, -1] as const : [1] as const) for (const more of [0, 25, -25, 50, -50, 80, -80, 110, -110, 140, -140, 180]) {
+    let bad = Math.abs(more) / 60 + (by < 0 ? 0.3 : 0);
     for (let i = 0; i <= 10; i++) {
       const t = mix(start, end, i / 10);
-      stand(t, more, eye);
+      stand(t, more, by, eye);
       const { y, z } = eye.pos;
       const p = them(t);
       if (hides(film, s.hitter, eye.pos, { ...p, y: 1 }, t)) bad += 0.6;
-      if (z * p.z < 0 && mix(y, 0.35, z / (z - p.z)) < NET) bad += 0.15;
-      bad += Math.max(0, CLOSE - Math.hypot(eye.pos.x - p.x, z - p.z)) * 0.5;
+      if (z * p.z < 0 && mix(y, 0.35, z / (z - p.z)) < NET) bad += dive ? 0.5 : 0.15;
+      bad += Math.max(0, (dive ? LONG_ENOUGH : CLOSE) - Math.hypot(eye.pos.x - p.x, z - p.z)) * 0.5;
     }
-    if (bad < least) [least, other] = [bad, more];
+    if (bad < least) [least, other, way] = [bad, more, by];
   }
   return {
     from: start, to: end, at: s.at, side: 0,
     shoot: (t, out) => {
-      stand(t, other, out);
-      const p = along(them, t);
-      out.look.set(p.x, 1, p.z);
+      stand(t, other, way, out);
+      const p = middle(t);
+      out.look.set(p.x, mix(...look, smooth((t - s.at + 0.3) / 0.4)), p.z);
       out.fov = FOV;
     },
   };

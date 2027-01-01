@@ -93,8 +93,8 @@ export function printOf(r: Rally): number {
   };
   for (const b of r.bodies) for (const v of [b.x, b.y, b.vx, b.vy]) add(v);
   r.contacts.forEach((c, k) => {
-    // Stepping in for a tap came after the set was made: it only counts for a position that has it.
-    if (c.ok || k !== Kind.Tap) for (const v of c.ok ? [c.t, c.x, c.y, c.z] : [-1]) add(v);
+    // Stepping in for a tap and the front tweener came after the set was made: they only count for a position that has them.
+    if (c.ok || (k !== Kind.Tap && k !== Kind.Front)) for (const v of c.ok ? [c.t, c.x, c.y, c.z] : [-1]) add(v);
   });
   return h >>> 0;
 }

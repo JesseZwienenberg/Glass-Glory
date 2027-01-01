@@ -11,14 +11,15 @@ import type { Shot } from './types.ts';
  *
  * `hard` is how often that works for a level 0 on a ball that is all of the trouble, and `plain` on an easy one, where a miss is a miss. A ball counts as trouble `from` so many times the spread that this stroke has on an easy ball, and in full at `to`.
  * `swings` is the share that is gone for a swing with everything in it: whoever goes for it that hard can't hold back any more. `green` is the share that a level 8 lacks.
+ * In a dive that is all there is to it, with their belly nearly on the floor, so there it works only `dives` times as often.
  */
-export const KEPT = { hard: 0.7, plain: 0.4, from: 1.1, to: 2.2, swings: 0.6, green: 0.45 };
+export const KEPT = { hard: 0.7, plain: 0.4, from: 1.1, to: 2.2, swings: 0.6, green: 0.45, dives: 0.4 };
 
 /** The chance that somebody gets a ball back that goes wrong. `f` is the spread of this stroke on this ball (`spreadFactor`), `green` how far they still have to come. */
 export function keptOf(c: Contact, s: Stroke, f: number, green: number): number {
-  if (caught(c) || c.kind === Kind.Serve || c.kind === Kind.Outside || c.kind === Kind.Legs || intoNet(c, s.spec.name)) return 0;
+  if (caught(c) || c.kind === Kind.Serve || c.kind === Kind.Outside || c.kind === Kind.Legs || c.kind === Kind.Front || intoNet(c, s.spec.name)) return 0;
   const hard = Math.max(0, Math.min(1, (f / s.spread - KEPT.from) / (KEPT.to - KEPT.from)));
-  return (KEPT.plain + (KEPT.hard - KEPT.plain) * hard) * (1 - KEPT.swings * s.daring) * (1 - KEPT.green * green);
+  return (KEPT.plain + (KEPT.hard - KEPT.plain) * hard) * (1 - KEPT.swings * s.daring) * (1 - KEPT.green * green) * (c.dive > 0 ? KEPT.dives : 1);
 }
 
 /**

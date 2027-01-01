@@ -220,6 +220,18 @@ describe('the run', () => {
     expect(timeToReach(at({ x: 7, y: -3, out: true }), legs, -7, -3)).toBeGreaterThan(20);
   });
 
+  test('is a faster one than on court, and was not before', () => {
+    const was = legsOf(player('legs', 3).attributes, 0, null, Rules.Sprints - 1 as Rules);
+    for (const [, o] of runs) {
+      const b = at(o);
+      const [then, now] = [was, legs].map((l) => timeToReach(b, l, b.tx, b.ty) - b.delay);
+      expect(now! / then!).toBeLessThan(0.93);
+      expect(now! / then!).toBeGreaterThan(0.8);
+    }
+    const inside = at({ x: 2, y: -6, tx: -3, ty: -1 });
+    expect(timeToReach(inside, legs, inside.tx, inside.ty)).toBe(timeToReach(inside, was, inside.tx, inside.ty));
+  });
+
   test('ends beside the ball, on the free floor', () => {
     for (const r of moments) {
       const c = r.contacts[Kind.Outside]!;

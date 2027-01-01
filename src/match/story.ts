@@ -165,7 +165,7 @@ const fromWhere = (from: number, { strokes }: Film, special: readonly Moment[]):
 function watchLine({ about, saves }: Worth, again: number): string {
   const lines = {
     rally: ['A rally that will not end', 'Nobody lets go in this one', 'Both pairs hang on here', 'This one has been going on for a while'],
-    save: saves > 1 ? ['Nobody gives up on a ball here', 'Everything comes back in this one', 'This ball refuses to die', 'Look at the ground they cover', 'One save after the other']
+    save: saves > 1 ? ['Nobody gives up on a ball here', 'Everything comes back in this one', 'This ball refuses to die', 'Look at the ground they cover', 'One save after the other', 'It is not over until it bounces twice', 'Count the balls that looked like winners', 'They run for everything here']
       : ['Somebody only just gets to this one', 'Watch the legs in this one', 'This ball looks gone, but it is not'],
     trick: ['Somebody shows off here', 'Somebody feels like a trick'],
     finish: ['Watch how this one ends', 'Keep an eye on the ball', 'Stay for the last ball', 'The end is the best part of this one'],
@@ -211,7 +211,7 @@ export function endingOf(film: Film, n: Names): Ending {
   const p = s.hitter;
   const finish = finishOf(film);
   const { trick, contact: c } = s;
-  const shot = shotNoun(s.shot, s.contact.kind) + (trick ? ` ${TRICK_TEXT[trick].how}` : '');
+  const shot = shotNoun(s.shot, s.contact.kind) + (trick && trick !== s.shot ? ` ${TRICK_TEXT[trick].how}` : '');
   const you = p === n.me;
   const clipped = clipOf(s.path) !== undefined;
   switch (finish) {

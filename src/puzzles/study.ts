@@ -22,7 +22,7 @@ export const CLEAR = 0.1;
 const NEAR = 2;
 /** Shots that do the same job. */
 const JOBS: Record<Shot, number> = {
-  serve: 0, return: 1, ground: 1, bajada: 1, chiquita: 2, lob: 3, boast: 3, volley: 4, block: 4, drop: 5, bandeja: 6, vibora: 6, smash: 7, kick: 7, rulo: 8, tweener: 9, sidewall: 3, tapout: 10, touch: 10, hook: 11,
+  serve: 0, return: 1, ground: 1, bajada: 1, chiquita: 2, lob: 3, boast: 3, volley: 4, block: 4, drop: 5, bandeja: 6, vibora: 6, smash: 7, kick: 7, rulo: 8, tweener: 9, sidewall: 3, tapout: 10, touch: 10, hook: 11, front: 9,
 };
 /** A volley with hardly any power is a drop. */
 const jobOf = (c: Choice): number => (c.shot === 'volley' && powerOf(c) <= -0.75 ? JOBS.drop : JOBS[c.shot]);
