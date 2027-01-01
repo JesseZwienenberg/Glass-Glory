@@ -7,8 +7,8 @@ import { BaseSequencer, type TestSpecification } from 'vitest/node';
  * It only decides which part they go to, so it needn't be exact: a file that is missing here still runs, and counts as `OTHER`.
  */
 const SLOW: Readonly<Record<string, number>> = {
-  'bodies': 550,
-  'strokes': 430,
+  'strokes': 400,
+  'bodies': 300,
   'session': 275,
   'rally': 265,
   'friendly': 215,
