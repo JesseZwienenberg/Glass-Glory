@@ -4,12 +4,14 @@
  */
 import type { Hair } from '../view/figure.ts';
 
-export interface FaceInfo { id: string; hair: Hair; beard?: boolean; old?: boolean }
+export interface FaceInfo { id: string; hair: Hair; beard?: boolean; old?: boolean; /** A man whose hair hangs to his shoulders. */ long?: boolean }
 
 const row = (ids: string, hair: Hair, o: Partial<FaceInfo> = {}): FaceInfo[] => ids.split(' ').map((id) => ({ id, hair, ...o }));
 
 export const FACES: readonly FaceInfo[] = [
   ...row('m01 m02 m08 m09 m12 m14 m16', 'crop'), ...row('m13', 'crop', { beard: true }), ...row('m03', 'crop', { beard: true, old: true }), ...row('m04 m05', 'crop', { old: true }),
+  // Long hair. These three have a head in a file of its own, as the professionals do: `tools/bodies/likeness.py` puts them together.
+  ...row('m17 m18', 'ponytail'), ...row('m19', 'curls', { long: true }),
   ...row('m06', 'bald'), ...row('m07', 'bald', { old: true }), ...row('m15', 'bald', { beard: true }), ...row('m10', 'curls', { beard: true }), ...row('m11', 'curls'),
   ...row('w01 w03 w10', 'ponytail'), ...row('w07', 'ponytail', { old: true }), ...row('w02 w04 w12', 'bun'), ...row('w05 w06', 'curls'), ...row('w08 w09 w11', 'crop'), ...row('w13', 'crop', { old: true }),
 ].sort((a, b) => (a.id < b.id ? -1 : 1));
