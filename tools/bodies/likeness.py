@@ -256,6 +256,97 @@ def bite(part, eyes, wide=1.0, down=0.0):
     return whole, light, rows
 
 
+def grin(part, eyes, wide, out, up, down):
+    """A smile as on the photos: how much further the corners of the mouth go out, the upper lip up and the lower lip down, for whoever is as happy as can be."""
+    x, y, z = (part.pos - eyes).T
+    col, row = (part.uv * [wide, 1]).T * HEAD
+    skin = (part.fade < 200) & (z > -0.6) & (np.abs(col - 512) < 130) & (row < 520) & (row > 330)
+    middle_ = smooth01((0.3 - np.abs(x)) / 0.16)
+    part.moods[:, 1] += skin * middle_ * np.where(row < SEAM, up * smooth01((row - 366) / 24), -down * smooth01((470 - row) / 32))
+    part.moods[:, 0] += skin * np.sign(x) * out * np.exp(-(((np.abs(x) - 0.28) / 0.13) ** 2) - ((y + 0.74) / 0.17) ** 2)
+
+
+def closed(new, tri, uv, past):
+    """Lips that touch along one smooth line, from corner to corner: the edges of both go there, and `past` each other."""
+    new = new.copy()
+    n, t = len(new), tri.ravel()
+    uv = uv.reshape(-1, 2) * [1, -1] + [0, 1]
+    skin = (uv[:, 1] < 0.6) & (np.abs(uv[:, 0] - 0.5) < 0.06)
+    many = np.bincount(t[skin], minlength=n)
+    col, row = (np.bincount(t[skin], uv[skin, c], minlength=n) / np.maximum(1, many) * HEAD for c in (0, 1))
+    x, y = new[:, 0].copy(), new[:, 1].copy()
+    edges = []
+    for way in (-1, 1):
+        lip = np.nonzero((many > 0) & (np.sign(row - SEAM) == way) & (np.abs(col - 512) < 51))[0]
+        # The last corners of this lip before the other one begins.
+        edge = np.array([a for a in lip if abs(row[a] - SEAM) < 9 and not ((np.abs(col[lip] - col[a]) < 7) & (way * (row[lip] - row[a]) < -0.01)).any()])
+        edges.append(edge[np.argsort(x[edge])])
+    at = np.linspace(x[edges[0]].min(), x[edges[0]].max(), 41)
+    line = np.polyfit(at, np.mean([np.interp(at, x[e], y[e]) for e in edges], 0), 4)
+    for way, e in zip((-1, 1), edges):
+        go = np.interp(x, x[e], np.polyval(line, x[e]) + way * past * (0.5 - 0.3 * smooth01((np.abs(x[e]) - 0.17) / 0.08)) - y[e])
+        far = way * (row - np.interp(x, x[e], row[e]))
+        new[:, 1] += (many > 0) * (np.sign(row - SEAM) == way) * go * np.exp(-((np.maximum(0, far) / 10) ** 2)) * smooth01((0.37 - np.abs(x)) / 0.08)
+    return new
+
+
+def rounded(part, eyes, far):
+    """A skull without corners: where its triangles are large, every edge longer than `far` gets a corner in its middle, on the curve between its ends. The face stays as it is."""
+    n = bake.faces_out(part.pos, part.tri)
+    p, t = part.pos - eyes, part.tri
+    skin = part.fade[t].max(1) <= 200
+    e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1)
+    pairs, back = np.unique(e, axis=0, return_inverse=True)
+    back = back.reshape(3, -1).T
+    i, j = pairs.T
+    mid = (p[i] + p[j]) / 2
+    on = np.zeros(len(pairs), bool)
+    on[back[skin].ravel()] = True
+    on &= (np.linalg.norm(p[i] - p[j], axis=1) > far) & ((mid[:, 1] > 0.5) | (mid[:, 2] < -0.95)) & (mid[:, 1] > -1.1) & ((n[i] * n[j]).sum(1) > 0.3)
+    a = np.concatenate([part.stack(), part.moods], 1)
+    i, j = i[on], j[on]
+    half = (a[i] + a[j]) / 2
+    flat = lambda k: half[:, :3] - ((half[:, :3] - a[k, :3]) * n[k]).sum(1, keepdims=True) * n[k]
+    half[:, :3] += 0.75 * ((flat(i) + flat(j)) / 2 - half[:, :3])
+    new = np.full(len(pairs), -1)
+    new[on] = np.arange(on.sum()) + len(a)
+    out = []
+    for c, m in zip(t, new[back]):
+        k = (m >= 0).sum()
+        if k == 0:
+            out.append(c)
+        elif k == 3:
+            out += [(c[0], m[0], m[2]), (m[0], c[1], m[1]), (m[2], m[1], c[2]), (m[0], m[1], m[2])]
+        elif k == 1:
+            r = int(np.argmax(m >= 0))
+            x, y, z = np.roll(c, -r)
+            out += [(x, m[r], z), (m[r], y, z)]
+        else:
+            # The edge without a new corner comes last.
+            r = (int(np.argmin(m >= 0)) + 1) % 3
+            x, y, z = np.roll(c, -r)
+            one, two = np.roll(m, -r)[:2]
+            out += [(one, y, two), (x, one, two), (x, two, z)]
+    moods = part.moods.shape[1]
+    a = np.concatenate([a, half])
+    # No corner is lost, so everything keeps its number.
+    whole = Part(part.stuff, a[:, :3], a[:, 3:5], a[:, 5:-1 - moods], np.array(out), a[:, -1 - moods])
+    whole.moods = a[:, -moods:]
+    # And then everything there goes towards the middle of its neighbours and back again: that takes the edges away, not the size.
+    _, one, same = np.unique(whole.pos.round(3), axis=0, return_index=True, return_inverse=True)
+    same = same.ravel()
+    q, t = whole.pos[one] - eyes, same[whole.tri[whole.fade[whole.tri].max(1) <= 200]]
+    i, j = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]], t[:, [1, 0]], t[:, [2, 1]], t[:, [0, 2]]]).T
+    count = np.bincount(i, minlength=len(q))
+    w = smooth01((q[:, 1] - 0.62 + 0.9 * smooth01((-0.5 - q[:, 2]) / 0.5)) / 0.3) * smooth01((q[:, 2] + 2.1) / 0.3) * (count > 0) * smooth01((0.98 - np.abs(q[:, 0])) / 0.1)
+    for much in (0.6, -0.62) * 20:
+        mean = np.stack([np.bincount(i, q[j, c], minlength=len(q)) for c in range(3)], 1) / np.maximum(1, count)[:, None]
+        q += (mean - q) * (w * much)[:, None]
+    go = (q + eyes - whole.pos[one])[same]
+    whole.pos += go * (whole.fade <= 200)[:, None]
+    return whole
+
+
 def like_hair(lin, skin, hair):
     line = np.log(np.maximum(hair, 1e-3)) - np.log(skin)
     like = (np.log(np.maximum(lin, 1e-3)) - np.log(skin)) @ line / max(1e-3, line @ line)
@@ -375,7 +466,7 @@ class Maker:
                 row = (np.bincount(t.ravel()[skin], uv[skin, 1], minlength=n) / np.maximum(1, np.bincount(t.ravel()[skin], minlength=n)) * HEAD)[q]
                 near = (row > 0) * smooth01((0.36 - np.abs(new[q, 0])) / 0.2)
                 new[q, 1] += near * (line * np.exp(-(((row - SEAM) / 9) ** 2)) - thin * np.exp(-(((row - one.get('edge', 392)) / 11) ** 2)))
-            if one.get('shut'):
+            if one.get('shut') and one.get('level') != 2:
                 # Lips that touch, so that no teeth are seen between them.
                 skin = (uv[:, 1] < 0.6) & (np.abs(uv[:, 0] - 0.5) < 0.06)
                 row = np.bincount(t.ravel()[skin], uv[skin, 1], minlength=n) / np.maximum(1, np.bincount(t.ravel()[skin], minlength=n)) * HEAD
@@ -394,6 +485,8 @@ class Maker:
             new[q] += (moved(new[q], m['src2'], m['goal2'], m['soft2']) - new[q]) * w[:, None]
         if one.get('level'):
             new = level(new, who.tri[head], one['level'])
+            if one.get('shut') and one['level'] == 2:
+                new = closed(new, who.tri[head], who.uv[head], one['shut'])
             if one.get('slim'):
                 # Cheeks and a jaw that were measured on smiles are a little too wide for a face that is calm.
                 px, py, pz = new.T
@@ -515,8 +608,21 @@ class Maker:
             if one.get('level'):
                 # Where this hair begins, it shines like hair, and the forehead beside it like skin.
                 dark = np.log(skin @ GREY) - np.log(np.maximum(ndimage.gaussian_filter(head @ GREY, 1.5), 2e-3))
-                over = own[..., 3] / 255 * on * smooth(y, 0.42, 0.5)
+                over = own[..., 3] / 255 * on * np.maximum(smooth(y, 0.42, 0.5), smooth(x, 0.64, 0.74) * smooth(y, -0.35, -0.2))
                 mask = mask * (1 - over) + np.clip((dark - 0.7) / 0.6, 0, 1) * over
+                # The brows are where his skin has them: hair, and not wet skin with the sky in it.
+                spot_ = on * smooth(y, 0.04, 0.1) * (1 - smooth(y, 0.44, 0.54)) * (1 - smooth(x, 0.66, 0.74)) * smooth(z, -0.6, -0.5) * (1 - smooth(0.19 - y, 0.0, 0.1) * (1 - smooth(x, 0.5, 0.58)))
+                lum_ = np.log(np.maximum(ndimage.gaussian_filter(head @ GREY, 1.0), 2e-3))
+                brow_ = np.clip((ndimage.gaussian_filter(ndimage.maximum_filter(lum_, 41), 10) - lum_ - 0.45) / 0.5, 0, 1)
+                mask = mask * (1 - spot_) + brow_ * spot_
+                if one.get('ears'):
+                    # An ear can have the colour of the hair of the library: there is no hair on it.
+                    cx, cy, rx, ry = one['ears']
+                    u_, v_ = np.meshgrid(np.arange(HEAD), np.arange(HEAD))
+                    mask = mask * np.prod([smooth(((u_ - c) / rx) ** 2 + ((v_ - cy) / ry) ** 2, 0.9, 1.15) for c in (cx, HEAD - cx)], 0)
+                # Hair keeps some light from the skin beside it.
+                near_ = ndimage.gaussian_filter(mask * smooth(y, 0.3, 0.4), 11) * (1 - mask) * smooth(y, 0.3, 0.42)
+                head = head * np.exp(-0.9 * near_[..., None] * np.array([0.9, 1.0, 1.05], np.float32))
         if one.get('lashes'):
             k = (lashes() * one['lashes'] * on)[..., None]
             head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(want('#120a07')) * k)
@@ -571,6 +677,14 @@ class Maker:
                 # Hair from a photo has its own colour already.
                 k = own[..., 3:] / 255 * (on * smooth(y, 0.4, 0.5))[..., None]
                 head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(np.maximum(linear(own[..., :3]), 2e-3)) * k)
+            if one.get('even'):
+                # Hair from photos ends at a line around the head: what lies below it gets the same colour, or there would be a band around the head.
+                strand = np.where(what == 3, 0, whole) * (on & (y > -1.2))
+                above = np.median(head[(strand > 0.8) & (y > 0.5)], 0)
+                blur = lambda a: ndimage.gaussian_filter(a.astype(np.float32), 18)
+                much_ = np.maximum(blur(strand), 1e-3)
+                mean = np.stack([blur(head[..., c] * strand) for c in range(3)], -1) / much_[..., None]
+                head = head * np.clip(above / np.maximum(mean, 1e-4), 0.2, 4) ** (one['even'] * strand * np.minimum(1, much_ * 4) * (1 - 0.7 * smooth(y, 0.5, 0.9)))[..., None]
             if loose.size:
                 there = hair_[:, HEAD:] > 0.5
                 loose = dye(loose, np.ones(loose.shape[:2]), np.full(loose.shape[:2], one.get('ends', 0.9)), float(np.median((loose @ GREY)[there])))
@@ -635,6 +749,10 @@ def main(library, folder, names):
             own = own_skin(one['skinned']).getchannel('A').resize((HEAD // 2, HEAD // 2), Image.LANCZOS)
             k = np.asarray(own, np.float32)[..., None] / 255 * 0.65
             bump_[:, :HEAD // 2] = (bump_[:, :HEAD // 2] * (1 - k) + np.array([128, 128, 255]) * k).round().astype(np.uint8)
+        if one.get('round'):
+            part = rounded(part, eyes, one['round'])
+        if one.get('grin'):
+            grin(part, eyes, wide, *one['grin'])
         bitten = None
         if one.get('teeth'):
             part, bitten, rows = bite(part, eyes, wide, one.get('bite', 0))
