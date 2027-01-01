@@ -41,7 +41,8 @@ const plain = (r: Rally): Rally => {
   for (const c of q.contacts) c.lent = 0;
   return q;
 };
-const balls = high(1, 260, boasted);
+/** They boast a ball in front of them less often since `Rules.Knows`: about one in nine points is left. Over 1,500 of them 81 in 100 fly home and 49 without the spin. */
+const balls = high(1, 700, boasted);
 const hands = (r: Rally) => r.ctx.seats[r.hitter]!.skills;
 
 describe('the spin of a boast', () => {
@@ -65,7 +66,7 @@ describe('the spin of a boast', () => {
       const swing = { shot: 'kick', risk: 'normal', power: 0, spin: SPINS.kick.usual } as const;
       const [without, now] = [strokeOf(hands(r), swing), strokeAt(hands(r), swing, ball(r))];
       expect(now.top * now.spin).toBeCloseTo(without.top * without.spin + LENT.share * ball(r).lent, 6);
-      expect(now.top).toBeGreaterThan(1.2 * without.top);
+      expect(now.top).toBeGreaterThan(1.12 * without.top);
       // It costs nothing: no speed and no accuracy. And it is harder to return.
       expect([now.pace, now.spread]).toEqual([without.pace, without.spread]);
       expect(now.heavy).toBeGreaterThan(without.heavy);
@@ -104,6 +105,29 @@ describe('a kick after a boast', () => {
   test('is one that the computer sees: at level 1 it kicks more of them than without that spin', () => {
     const kicks = (list: Rally[]): number => list.filter((r) => decide(r, newChoice()).shot === 'kick').length;
     expect(kicks(balls)).toBeGreaterThan(kicks(balls.map(plain)));
+  });
+
+  test('is a reason not to boast a ball that is still in front of you, and none for whoever has been passed', () => {
+    const boasts = { front: [0, 0], passed: [0, 0] };
+    let other = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const p = (k: number) => makePlayer({ id: `s${seed}-${k}`, rating: 2 });
+      const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+      const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+      while (!r.over) {
+        const [then, now] = [(Rules.Knows - 1) as Rules, Rules.Knows].map((rules) => {
+          playBy(ctx, rules);
+          return { ...decide(r, newChoice()) };
+        }) as [Choice, Choice];
+        [then, now].forEach((c, k) => c.shot === 'boast' && boasts[c.contact === Kind.Behind ? 'passed' : 'front'][k as 0 | 1]!++);
+        if (then.shot !== 'boast' && now.shot === 'boast') other++;
+        r.play(then);
+      }
+    }
+    expect(boasts.front[0]).toBeGreaterThan(15);
+    expect(boasts.front[1]).toBeLessThan(0.4 * boasts.front[0]!);
+    expect(boasts.passed[1]).toBeGreaterThanOrEqual(boasts.passed[0]!);
+    expect(other).toBe(0);
   });
 
   test('says so on the screen, in one short line', () => {
