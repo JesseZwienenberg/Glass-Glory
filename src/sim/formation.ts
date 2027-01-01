@@ -72,6 +72,13 @@ export const COVER = { from: 0.7, less: 0.15, most: 2, over: 1.2, time: 0.6 };
  */
 export const STAYS = { deep: 7.6, far: 8.6, comfort: 0.2, step: 1.6, own: 1.2 };
 
+/**
+ * Two who are at the net, less than `near` metres from it, only leave it for a reason (Jesse: "the team that executed the successful lob is stepping backwards. [...] good players should only give up the net sometimes when they get lobbed very well, or when a ball passes them,
+ * or when they play a not so good ball themselves and they fear getting punished"). So after their own stroke they stay, unless it was a lob that lands closer to the net than `SHORT_LOB`, or another ball that is so high when it gets to the others that they can hit it down (`EARNED.high` in `rally.ts`).
+ * And nobody runs to the back for an overhead from further than `smash` metres, or in for it: they are where they want to be.
+ */
+export const HOLDS = { near: 4.9, smash: 5 };
+
 export const MID_DEPTH = 5.4;
 export const BACK_DEPTH = 8.2;
 /**

@@ -11,7 +11,7 @@ import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 
 /** The rules of the points from right before this. */
-const BEFORE = Rules.Rushes;
+const BEFORE = Rules.Crossed;
 const LEVELS = [0, 3, 6];
 
 interface Lobbed {

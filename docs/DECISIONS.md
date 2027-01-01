@@ -971,3 +971,7 @@ One line each: what was chosen, and why.
 - **When the others stay back themselves that is 8.6 metres**: Jesse wants them to go back together "if the lob is really deep and the opponents are walking up", so both have to be true.
 - **They step in further than usual behind a really good overhead** (`STAYS.step`): Jesse asked for it, it can be seen, and it costs nothing.
 - **No repair for calling "up" right after the return**: the test of `Rules.Onward` asked for one, and with traits and somebody who always runs in for a smash it is worth 0.9 points in 100 or less at level 0 by itself.
+- **Behind a good lob of their own a pair stays at the net** (`Rules.Holds`, 1 January, Jesse: "there's no reason to step backwards. You want to be at the net, especially if you just did a successful lob"). Played on from the same moment both ways it makes no difference for the points, and going back and up again is what looks wrong.
+- **They still go back for three things**: a lob that is too short, a smash from within 5 metres and a ball so high that it can be hit down. Jesse names the fear of being punished as a reason, and in exactly those cases staying costs points.
+- **Good players don't walk off by mistake any more, weak ones do**: at level 0 it happened 12 times in 100 points and cannot be told from giving up the net for nothing. Losing your place is a part of being a beginner.
+- **Only a pair that is at the net already**: for one that comes from the back somebody still stays back for a smash, as Jesse asked (`DASH`).

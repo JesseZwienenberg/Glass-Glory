@@ -176,9 +176,11 @@ export const Rules = {
   Crossed: 70,
   /** When one of a pair at the net is lobbed, the other one stays there as long as the lob isn't very deep, and goes along only when it is or when the ball is left for the glass: see `STAYS`. */
   Stays: 71,
+  /** A pair that is at the net only leaves it for a reason: a short lob or a high ball of their own, a smash from close by, or a ball that gets behind them. Not behind a good lob any more: see `HOLDS`. */
+  Holds: 72,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Stays;
+export const NOW: Rules = Rules.Holds;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

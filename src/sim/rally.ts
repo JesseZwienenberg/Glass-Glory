@@ -2,7 +2,7 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { AS_USUAL, BACK, COVER, DASH, RUSH, SOONER, dashedAt, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, STAYS, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
+import { AS_USUAL, BACK, COVER, DASH, HOLDS, RUSH, SOONER, dashedAt, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, STAYS, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
 import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, lightOf, sprint, FOOTWORK, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -1279,6 +1279,7 @@ export class Rally {
       if (c.pressed > PATIENT.pressed && c.kind !== Kind.Outside) usual = BACK;
       else if (from > (ch.shot === 'volley' ? PATIENT.volley : PATIENT.near)) usual = MID;
     }
+    if (ctx.rules >= Rules.Holds && usual !== NET && Math.max(from, Math.abs(bodies[mate]!.y)) < HOLDS.near && (lob ? landDepth >= SHORT_LOB : heightAt(seen, (Math.abs(oa.y) + Math.abs(ob.y)) / 2, dir) <= EARNED.high)) usual = NET;
     this.usual = usual;
     this.exposed = ctx.rules >= Rules.Wish && ctx.rules < Rules.Home && lob && landDepth < SHORT_LOB;
     const line = heldLine(called, usual, this.exposed);
@@ -1309,7 +1310,9 @@ export class Rally {
       }
       const lost = Math.max(0, mind.lost - CRAFT.sense.lost * sense);
       // Whoever has heard where to go knows.
-      const sent = called === null && roll < lost ? MID : line;
+      // And who is at the net already sees that, the more so the better they are.
+      const there = ctx.rules >= Rules.Holds && line === NET && Math.abs(b.y) < HOLDS.near;
+      const sent = called === null && roll < (there ? lost * ctx.seats[i]!.green : lost) ? MID : line;
       const at = i === this.front ? NET : called === null ? this.ownLine(i, sent, lob && landDepth < SHORT_LOB) : line;
       const still = ctx.seats[i]!.manner?.still === true;
       // Alone at the back somebody has to be able to get to both corners.
@@ -1581,6 +1584,8 @@ export class Rally {
     const rushes = this.linesUp(o);
     // One from that far back is nothing to go back for, when somebody is at the net already or on their way.
     if (rushes && Math.abs(o.y) > dashedAt(ctx.rules, ctx.seats[this.hitter]!.green) && [team * 2, team * 2 + 1].some((i) => Math.abs(bodies[i]!.ty) < RUSH.up)) return;
+    // Who is at the net already stays there, unless it comes from so close that one of them has to go back for it.
+    if (ctx.rules >= Rules.Holds && Math.abs(o.y) > HOLDS.smash && [team * 2, team * 2 + 1].every((i) => Math.max(Math.abs(bodies[i]!.y), Math.abs(bodies[i]!.ty)) < HOLDS.near)) return;
     // Off the glass nobody knows where it goes before it has been there.
     const sees = o.walls ? Math.max(DASH.sees, flight.wallT + COMES_UP.sees) : DASH.sees;
     const both = line === NET || (hash(this.seed, this.strokes, 12) >>> 0) / 2 ** 32 < (ctx.rules >= Rules.Rushes ? RUSH.both : DASH.both);
@@ -1617,6 +1622,11 @@ export class Rally {
         then.tx = side * DASH.stays.x;
         then.ty = -dir * DASH.stays.y;
       } else if (runs.every(Boolean) && ctx.rules >= Rules.Onward) then.tx = spotX(ctx, i, NET, o.x, this.called[team].crossed);
+      // The time that they wanted to take was for the place that they thought of first.
+      if (ctx.rules >= Rules.Holds && then.over) {
+        then.over = 0;
+        calmly(then, ctx.seats[i]!.legs, o.t + (runs[k] ? RUSH.lands : 0) - then.since);
+      }
       this.later[i] = then;
     });
   }
