@@ -14,7 +14,7 @@ import { previewShot } from '../src/sim/preview.ts';
 import { QUALITIES } from '../src/sim/qualities.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { hash } from '../src/sim/rng.ts';
-import { comesUp, flightTime, gauge, legalShots, raised, strokeOf } from '../src/sim/shots.ts';
+import { comesUp, floatOf, flightTime, gauge, legalShots, raised, strokeOf } from '../src/sim/shots.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
 
 const context = (seed: number, rating: number): PointContext => {
@@ -54,14 +54,17 @@ describe('how high a ball may come up', () => {
       const c = gauge(p, volley(ball));
       const s = strokeOf(context(1, 0).seats[0]!.skills, { shot: 'volley', risk: 'normal', power: 0, spin: 0 });
       const time = flightTime(c, s, 2, 6);
-      for (const luck of [-2, -1, 0]) expect(comesUp(c, s, luck)).toBe(0);
+      // A level 0 gives a hard ball a bit of height in any case, see `CALM`.
+      const always = floatOf(c, s);
+      expect(always).toBeLessThan(0.45);
+      for (const luck of [-2, -1, 0]) expect(comesUp(c, s, luck)).toBe(always);
       const [one, two] = [comesUp(c, s, 1), comesUp(c, s, 2)];
-      expect(one).toBeCloseTo(c.rise, 5);
+      expect(one - always).toBeCloseTo(c.rise, 5);
       expect(two).toBeGreaterThan(one);
       expect(raised(time, c, s, 6, one)).toBeGreaterThan(time);
       expect(raised(time, c, s, 6, two)).toBeGreaterThan(raised(time, c, s, 6, one));
       // Whoever swings right through it keeps it lower, and pays with accuracy.
-      expect(comesUp(c, strokeOf(context(1, 0).seats[0]!.skills, { shot: 'volley', risk: 'bold', power: 1, spin: 0 }), 1)).toBeLessThan(0.6 * one);
+      expect(comesUp(c, strokeOf(context(1, 0).seats[0]!.skills, { shot: 'volley', risk: 'bold', power: 1, spin: 0 }), 1) - always).toBeLessThan(0.6 * (one - always));
     }
   });
 

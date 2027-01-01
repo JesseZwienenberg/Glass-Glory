@@ -107,7 +107,7 @@ export const FEATURE_COUNT = FEATURES.length;
 export const F = new Float64Array(FEATURE_COUNT);
 
 const rng = new Rng();
-const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity };
+const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity, tops: Infinity };
 const stroke = newStroke();
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const foes: [Body, Body] = [

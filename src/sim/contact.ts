@@ -447,6 +447,10 @@ export class Contact {
   loose = 0;
   /** How many metres higher over the net this one goes in any case, because they only get under it: see `CRAFT.lunge`; filled in by `gauge`. */
   floats = 0;
+  /** How much of a difficult ball somebody keeps under control by giving it height instead, 0 to 1: see `CALM`; filled in by `gauge`. */
+  calm = 0;
+  /** No volley off this ball goes up higher than this, in metres: see `CALM`; filled in by `gauge`. */
+  tops = Infinity;
   /** The signatures of whoever plays this ball; filled in by `gauge`. */
   flair: Flair | null = null;
 
@@ -529,6 +533,8 @@ export class Contact {
     this.loose = o.loose;
     this.hasty = o.hasty;
     this.floats = o.floats;
+    this.calm = o.calm;
+    this.tops = o.tops;
     this.flair = o.flair;
   }
 

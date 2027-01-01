@@ -4,7 +4,7 @@ import { weakSays } from '../src/match/explain.ts';
 import { newFilm, shoot } from '../src/match/film.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from '../src/sim/court.ts';
-import { Rules } from '../src/sim/craft.ts';
+import { NOW, Rules } from '../src/sim/craft.ts';
 import { Match } from '../src/sim/match.ts';
 import { Flight, losesPoint, simulate } from '../src/sim/physics.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -45,21 +45,33 @@ describe('a ball that goes wrong', () => {
   const N = 700;
   const now = new Map<number, Hit[]>();
   const before = new Map<number, Hit[]>();
+  const first = new Map<number, Hit[]>();
   beforeAll(() => {
     for (const level of [0, 3, 7]) {
-      now.set(level, strokes(level, N, Rules.Kept));
+      now.set(level, strokes(level, N, NOW));
       before.set(level, strokes(level, N, Rules.Tape));
+      first.set(level, strokes(level, N, Rules.Bolts));
     }
   });
 
   test('is a miss a lot less often than before, most of all at level 0', () => {
     const left = [0, 3, 7].map((l) => share(now.get(l)!, (h) => h.missed) / share(before.get(l)!, (h) => h.missed));
-    expect(left[0]).toBeLessThan(0.68);
-    expect(left[1]).toBeLessThan(0.75);
+    expect(left[0]).toBeLessThan(0.5);
+    expect(left[1]).toBeLessThan(0.65);
     expect(left[2]).toBeLessThan(0.85);
     // But they do still miss.
-    for (const v of left) expect(v).toBeGreaterThan(0.2);
+    for (const v of left) expect(v).toBeGreaterThan(0.15);
     expect(before.get(0)!.some((h) => h.rec.weak)).toBe(false);
+  });
+
+  test('and less often again since `Rules.Surer`, above all after a hard swing', () => {
+    // Over 6,000 points 0.61, 0.76 and 0.88 of what it was.
+    const left = [0, 3, 7].map((l) => share(now.get(l)!, (h) => h.missed) / share(first.get(l)!, (h) => h.missed));
+    expect(left[0]).toBeLessThan(0.85);
+    expect(left[1]).toBeLessThan(0.92);
+    const hard = (from: Map<number, Hit[]>): number => share([0, 3].flatMap((l) => from.get(l)!.filter((h) => (h.missed || h.rec.weak) && (h.rec.choice.power ?? 0) > 0.9)), (h) => !!h.rec.weak);
+    expect(hard(now)).toBeGreaterThan(hard(first) + 0.08);
+    expect(hard(now)).toBeLessThan(0.7);
   });
 
   test('comes back high over the net or as a short lob, and lands in', () => {
@@ -101,14 +113,15 @@ describe('how often it comes back', () => {
     const r = m.startPoint();
     r.play(decide(r, newChoice()));
     const c = r.contacts.find((k) => k.ok && k.kind !== Kind.Serve)!;
+    c.calm = 0;
     const { skills } = r.ctx.seats[r.hitter]!;
     const drive = (power: number) => strokeOf(skills, { shot: 'ground', risk: 'normal', power, spin: 0 }, newStroke());
     const usual = drive(0);
-    const kept = (f: number, s = usual, green = 0): number => keptOf(c, s, f * s.spread, green);
+    const kept = (f: number, s = usual, green = 0): number => keptOf(c, s, f * s.spread, green, NOW);
     expect(kept(1)).toBeCloseTo(KEPT.plain, 5);
     expect(kept(4)).toBeCloseTo(KEPT.hard, 5);
     expect(kept(1.6)).toBeGreaterThan(kept(1.2));
-    expect(kept(4, drive(1))).toBeLessThan(0.5 * kept(4));
+    expect(kept(4, drive(1))).toBeLessThan(0.7 * kept(4));
     expect(kept(4, drive(-0.5))).toBeCloseTo(kept(4), 5);
     expect(kept(4, usual, 1)).toBeLessThan(0.7 * kept(4));
     c.kind = Kind.Outside;

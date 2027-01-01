@@ -205,6 +205,8 @@ export const Rules = {
   Seen: 85,
   /** They run out of the court a lot faster still, see `OUT_THERE` in `movement.ts`. */
   Bolts: 86,
+  /** And more of the balls that they would have missed come back, above all at level 0 and after a hard swing: see `KEPT` in `weak.ts`. */
+  Surer: 87,
   /** When a smash is clearly going to be caught at the net, one of the two who hit it walks out through the gate already, for the tap out that is coming. See `VENTURE` in `formation.ts`. */
   Ventures: 90,
 } as const;
