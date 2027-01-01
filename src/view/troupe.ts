@@ -701,8 +701,8 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
   return { at, much, step: taker < 0 ? clamp(near - 0.8, 0, 0.7) * much : 0 };
 }
 
-/** Beside the court they stand on the other side of the ball than in the engine, facing it: how far that is at the most, in metres, and from how long before the hit they go there, in seconds. And how far from the middle of the court they stand at the most: the wall of a court next door can be at 7.5. */
-const OUTSIDE = { most: 1.8, sets: 1, ends: 7.15 } as const;
+/** Beside the court they stand on the other side of the ball than in the engine, facing it: how far that is at the most, in metres, and from how long before the hit they go there, in seconds. And how far from the middle of the court they stand at the most: the wall of a court next door can be at 7.5. For a ball that is there too they have to go `past` it. */
+const OUTSIDE = { most: 1.8, sets: 1, ends: 7.15, past: 0.4 } as const;
 /** Where somebody stands on the floor. The engine keeps the body near the ball; the swing decides on which side of it. */
 function wanted(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
   place(film, seat, t, spot);
@@ -717,7 +717,8 @@ function wanted(film: Film, seat: number, left: boolean, swings: readonly Near[]
     if (w <= 0) continue;
     const to = stanceFor(seat, left, s, skillIn(film, seat));
     place(film, seat, s.t, spot);
-    const dx = (beside ? clamp(to.x, -OUTSIDE.ends, OUTSIDE.ends) : to.x) - spot.x;
+    const ends = Math.max(OUTSIDE.ends, Math.abs(s.at.x) + OUTSIDE.past);
+    const dx = (beside ? clamp(to.x, -ends, ends) : to.x) - spot.x;
     const dz = to.z + spot.y;
     const k = w * Math.min(1, (beside ? OUTSIDE.most : 0.95) / Math.max(0.01, Math.hypot(dx, dz)));
     p.x += dx * k;
