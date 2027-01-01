@@ -876,6 +876,9 @@ One line each: what was chosen, and why.
 - **It is a small fist, a smile and the walk to the partner, and then the usual high five**: Jesse asked for a high five without jumping or cheering on 27 December.
 - **Only the pair that wins celebrates, and the other pair doesn't give up sooner**: Jesse didn't ask for that, and somebody who still runs for a lost ball looks better than somebody who stops.
 - **The high five still waits for the ball to be dead**, because until then the point isn't theirs.
+- **Both hands go up, the one with the racket too, and to the other pair** (Jesse, 1 January: "put his hands up as a way to say sorry"): that is how it looks on television, and from the camera behind the players both can be seen beside the head.
+- **Only whoever hit the ball off the tape says sorry, and also when an opponent still got to it but missed because of the tape**: the tape won that one just as well. A ball that they played back well is an ordinary one again.
+- **The high five still comes, later and without a fist**: they did win the point, but nobody cheers about luck.
 - **No word on the screen says it sooner**: the score and the reason come when the ball is dead. Only "Your ball" goes away when my own player already lets it go.
 - **An arm that hangs keeps its elbow outside of the body** (`BESIDE.elbow` in `pose.ts`): some recordings are of people with crossed arms, and with a racket in the hand that elbow went through the belly on the way to a high five.
 - **Rotterdam Ahoy has real advertisements, the other courts have none** (31 December, Jesse: "Keep the advertisements if possible"): they are drawn in code after the photos. The names of players and the logo of the television channel in those pictures stay out.
@@ -1098,6 +1101,9 @@ One line each: what was chosen, and why.
 - **The same camera and the same reader of bodies for the game as for the video**: a body at the far end comes out 17 cm too short that way, in both. Comparing the video with the bones of the game would have made every professional a dwarf.
 - **The recordings stay, and the way of waiting goes on top** (`RALLIES`): nobody in a free collection of movements plays at the net of a padel court, and lean, width and height were all that was different.
 - **As much as they do by level**: a beginner who stands like a professional would look wrong, and it was professionals who were measured.
+- **A smash stays what it is up to 6 metres from the net, although it is rarer there on television** (`PATIENT`, `Rules.Measured`): Jesse wants bad lobs punished and rallies more spectacular than on television, so only what nearly nobody does there, a smash from 6 metres and further, went out. And not all of it: every smash less is a ball less that somebody runs out of the court for. Taking it out from 5 metres on was tried: then there were half as many smashes, and more volleys instead.
+- **Not for weaker players**: nobody measured those, and a smash from far back does win them points.
+- **Half a metre further from the net and not the whole difference of 0.8** (`FURTHER`): with 0.8 they lose 1 or 2 points in 100, probably because a low ball gets down to their feet there.
 - **How often somebody misses doesn't come from this video**: it has only the best rallies, and Jesse wants more spectacular ones than on television anyway (one miss in 15 rallies is fine where television has one in 5).
 
 ## The Spanish umpire and the commentator (1 January)
@@ -1277,7 +1283,8 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **A tattoo around the whole neck is one piece of flowers and leaves with dark between them** (Jesse, 1 January: "so his entire neck is covered"): from the other side of the court it has to read as covered, and loose drawings don't.
 - **A tattoo is only around the whole neck when that was said**: "neck tattoo" stays the small ones on both sides.
 - **The compression sleeve is black when nobody says a colour**, and so are those of Tapia and Augsburger: a black one is sold with Tapia's name on it. It ends above the elbow, like the ones players wear against injuries. It is only a look.
-- **Whoever Jesse described without a skin colour or a nationality is white** (Jesse, 1 January). People of their database who aren't described stay a mix, like everybody who is made up: about them nothing was said.
+- **Whoever Jesse said nothing about is a white, right-handed man of about 30 with short blonde or dark hair** (Jesse, 1 January), unless the database says it is a woman: it guessed before, and got men wrong. Women mostly have a ponytail or a bun, because of our six plain faces only one has short hair.
+- **They choose from four faces for men and six for women**, each in some shades of hair. More faces would mean beards, grey hair or a hairline that is going, and that isn't plain.
 
 ## Nobody who is up the court walks back behind a good ball (1 January)
 
@@ -1286,3 +1293,5 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Behind a low ball they hold their ground instead of going on**: going on wins a bit more, but then the net changes hands more often again, and professionals mostly stay where they are.
 - **A lob that can be smashed from within 5.5 metres still sends one of them back**: that is the fear of getting punished that Jesse calls a good reason, and one runs in while the other one stays back, as they asked on 30 December.
 - **The same 5.5 metres for weak smashers**: for level 6 it was 3.5 at first, and then whoever stayed lost 4 points in 100.
+- **Behind their own smash that comes back low off the glass the pair stays at the net** (`Rules.Braves`, found by the test of `Rules.Gains`): running back was our own choice of 29 December, it loses 4 points in 100 by now, and two who leave the net for no visible reason is what Jesse keeps seeing.
+- **Only behind one that the others can hit down, from 1.05 metres up, they still run**: Jesse calls the fear of getting punished a good reason, and staying wins nothing there.

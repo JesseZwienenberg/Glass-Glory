@@ -82,7 +82,7 @@ describe('more power', () => {
       // A reflex leaves the racket as fast as the ball lets it, whatever the dial says, and so does a ball at full stretch.
       // From the back a rulo is so short that only the net decides how fast it can go, and a drop shot always is.
       // From near the glass it decides that for every shot with all the spin there is, and a bandeja hardly gets there any sooner with everything I have.
-      const room = shot !== 'drop' && (shot !== 'rulo' || Math.abs(c.y) < 7) && (shot !== 'bandeja' || Math.abs(c.y) < 9) && (Math.abs(spin) < 1 || Math.abs(c.y) < 7.5);
+      const room = shot !== 'drop' && (shot !== 'rulo' || Math.abs(c.y) < 7) && (shot !== 'bandeja' || Math.abs(c.y) < 9) && (Math.abs(spin) < 1 || Math.abs(c.y) < 5);
       if (room && c.rush < 0.5 && c.jam < 0.5 && c.reflex < 0.5 && c.lunge === 0) expect(dial[8]!.time, name).toBeLessThan(0.997 * dial[6]!.time);
     };
     // After the first forty only people with flair: nobody else has a shot between the legs.

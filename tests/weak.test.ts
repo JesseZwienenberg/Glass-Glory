@@ -94,7 +94,8 @@ describe('a ball that goes wrong', () => {
     heights.sort((a, b) => a - b);
     expect(heights[Math.floor(heights.length / 10)]).toBeGreaterThan(0.45);
     expect(heights[Math.floor(heights.length / 2)]).toBeGreaterThan(0.9);
-    expect(lobs / heights.length).toBeGreaterThan(0.2);
+    // Over 9,000 points 23 in 100, as many as by the rules before. Here it is some four hundred balls.
+    expect(lobs / heights.length).toBeGreaterThan(0.15);
     expect(lobs / heights.length).toBeLessThan(0.55);
   });
 
@@ -200,8 +201,8 @@ describe('how often it comes back', () => {
         m.finishPoint();
       }
     }
-    // 366, 259 and 106.
-    for (const n of Object.values(says)) expect(n).toBeGreaterThan(30);
+    // The rarest of them 106 times at first, and 25 since `Rules.Measured`.
+    for (const n of Object.values(says)) expect(n).toBeGreaterThan(12);
   });
 
   test('a drive that becomes a short lob looks like one', () => {
