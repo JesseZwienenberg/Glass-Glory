@@ -215,6 +215,8 @@ export const Rules = {
   Gains: 91,
   /** In a long rally everybody gets into it: a little more accurate, and a little sooner in for something special. See `FLOW` in `rally.ts`. */
   Flow: 92,
+  /** As professionals do on television: a pair at the net stands half a metre further from it, and good players play a bandeja or a víbora from 6 metres and further. See `FURTHER` in `formation.ts` and `PATIENT` in `policy.ts`. */
+  Measured: 93,
   /** And a pair at the net stays there when their own smash comes back off the glass, unless the others can hit it down: see `COMES_UP` in `rally.ts`. */
   Braves: 94,
 } as const;
