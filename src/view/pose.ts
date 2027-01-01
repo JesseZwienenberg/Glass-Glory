@@ -18,7 +18,7 @@ import { clapAt, fistAt } from './five.ts';
 import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { TAPPED, giveAt } from './netting.ts';
 import { baseYaw, mix, smooth, wrap, type P2, type P3 } from './space.ts';
-import { ALERT, PRO, SERVER, dip } from './strokes.ts';
+import { ALERT, BOTH, PRO, SERVER, dip } from './strokes.ts';
 import { LASTS, goingOf, momentOf, muchOf, paceOf, startOf, type Going, type Landing, type Moment } from './take.ts';
 import { TAKES } from './takes.ts';
 
@@ -142,8 +142,8 @@ const ZERO: N3 = [0, 0, 0];
 const ELBOW: N3 = [-0.6, -0.8, -0.45];
 /** The same for the free arm. */
 const BOW: N3 = [0.6, -0.8, -0.45];
-type Extra = 'kick' | 'wide' | 'hold' | 'aim' | 'side' | 'arch' | 'tilt' | 'heel' | 'flat' | 'taken' | 'hips';
-const EXTRAS: readonly Extra[] = ['kick', 'wide', 'hold', 'aim', 'side', 'arch', 'tilt', 'heel', 'flat', 'taken', 'hips'];
+type Extra = 'kick' | 'wide' | 'hold' | 'grips' | 'aim' | 'side' | 'arch' | 'tilt' | 'heel' | 'flat' | 'taken' | 'hips';
+const EXTRAS: readonly Extra[] = ['kick', 'wide', 'hold', 'grips', 'aim', 'side', 'arch', 'tilt', 'heel', 'flat', 'taken', 'hips'];
 const ELBOWS = [['elbow', ELBOW], ['bow', BOW]] as const;
 /** The same hands, elbows and racket, for shoulders that are turned so much further. */
 function turnedKey(k: Key, by: number): Key {
@@ -213,6 +213,9 @@ const IN_FRONT = 0.065;
  * one side of the face the arm has to come before the hand goes there, how fast it does, and how far it goes around the edge, and how quickly it follows all of that.
  */
 const CRADLE = { at: 0.14, further: 0.2, up: [0.35, 1.5], leans: 0.7, thick: 0.03, tips: 0.1, sure: 0.25, turns: 7, around: 0.22, follows: 16 } as const;
+/** And when it goes on to the handle: how far it is from the other hand then, in metres, and how far it closes. */
+const ABOVE_IT = 0.088;
+const CLOSED = 0.85;
 type Ease = (q: number) => number;
 /** From one pose to the next: into the ball the hand speeds up and the racket whips through after it, then both run out. The hand first, then the racket. */
 interface Pace { usual: Ease; hit: readonly [Ease, Ease]; out: readonly [Ease, Ease]; round?: number }
@@ -225,6 +228,8 @@ const PUNCHING: Pace = { usual: smooth, hit: [(q) => q ** 1.7, (q) => q ** 2.3],
 
 /** How far the knees of somebody who plays well bend at most, in metres that the hips go down, and how much further the back does, in radians. */
 const DEEPEST = 0.42;
+/** With both hands on the racket the back bends sooner than the knees. */
+const DEEP_ENOUGH = 0.3;
 const STOOP = 0.4;
 /** How far somebody goes after a ball that their arm doesn't reach, in metres. */
 const FURTHER = 0.35;
@@ -746,9 +751,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     // A last long step to a ball looks the same for everybody.
     const { lunge } = s;
     const [aside, ahead] = lunge ? lungeWay(lunge, u, yaw, baseYaw(p.seat) + (AWAY.has(s.kind) ? Math.PI : s.yaw ?? 0), hand) : [0, 0];
-    const fun = lunge ? lungeSwing(lunge, { x: aside, z: ahead }, s.at.y, D.sweet, hs, D.s) : swingAt(s.kind, s.at.y);
+    const fun = lunge ? lungeSwing(lunge, { x: aside, z: ahead }, s.at.y, D.sweet, hs, D.s) : s.both ? BOTH[s.kind]! : swingAt(s.kind, s.at.y);
     const take = s.take !== undefined && a.skill > 0 ? TAKES[s.take]! : null;
-    const pro = a.skill > 0 && !take && !lunge ? PRO[s.kind] : undefined;
+    const pro = a.skill > 0 && !take && !lunge ? (s.both ? BOTH : PRO)[s.kind] : undefined;
     const skill = pro || take ? a.skill : 0;
     const both = pro ? [fun, pro] : [fun];
     const since = s.since ?? 9;
@@ -773,9 +778,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const plain = (x: Swinging): Key => ({ ...x.hit, u: 0, r: ZERO });
     const best = take ? keyOf(momentOf(take, 0), D, p.left) : null;
     const hit = pro ? mixKey(plain(fun), plain(pro), skill) : best ? mixKey(plain(fun), { ...best, r: ZERO }, skill) : plain(fun);
-    if (pro) hit.d = arc(hit.d, dip(hit.d, s.at.y), skill, ZERO);
+    if (pro || s.both) hit.d = arc(hit.d, dip(hit.d, s.at.y / hs, s.both), s.both ? 1 : skill, ZERO);
     // The hand must put the sweet spot on the ball at contact.
-    const off = lunge ? { x: aside * farTo(lunge, s.at.y), z: ahead * farTo(lunge, s.at.y) } : { ...meets(s.kind, s.at.y, take ? 0 : skill) };
+    const off = lunge ? { x: aside * farTo(lunge, s.at.y), z: ahead * farTo(lunge, s.at.y) } : { ...meets(s.kind, s.at.y, take ? 0 : skill, undefined, s.both) };
     const d = tmp.c.set(...hit.d).normalize().clone();
     if (best) {
       off.x = mix(off.x, best.r[0] * D.s + d.x * D.sweet, skill);
@@ -795,7 +800,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const shoulder: N3 = [-D.shoulderX, D.shoulderY - hit.low + (above ? 0.1 : 0.06 * upTo(s.kind, s.at.y)), 0.06];
     /** How much further the knees and the back of somebody who plays well have to bend to get down to the ball, from 0 to 1. */
     let down = 0;
-    const knees = Math.max(0, DEEPEST - hit.low);
+    const knees = Math.max(0, (s.both ? DEEP_ENOUGH : DEEPEST) - hit.low);
     if (pro) {
       // Turned, leant over and bent back as far as it is then.
       const chest = D.shoulderY - D.waistY + (above ? 0.07 * D.s : 0);
@@ -850,7 +855,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const [set, coil] = [setFor(own), (key.hips ?? 0) + COILED[own]];
       const twist = coil < 0 ? Math.min(key.twist, coil) : Math.max(key.twist, coil);
       const to: Key = own === 'high' ? key : { ...key, twist };
-      return mixKey(key, { ...to, ...armsOf(set, chestOf(set, D, p.left), chestOf(to, D, p.left), D), hold: set.hold ?? 0, aim: set.aim ?? 0 }, much, much, p.sidesOf(`waits ${name}`));
+      return mixKey(key, { ...to, ...armsOf(set, chestOf(set, D, p.left), chestOf(to, D, p.left), D), hold: set.hold ?? 0, grips: 0, aim: set.aim ?? 0 }, much, much, p.sidesOf(`waits ${name}`));
     };
     /** The take as it was, but for the hand with the racket, that has to get to this ball. */
     const taken = (when: number): Key => {
@@ -1744,6 +1749,18 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     much = smooth(helps);
     j.handL.lerp(j.ankle, much);
     much *= smooth(Math.abs(p.behind));
+    // Or around the handle, right above the other one.
+    const grips = smooth(key.grips ?? 0);
+    if (grips > 0) {
+      const at = j.fist.clone().addScaledVector(j.dir, ABOVE_IT * D.s);
+      const wrist = V();
+      p.holds[5] = wristOf(at, j.shL, j.pole, D.fist, wrist, HELD, p.holds[5]!);
+      const around = orient(M(), wrist, wrist.clone().sub(at), j.dir);
+      j.handL.lerp(wrist, grips * much);
+      palm.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(palm).slerp(tmp.r.setFromRotationMatrix(around), grips));
+      much = Math.max(much, grips * smooth(helps));
+      f.mood.z = Math.max(f.mood.z, CLOSED * grips * smooth(helps));
+    }
   } else if (!tells) p.cradle = null;
   if (clap > 0) {
     // For a high five the palm turns to the other one. A hand that waits or falls goes on where the arm below the elbow goes, only a little further up.

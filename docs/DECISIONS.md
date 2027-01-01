@@ -68,7 +68,7 @@ One line each: what was chosen, and why.
 - **The hall murmurs with synthesised voices and hushes during a rally**: a constant sound under everything tires the ears on a phone.
 - **The umpire is the phone's own English voice**: a voice made with Web Audio would sound like a robot. Without such a voice there is no umpire.
 - **Music only between matches**: during a match you listen to the ball.
-- **On a wide screen the game stays an upright column**: it is made for one hand, and a second layout would get half the care.
+- **On a wide screen the game stays an upright column**: it is made for one hand, and a second layout would get half the care. Replaced on 1 January, see "Landscape on a computer".
 - **The zones show comfort, not reach**: almost every ball can be reached somewhere, so "can they get there" says nothing. "Do they play it with ease" predicts what comes back.
 - **One dial for power instead of safe, normal and bold**: Jesse asked to choose the power. It is what risk already did (faster, lower, wilder), but now you see the speed, the target and their zones change while you slide. For a lob it is the height.
 - **Four views while time stands still**, from behind, just behind your head, from above and through your own eyes: aiming and choosing where to run ask for different views. In the two low views a finger moves the target slower, because one pixel up is metres away.
@@ -943,6 +943,15 @@ One line each: what was chosen, and why.
 - **They are up to 0.7 seconds early for a ball that they get, and never faster in the picture than their own legs are out there** (`EARLY`, `fastest` in `dash.ts`): a level 5 doesn't sprint like a level 0.
 - **Only on a way through the gate, and for everybody the same share**: on court the speed of every level was weighed many times, and nobody asked for another one there.
 
+## Landscape on a computer (1 January)
+
+- **A wide window shows a match in all of it** (Jesse: simulated matches on a PC should look "a bit more like it does on TV"; "Yes, build that"): the score stays in the corner with both pairs and the games, also during a rally, because there is room for it.
+- **The shape of the window decides, and not the device**: whoever makes the window small and upright gets the phone layout at once. A phone on its side is too low to count, and is asked to turn upright as before.
+- **What I choose from stands beside the court and not under it**: a wide window has no height to spare. The picture only moves aside as far as it has to.
+- **Menus are a column on the left, with the court next to them**: one rule for every screen, so a new one fits by itself. Text that runs across a whole monitor is hard to read.
+- **Watching a match starts from the low camera of a broadcast in a wide window, and playing does not**: that is what Jesse asked it for, and aiming is easier from higher up. Another view that is picked there is kept apart from the one on a phone.
+- **At most about four million pixels are drawn on a sharp, large screen**: more can hardly be seen and would cost the smooth picture.
+
 ## The short replays from beside the court (1 January)
 
 - **Everything that is shown again because it was special is filmed from beside the court** (Jesse: "from a camera's perspective that is next to the court at the side"), tricks as well: the camera that walked around the player is gone. It holds for a match that I watch, my own matches and the analysis alike, because it is the same replay.
@@ -1158,3 +1167,9 @@ One line each: what was chosen, and why.
 - **What Jesse wrote about people travels as plain words, and the game makes sense of them** (`describe.ts`): when it learns to show glasses, nobody has to change the other app or send the list again.
 - **Whoever was described wears nothing on their head unless that was said, and isn't heavy either**: a cap or a belly that chance gave somebody would be wrong in the eyes of who knows them.
 - **Of two partners for one side, whoever wants it most gets it** (`insists`): Jesse's list has three strengths, always, strong and plain.
+- **Only what Jesse's list asks for** (1 January): clear and sports glasses, tattoos in the neck only, and three kinds of facial hair. More kinds can follow when somebody has them.
+- **Glasses, moustaches and tattoos never come by chance**: on somebody Jesse knows they would be wrong, and the faces of people who are made up stay as careers know them.
+- **A backhand with two hands changes nothing about the ball**: Jesse said how people play it, not that it is better or worse. What is good or bad about a backhand is in the stats.
+- **Who doesn't like the Australian formation goes back to their own side when there is time**, not at all costs: the pair is as strong as before, so it is a habit and no advantage.
+- **Somebody who always wears Padelcasa also does against me, unless I wear it**: two pairs in the same shirt can't be told apart.
+- **Three men with long hair have heads of their own instead of being in the file with all bodies**: nobody has to download them who never meets one.

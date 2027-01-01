@@ -33,6 +33,8 @@ export interface Settings {
   found: number | null;
   /** Where I look from. */
   view: View;
+  /** And from where I watch a match in a wide window: from the camera of a broadcast, unless I pick another one. */
+  wideView: View;
   /** And who films a replay. */
   watch: Watch;
   tempo: Tempo;
@@ -54,7 +56,7 @@ export interface Settings {
   school?: boolean;
 }
 
-const START: Settings = { sound: true, crowd: true, umpire: true, umpireIn: 'en', commentary: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', watch: 'film', tempo: 'normal', court: HOME_COURT, outfit: 'club', scoring: USUAL_FORMAT, numbers: false, groups: { pros: true, own: true, random: true }, fullNames: false, seen: [], school: true };
+const START: Settings = { sound: true, crowd: true, umpire: true, umpireIn: 'en', commentary: true, music: true, haptics: true, calm: null, quality: null, found: null, view: 'behind', wideView: 'tv', watch: 'film', tempo: 'normal', court: HOME_COURT, outfit: 'club', scoring: USUAL_FORMAT, numbers: false, groups: { pros: true, own: true, random: true }, fullNames: false, seen: [], school: true };
 
 export const settings = signal<Settings>(START);
 

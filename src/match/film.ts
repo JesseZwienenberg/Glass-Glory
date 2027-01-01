@@ -125,6 +125,8 @@ export interface Film {
   legs: Legs[];
   /** Hitting hand per seat. */
   left: boolean[];
+  /** Who plays the backhand with both hands. Not in films from before that could be. */
+  both?: boolean[];
   /** How tired each of them is when it starts, 0 to 1. Only for how they look. */
   tired?: number[];
   /** How much each of them likes to show off, 0 to 1. */
@@ -179,6 +181,7 @@ export function newFilm(r: Rally, swapped = false): Film {
     wind: { x: r.ctx.physics.windX, y: r.ctx.physics.windY },
     legs: r.ctx.seats.map((s) => ({ ...s.legs })),
     left: r.ctx.seats.map((s) => s.player.leftHanded),
+    ...(r.ctx.seats.some((s) => s.player.twoHanded) ? { both: r.ctx.seats.map((s) => s.player.twoHanded ?? false) } : {}),
     tired: r.ctx.seats.map((s) => s.fatigue),
     flair: r.ctx.seats.map((s) => flairIn(s.player)),
     green: r.ctx.seats.map((s) => Math.max(0, Math.min(1, greenOf(s.player.attributes)))),

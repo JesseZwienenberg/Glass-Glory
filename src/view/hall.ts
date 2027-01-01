@@ -413,7 +413,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       const clothes = wardrobe(f);
       drapes(clothes.body, f.drape, true);
       drapes(clothes.head, f.drape, false);
-      const body = figureMesh(f, [clothes.body, clothes.head]);
+      const body = figureMesh(f, [clothes.body, clothes.head, ...(clothes.lens ? [clothes.lens] : [])]);
       body.layers.set(1);
       const image = figureMesh(f, plainMat, f.few);
       image.layers.set(MIRRORED);
