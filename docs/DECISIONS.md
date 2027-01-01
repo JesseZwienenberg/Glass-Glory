@@ -1083,6 +1083,14 @@ One line each: what was chosen, and why.
 - **It stays dark until everybody has their face and hair**: those are pictures that take a moment to come, and somebody bald is worse than a second of nothing.
 - **In a low window the title goes on one line**: with a career and a running friendly there is no room for two.
 
+## Learning from real rallies (1 January)
+
+- **Only numbers come from the video** that Jesse gave (the best points of 2026, filmed for television): where people stand, how they stand and when they hit. No picture of it is in the repository or the game, because it is somebody else's.
+- **The same camera and the same reader of bodies for the game as for the video**: a body at the far end comes out 17 cm too short that way, in both. Comparing the video with the bones of the game would have made every professional a dwarf.
+- **The recordings stay, and the way of waiting goes on top** (`RALLIES`): nobody in a free collection of movements plays at the net of a padel court, and lean, width and height were all that was different.
+- **As much as they do by level**: a beginner who stands like a professional would look wrong, and it was professionals who were measured.
+- **How often somebody misses doesn't come from this video**: it has only the best rallies, and Jesse wants more spectacular ones than on television anyway (one miss in 15 rallies is fine where television has one in 5).
+
 ## The Spanish umpire and the commentator (1 January)
 
 - **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.
@@ -1253,7 +1261,9 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **On my screen a flat one within 3 metres only stands ready when it comes home above 3.3 metres**, as with a kick (`FINISH.over`). It was 2.6 in the first version. Those between 2.6 and 3.3 win 61 to 87 points in 100 at levels 0 to 2, and the kick that stands there now 95 to 100.
 - **The screen says when a smash comes home low** ("It flies home, but low: whoever runs in can reach it"), from that same height down and only when somebody runs in. "Hit well, it flies home" stood there for every one that gets over the net: at level 0 a full one that comes home below 3 metres wins about 30 in 100 when somebody runs in, one above 3.3 metres 96, and one that nobody runs in for 80.
 - **The computer players keep the weights they had.** Trained again on the new glass (`npm run train`, `npm run train:overheads`), they win 50.3 points in 100 at level 0 and 50.4 at level 3 against those of now (±0.2, 117,000 points): too little to measure everything that hangs on those weights again.
-
+- **A tattoo around the whole neck is one piece of flowers and leaves with dark between them** (Jesse, 1 January: "so his entire neck is covered"): from the other side of the court it has to read as covered, and loose drawings don't.
+- **A tattoo is only around the whole neck when that was said**: "neck tattoo" stays the small ones on both sides.
+- **The compression sleeve is black when nobody says a colour**, and so are those of Tapia and Augsburger: a black one is sold with Tapia's name on it. It ends above the elbow, like the ones players wear against injuries. It is only a look.
 
 ## Nobody who is up the court walks back behind a good ball (1 January)
 
