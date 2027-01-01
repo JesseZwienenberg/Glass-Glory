@@ -427,6 +427,8 @@ export class Troupe {
       c.fatigue = film.tired?.[seat] ?? 0;
       c.idle = walk !== null && c.carry > 0.97 && !c.does;
       c.front = undefined;
+      c.acts = null;
+      c.joy = undefined;
       c.them = between(film, seat, t);
       c.five = five && mine && { glad: five.glad, fist: five.fists[seat % 2]!, from: five.from, at: five.at, turn: mine.turn, first: five.first === seat, ...this.partners(seat, five.hands, five.rise) };
       const flew = a.puppet.feet?.map((f) => f.k >= 0);
@@ -448,6 +450,15 @@ export class Troupe {
     const same = mine.puppet.left === puppet.left;
     // A left and a right hand can only meet with both palms to the front, and nobody does that at the height of the chest.
     return { hands: { x, y: mix(low, high, RISE.tall) + (same ? rise : Math.max(rise, RISE.mixed)), z }, same, mate: { x: cue.x, y: dims.eyeY, z: cue.z } };
+  }
+
+  /** One of them does something outside any film: what is not in `does` is as for somebody who stands there and waits. `starts`: they weren't there a moment ago. */
+  act(seat: number, does: Partial<Cue>, clock: number, real: number, starts: boolean): void {
+    this.film = null;
+    this.t = clock;
+    const { figure, puppet, cue } = this.actors[seat]!;
+    perform(figure, puppet, cue, does, clock, real, starts);
+    this.drape(figure, real, starts);
   }
 
   /** One pair at the net, facing the camera; the other pair is out of the picture. A pair that is glad about it gives a high five now and then. */
@@ -472,7 +483,7 @@ export class Troupe {
       const moving = !starts && real > 0;
       Object.assign(c, {
         t: clock, x, z, vx: moving ? (x - c.x) / real : 0, vz: moving ? (z - c.z) / real : 0, splits: [], mood: glad ? 0 : mood, endAt: 0.7,
-        ball: eye, keen: true, grab: null, does: null, strolls: false, small: 0, carry: 0, relaxed: true, skill: 0, fatigue: 0, idle: !near && !five && clock > 1, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
+        ball: eye, keen: true, grab: null, does: null, strolls: false, small: 0, carry: 0, relaxed: true, skill: 0, fatigue: 0, acts: null, joy: undefined, out: false, idle: !near && !five && clock > 1, front: seat < 2 ? Math.PI : 0, path: undefined, swings: [],
         five: five && stop ? { from: at - 0.7, at, turn: stop.turn, first: seat % 2 === 0, ...this.partners(seat, five.hands, RISE.won) } : null,
       });
       if (starts) a.puppet.reset();
@@ -499,6 +510,20 @@ export class Troupe {
     if (cut) drape.reset();
     drape.step(bones, dt);
   }
+}
+
+/** Poses a body that no film says anything about. */
+export function perform(figure: Figure, puppet: Puppet, cue: Cue, does: Partial<Cue>, clock: number, real: number, starts: boolean): void {
+  Object.assign(cue, {
+    t: clock, vx: 0, vz: 0, splits: [], mood: 0, endAt: Infinity, keen: true, grab: null, does: null, strolls: false, small: 0, runs: 0, carry: 0, relaxed: true, skill: 0, fatigue: 0,
+    idle: false, front: undefined, path: undefined, swings: [], five: null, out: false, acts: null, joy: undefined, comes: null, astride: null, past: null, ...does,
+  } satisfies Partial<Cue>);
+  if (starts) puppet.reset();
+  const { turn } = puppet;
+  puppet.advance(cue, real, real);
+  // Whoever faces a camera also does that during a swing.
+  if (cue.swings.length && cue.front !== undefined) puppet.turn = turn;
+  poseFigure(figure, puppet, cue);
 }
 
 /** How many seconds before a stroke a body knows about it. */

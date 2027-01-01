@@ -11,7 +11,7 @@ import type { Handling } from './handing.ts';
 import { Mover, whoIs, type Flow, type Habit } from './flow.ts';
 import { DOWN_FOR, divesFrom, type Dive } from './dive.ts';
 import { lungesFrom, type Lunge } from './lunge.ts';
-import { ACTS, BREATH, HANDS, KINDS, OFTEN, PAUSE, WAY, chanceOf, habitFor, looksTired, walksLike, wayOf, type Carries, type Habit as Does, type Manner } from './manner.ts';
+import { ACTS, BREATH, HANDS, KINDS, OFTEN, PAUSE, WAY, chanceOf, habitFor, looksTired, walksLike, wayOf, type Carries, type Habit as Does, type Manner, type Act } from './manner.ts';
 import { baseYaw, clamp, looks, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { HIGH, LOW, PRO } from './strokes.ts';
 import { Mien } from './mien.ts';
@@ -561,6 +561,10 @@ export interface Cue {
   idle?: boolean;
   /** What they do with a ball that is brought to the server between two points. */
   does?: Handling | null;
+  /** Somebody else has thought of what their hands do now, and how much of that there is to see, from 0 to 1. Instead of the small things above. */
+  acts?: { act: Act; much: number } | null;
+  /** The same for how glad they look: see `joy` in `mien.ts`. */
+  joy?: number | undefined;
 }
 
 /** A ball on its way to whoever is going to hit it. */

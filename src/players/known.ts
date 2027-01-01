@@ -34,6 +34,8 @@ export interface Known {
   leftHanded?: boolean;
   /** Place in the ranking. Two people can share one. */
   rank?: number;
+  /** The flag they play under. */
+  nation?: Nation;
   /** The id of who they play with. */
   partner?: string;
   club?: string;
@@ -44,6 +46,9 @@ export interface Known {
   stats?: StatsByHand;
   body?: Partial<Body>;
 }
+
+/** As in the address of a website. */
+export type Nation = 'es' | 'ar' | 'br' | 'pt';
 
 export const levelIn = (k: Known): number => k.level ?? k.rating;
 export const strengthIn = (k: Known): number => k.strength ?? levelIn(k);

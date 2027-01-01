@@ -1134,3 +1134,10 @@ One line each: what was chosen, and why.
 - **No dive for a ball that is too far away to get to at the speed of a sprint** (`DIVES.runs`): one dive in ten was, and in the picture that player shot across the court at up to 10 metres per second. Now 8 is the most.
 - **A front tweener by hand is as good as the best other shot, not better** (`Rules.Seen`, from the test): it is for the show, and a button that is always right isn't a choice. The others read it sooner now, instead of it going out more often: a trick that fails is no fun.
 - **In a dive every shot says so on the list, none is "Safe" and no lesson comes first** (from the test): "Hard and deep" is not what comes of it, and what it costs is the news.
+- **Every arena of the tour gets the big clip before a match, not only Milano** (1 January, Jesse: "When the match is played on the Milano P1 court make sure it says that like you see in the clip"): all 28 are tournaments of the same tour, and each says its own name.
+- **At a club the clip is shorter and has no crowd, tunnel or sign** (Jesse: "make it a bit more casual as there are not a lot of fans").
+- **The photo of the four at the net comes in about half of the clips** (Jesse: "sometimes"): often enough to see it, and seldom enough to be glad of it.
+- **The round on the board is drawn** ("Quarter final"): a friendly has none, and the board of the example has one. A match of a career shows its own title.
+- **Flags only for the professionals**: of them it is known where they come from (entry lists of the tour), and of nobody else.
+- **No switch in the settings for the clips**: one tap skips them, and a switch is one more thing to find.
+- **No clip where a match doesn't begin**: after a break, for a second try or a puzzle. Nor before the first match ever, which has enough to explain.
