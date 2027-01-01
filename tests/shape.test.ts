@@ -6,7 +6,7 @@ import { rigFor, type Fitted } from '../src/view/camera.ts';
 vi.stubGlobal('matchMedia', () => ({ matches: false }));
 const { columnFor, isWide } = await import('../src/app/shape.ts');
 
-const WINDOWS = [[1920, 1080], [1920, 940], [1366, 650], [1280, 720], [1000, 760], [900, 500], [2560, 1080], [3440, 1440], [2560, 1440]] as const;
+const WINDOWS = [[1920, 1080], [1920, 940], [1366, 650], [1280, 720], [1000, 760], [900, 500], [911, 437], [2560, 1080], [3440, 1440], [2560, 1440]] as const;
 
 /** Where a place on the floor is, in pixels, when the picture has moved `aside`. */
 function at(w: number, h: number, s: Fitted, aside: number, x: number, z: number): { x: number; y: number } {
@@ -21,8 +21,17 @@ function at(w: number, h: number, s: Fitted, aside: number, x: number, z: number
 const corners = [[-5, 10], [5, 10], [-5, -10], [5, -10]] as const;
 
 test('a computer has a wide window, and a phone never has, whichever way it is held', () => {
-  for (const [w, h] of WINDOWS) expect(isWide(w, h), `${w} x ${h}`).toBe(true);
+  for (const [w, h] of WINDOWS) expect(isWide(w, h, h < 480), `${w} x ${h}`).toBe(true);
   for (const [w, h] of [[412, 915], [360, 640], [915, 412], [932, 430], [844, 390], [820, 1180], [700, 900], [800, 600]] as const) expect(isWide(w, h), `${w} x ${h}`).toBe(false);
+});
+
+test('a computer may have a lower window than a phone on its side, but not as low as you like', () => {
+  for (const [w, h] of [[911, 437], [1093, 420]] as const) {
+    expect(isWide(w, h), `${w} x ${h}`).toBe(false);
+    expect(isWide(w, h, true), `${w} x ${h} with a mouse`).toBe(true);
+  }
+  expect(isWide(1093, 380, true)).toBe(false);
+  expect(isWide(700, 437, true)).toBe(false);
 });
 
 describe.each(WINDOWS)('in a window of %i by %i', (w, h) => {

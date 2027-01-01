@@ -8,6 +8,9 @@ import { looksOf, type Known } from '../players/known.ts';
 import { Scout, filmOf, saysOf, type Clip } from '../match/reel.ts';
 import { fetchHeads } from '../view/bodies.ts';
 import type { Director } from '../view/director.ts';
+import { faceOf } from '../view/faces.ts';
+import { isWoman } from '../view/figure.ts';
+import { faceThere } from '../view/skin.ts';
 import { takesOf } from '../view/trailer.ts';
 import type { Wish } from './trailer.worker.ts';
 
@@ -87,20 +90,26 @@ let visit = 0;
 let shown: unknown = null;
 let matches = 0;
 
-function show(d: Director, { clip, people, film }: Ready): void {
+async function show(d: Director, { clip, people, film }: Ready, stays: () => boolean): Promise<void> {
   const key = `${clip.setup.seed} ${visit}`;
   const s = film.strokes[clip.stroke]!;
   const who = people.map((k) => k.last);
-  batch(() => {
-    arena.value = clip.court;
-    caption.value = { what: `${who[s.hitter]}, ${saysOf(clip.feat, s.speed)}`, who: `${who[0]} & ${who[1]} v ${who[2]} & ${who[3]}` };
-  });
   if (key !== shown) {
     shown = key;
     const kits = KITS[matches++ % KITS.length]!;
-    d.cast(bodiesOf(people).map((b, i) => ({ ...dress(who[i]!, b, i < 2, kits[i < 2 ? 0 : 1]), wearer: who[i]! })), people.map((k) => k.leftHanded === true));
+    const looks = bodiesOf(people).map((b, i) => ({ ...dress(who[i]!, b, i < 2, kits[i < 2 ? 0 : 1]), wearer: who[i]! }));
+    // It stays dark until everybody has their face and hair: those are pictures, which take a moment.
+    d.blackout();
+    batch(() => {
+      arena.value = clip.court;
+      caption.value = null;
+    });
+    d.cast(looks, people.map((k) => k.leftHanded === true));
     d.evening();
+    await Promise.all(looks.map((x) => faceThere(faceOf(x, isWoman(x)))));
+    if (!stays()) return;
   }
+  caption.value = { what: `${who[s.hitter]}, ${saysOf(clip.feat, s.speed)}`, who: `${who[0]} & ${who[1]} v ${who[2]} & ${who[3]}` };
   d.covered = false;
   d.trailer(film, (aspect) => takesOf(film, clip.stroke, clip.feat, aspect, people[s.hitter]!.woman === true, d.still));
 }
@@ -118,9 +127,9 @@ export function attract(d: Director, stays: () => boolean): void {
     if (mine !== visit || !stays()) return;
     coming = null;
     d.on.end = () => void next();
-    show(d, ready);
     // The next one is looked for while this one plays.
     coming = prepare();
+    await show(d, ready, () => mine === visit && stays());
   };
   void next();
 }

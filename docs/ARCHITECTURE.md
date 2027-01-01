@@ -103,16 +103,17 @@ Rules for the look: orange is us and the one main button of a screen, blue is th
 
 ## A wide window
 
-On a computer the game is in landscape (`src/app/shape.ts`). `wide` is true from 900 by 481 pixels and 5:4 on, and then the page has the class `wide`: its styles are the last block of `src/ui/style.css`. Without it nothing is different from a phone.
+On a computer the game is in landscape (`src/app/shape.ts`). `wide` is true from 900 by 481 pixels and 5:4 on, and with a mouse from 900 by 401, because a laptop with the page made larger has a window that low. Then the page has the class `wide`: its styles are the last block of `src/ui/style.css`. Without it nothing is different from a phone. What is lower than that gets the class `flat`, and a line that asks to turn the phone or to make the window larger.
 
 - **A match fills the window**: the screens in `FILLS`, a puzzle on court and the bench. What I choose from stands on the left, and `MatchScreen` tells the director how far it goes (`setInsets`, `left`).
 - **Any other screen is a menu**: a column as wide as `--column` on the left (400 to 480 pixels), with the court next to it. A new screen does that by itself. One that wants the whole window goes into `FILLS` and makes its own layout with `.wide`.
 - **The picture moves aside, the camera does not** (`slide` in `director.ts`, with the view offset of Three.js): the middle of the court comes to the middle of what is free, without looking at it from the side. `rigFor` gets a `Wide` and fits the court into what is left; `Rig.aside` says how far it has to move. In a wide window `lift` of a film or a parade counts as nothing, because nothing covers the bottom.
 - A page that covers the court on a phone leaves the last picture standing beside it, and draws it once more when the window changes.
 - **The friendly match menu is a column too**: the names of the four stand on the players beside it, and in the spotlight the small faces fill the rest of the column in rows. The row of players on court stands further apart (`apart` in `Troupe.parade`), and the arrow keys go along it.
+- **Escape does what the back button of a phone does** (`src/app/back.ts`), but never leaves the page.
 - Watching has a view of its own there (`settings.wideView`), the low camera to begin with.
 
-`tests/shape.test.ts` checks in nine windows that the whole court is beside the panel and the menu. To look at it: any browser window, or a viewport of 1440 by 800.
+`tests/shape.test.ts` checks in ten windows that the whole court is beside the panel and the menu. To look at it: any browser window, or a viewport of 1440 by 800.
 
 ## Learning the game
 

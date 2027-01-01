@@ -947,6 +947,8 @@ One line each: what was chosen, and why.
 
 - **A wide window shows a match in all of it** (Jesse: simulated matches on a PC should look "a bit more like it does on TV"; "Yes, build that"): the score stays in the corner with both pairs and the games, also during a rally, because there is room for it.
 - **The shape of the window decides, and not the device**: whoever makes the window small and upright gets the phone layout at once. A phone on its side is too low to count, and is asked to turn upright as before.
+- **With a mouse a window may be lower** (400 pixels and not 480): a laptop with the page at 150 % was asked to turn its phone upright. A phone on its side still is.
+- **Escape goes back, like the back button of a phone**: everybody tries that first on a computer. In a match it opens the menu, and on the front page it does nothing.
 - **What I choose from stands beside the court and not under it**: a wide window has no height to spare. The picture only moves aside as far as it has to.
 - **Menus are a column on the left, with the court next to them**: one rule for every screen, so a new one fits by itself. Text that runs across a whole monitor is hard to read.
 - **Watching a match starts from the low camera of a broadcast in a wide window, and playing does not**: that is what Jesse asked it for, and aiming is easier from higher up. Another view that is picked there is kept apart from the one on a phone.
@@ -1072,6 +1074,8 @@ One line each: what was chosen, and why.
 - **The real arenas of the tour, whatever court was chosen**: they are the places where these pairs play, and it shows what there is to choose from.
 - **The blur is given up before the quality of a match**: the front page asks for more than a match, and says nothing about how well that will go.
 - **A film as high as the menu leaves room for**: Jesse asked for more space for the menu, so the menu decides, and a small phone gets a smaller film instead of smaller buttons.
+- **It stays dark until everybody has their face and hair**: those are pictures that take a moment to come, and somebody bald is worse than a second of nothing.
+- **In a low window the title goes on one line**: with a career and a running friendly there is no room for two.
 
 ## The Spanish umpire and the commentator (1 January)
 
@@ -1216,3 +1220,12 @@ Jesse asked for a menu like the team selection of FIFA, with a search, suggested
 - **The small faces are one baked picture** (140 kB) and not drawn on the phone: a hundred faces would take seconds while somebody swipes.
 - **The clip before a match has music of our own, not that of Premier Padel** (1 January, Jesse: "Can you add the Premiere Pedal intro music to the intro video?"): that recording and its melody belong to somebody else, and this page and repository are public. Ours has the same kind of energy: deep hits on the cuts, slow heavy drums under fast strings.
 - **The music is written by the game for every clip**, not one file: no clip is the same as the one before, the cuts stay on the beat however long a take lasts, and there is nothing to download.
+
+## A smash keeps its speed off the glass (1 January)
+
+Jesse asked why a flat smash slows down so much, and that it doesn't look realistic because it starts so fast.
+
+- **The glass gives a hard flat ball about half more speed back, and a harder one comes off faster**: that it came off slower was our own rule, to keep a smash that doesn't fly home from being a gift, and it showed.
+- **Not as much as real glass does**: 9.5 m/s is the speed of one that flies home, and with more than that the hardest ones would land in the smasher's own back glass, which Jesse doesn't want.
+- **It stays lower for it**, so that a flat smash wins what it did: only faster it won 12 to 15 points in 100 less.
+- **On my screen a flat one within 3 metres only stands ready when it comes home above 2.6 metres**: a few more of them fly home now, and lower than that somebody who runs in has it.

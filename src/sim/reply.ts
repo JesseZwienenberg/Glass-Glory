@@ -2,7 +2,7 @@ import { ARM, EAGER, FOLLOWS, FLIES, HANGS, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FRO
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
-import { BALL_RADIUS, HELD_UP, KICK, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, hardEnough, kicked, ricochet, ricochetOf, skimOf, slicerOf, wornOf, type OffGlass, type Physics } from './physics.ts';
+import { BALL_RADIUS, HELD_UP, KICK, WIRE, bites, climberOf, deadOf, glassAlong, glassBounceAt, glassLift, glassOn, glassShare, hardEnough, kicked, ricochet, ricochetOf, risesOf, skimOf, slicerOf, wornOf, type OffGlass, type Physics } from './physics.ts';
 
 const G = 9.81;
 
@@ -207,7 +207,7 @@ export function foreseeReply(
       const keeps = skimOf(ph, ud, climber, slicerOf(top));
       if (keeps < 1) {
         across *= keeps;
-        rise *= keeps;
+        rise *= risesOf(ph, ud, climber, slicerOf(top));
       }
       hard = ph.drives && climber < 1 && top >= 0 && cz > KICK.flat.high && flat > KICK.flat.fast ? ricochetOf(ud - HEAVY.drag, HEAVY.room + HEAVY.loose * loose) * (1 - climber) : 0;
       if (hard >= 0.5) {

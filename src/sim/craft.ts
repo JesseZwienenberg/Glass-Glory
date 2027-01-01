@@ -205,9 +205,11 @@ export const Rules = {
   Seen: 85,
   /** They run out of the court a lot faster still, see `OUT_THERE` in `movement.ts`. */
   Bolts: 86,
+  /** A hard ball without topspin comes off the back glass faster the harder it goes in, as on a real court: see `LIVELY` in `physics.ts`. */
+  Lively: 88,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Bolts;
+export const NOW: Rules = Rules.Lively;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
