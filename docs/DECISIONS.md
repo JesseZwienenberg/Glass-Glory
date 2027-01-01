@@ -962,6 +962,16 @@ One line each: what was chosen, and why.
 - **The tap on the net goes by somebody's level and not by their hands** (`MASTERS` in `film.ts`): a Stationary of level 1 has the arm of a level better, so that a level stays an even match, and Jesse wants that tap only at level 0.
 - **Time never makes a ball off the glass harder** (`gauge` in `shots.ts`): with time to spare it became as easy as a normal ball, and for a Glass Whisperer, a Wall or a Stationary that was a step back from what they can do on the run. Only for people with traits, so that old points stay what they were; on who wins it has no effect that can be measured.
 
+## Animations from close by (1 January)
+
+- **Outside the court the picture turns the player around and not the ball** (Jesse: "the movements the players make are very wonky"): the ball always comes off the back glass there, and nobody can hit that while they look at the net. Changing the engine would have changed who wins, for something that is only looks.
+- **So a forehand of the engine is a backhand in the picture out there**: the other way was a body that bends over backwards. The options still say what the engine has, because its chances belong to that side.
+- **At that hit the body may be up to 1.8 m from the engine's place**: with 0.95 m the ball was still behind them in 56 of 121 hits. Nobody sees where the engine has them, and everybody sees a ball behind a back.
+- **The head may turn up to 83 degrees out there** (it was 60): they have to look back at the ball, as people do, and turning the whole body further took the shoulder away from the court.
+- **The racket is fixed in the hand**: with a wrist that is free to go anywhere each pose was easy to make, but the handle came out of the fingers. It costs nothing at the hit, because the arm takes up the difference.
+- **The free hand touches the racket with its fingertips and doesn't close around the throat**: for that its fingers would have to bend by themselves, and real players do both.
+- **The fingers are bent once, by a script, and not at every picture**: the bodies have no bones in their fingers, and the hand hardly changes its grip during a point.
+
 ## The groups of players (31 December)
 
 - **Somebody from a group plays at their own level in a friendly**, and the regulars of the club still at the one that was chosen: a person with a rating who adapts to me would not be that person.
@@ -992,7 +1002,6 @@ One line each: what was chosen, and why.
 - **The way to the benches goes to a place in front of the opening first** (`LANE` in `between.ts`) for whoever would otherwise come near the net: the shortest curve through the opening went along the net for more than a second, with the racket in it. Whoever fetches a ball that lies against the net still goes there.
 - **A tap in the net is calm**: half as fast as the first try (4.5 m/s), and it stays in the net for a moment. A jab of two pictures looked like anger, and nobody sees it on a phone.
 
-
 ## The Spanish umpire and the commentator (1 January)
 
 - **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.
@@ -1000,8 +1009,6 @@ One line each: what was chosen, and why.
 - **The commentator names no players**: every line is a recording, and there are too many names for that. This is the simple first version.
 - **The commentator says only now and then what shot it is** (`OFTEN`), and never two things within 2.6 seconds: every ball would only be noise.
 - **The umpire waits until the commentator has finished**, and a new serve ends whatever still had to be said: the match never waits for a voice.
-
-
 
 ## Fewer mistakes on difficult balls (1 January)
 
@@ -1014,7 +1021,6 @@ One line each: what was chosen, and why.
 - **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
 - **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
 
-
 ## The arenas of Premier Padel (1 January)
 
 - **Twelve new arenas follow Jesse's pictures, and fifteen are our own idea** (1 January, Jesse: "For all tournaments without a photo, just try to think of what it would probably look like"). For those we looked up where they are played: an ice rink in Bordeaux, the Plaza Mayor in Valladolid, a desert club near the pyramids for NewGiza. For Abu Dhabi, Durban and Riyadh we found no place, so they are made up entirely.
@@ -1025,7 +1031,6 @@ One line each: what was chosen, and why.
 - **Only six arenas are in the open air**: Cancún, Italy, Mexico, NewGiza, Paris and Valladolid. Brussels has a tent, and that counts as a roof: no wind and no rain.
 - **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
 - **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.
-
 
 ## Scoring to choose (1 January)
 

@@ -207,6 +207,50 @@ function goes(f: Foot, to: P2, by: P2, left: number, { g, dt, most }: Now, hip: 
   return false;
 }
 
+/** Metres from one foot to the other that a leg needs beside it, and in front of it or behind it once they cross. How quickly a foot goes around the other one, how many seconds ahead it sees that one, and how long before it comes down it is back on its way. */
+const PASSES = { beside: 0.1, ahead: 0.17, quick: 36, sees: 0.05, lands: 0.07 } as const;
+/**
+ * How far a foot has to go aside for the leg of the other one: either it stays on its own side of that, or it is clearly in front of it or behind it. `was`:
+ * which of the two it was in the picture before, so that it goes on like that.
+ */
+function past(at: P2, other: P2, i: number, { left, s }: Pick<Ground, 'left' | 's'>, was: P2 = NONE): P2 {
+  const own = i ? -1 : 1;
+  const [dx, dz] = [at.x - other.x, at.z - other.z];
+  const side = (dx * left.x + dz * left.z) * own;
+  const ahead = dz * left.x - dx * left.z;
+  const least = PASSES.beside * s - side;
+  const way = -was.x * left.z + was.z * left.x;
+  const goes = Math.abs(way) > 0.01 ? Math.sign(way) : Math.sign(ahead) || 1;
+  const further = PASSES.ahead * s * smooth(least / (PASSES.beside * s)) - ahead * goes;
+  if (least <= 0 || further <= 0) return NONE;
+  return least < further ? { x: left.x * own * least, z: left.z * own * least } : { x: -left.z * goes * further, z: left.x * goes * further };
+}
+
+/** A foot on its way goes around the other one, and not through it. Where it comes down stays the same. Says how far aside each of them is in this picture. */
+export function goesAround(p: Puppet, feet: readonly [Foot, Foot], g: Pick<Ground, 's' | 'left'>): [P2, P2] {
+  return [0, 1].map((i) => {
+    const [f, other, r] = [feet[i]!, feet[1 - i]!, p.rounds[i]!];
+    if (f.k < 0 || !(p.dt > 0)) {
+      r.x = r.z = r.vx = r.vz = 0;
+      return NONE;
+    }
+    const half = other.k < 0 ? 1 : 0.5;
+    // A foot goes past in a moment: it goes aside for where the two are going to be.
+    const soon = (q: Foot): P2 => ({ x: q.x + q.vx * Math.min(PASSES.sees, Math.max(0, q.left)), z: q.z + q.vz * Math.min(PASSES.sees, Math.max(0, q.left)) });
+    const [now, next] = [past(f, other, i, g, r), past(soon(f), other.k < 0 ? other : soon(other), i, g, r)];
+    const wants = Math.hypot(now.x, now.z) > Math.hypot(next.x, next.z) ? now : next;
+    const e = Math.exp(-PASSES.quick * p.dt);
+    for (const [k, v] of [['x', 'vx'], ['z', 'vz']] as const) {
+      const away = r[k] - wants[k] * half;
+      const by = (r[v] + PASSES.quick * away) * p.dt;
+      r[k] = wants[k] * half + e * (away + by);
+      r[v] = e * (r[v] - PASSES.quick * by);
+    }
+    const much = smooth(f.left / PASSES.lands);
+    return { x: r.x * much, z: r.z * much };
+  }) as [P2, P2];
+}
+
 export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
   const { dt } = p;
   const { places } = g;
@@ -416,6 +460,9 @@ function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now
     const place = early ?? (flies ? to.land : to);
     const brace = g.led && (flies || early) ? mix(BRACES, -SETS_OFF, g.calm) : 0;
     const left = early ? early.left : flies ? to.left : (1 - f.k) * HASTE;
-    if (goes(f, { x: place.x + g.drift.x * FORESEES - push.x * brace, z: place.z + g.drift.z * FORESEES - push.z * brace }, g.drift, g.led ? Math.min(left, Math.max(0, LONGEST - f.flown)) : left, now, g.hips[i]!)) land(f);
+    const on = { x: place.x + g.drift.x * FORESEES - push.x * brace, z: place.z + g.drift.z * FORESEES - push.z * brace };
+    // Next to the foot that stands, or the legs would go through each other.
+    const beside = feet[1 - i]!.k < 0 ? past(on, feet[1 - i]!, i, g) : NONE;
+    if (goes(f, { x: on.x + beside.x, z: on.z + beside.z }, g.drift, g.led ? Math.min(left, Math.max(0, LONGEST - f.flown)) : left, now, g.hips[i]!)) land(f);
   });
 }

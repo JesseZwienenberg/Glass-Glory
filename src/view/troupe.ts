@@ -560,7 +560,8 @@ function comingTo(film: Film, seat: number, left: boolean, t: number): Incoming 
     if (Math.hypot(x - me.x, -y - me.z) > BESIDE) seen ??= angles.at(-1)!;
   }
   // One that comes straight over their head has no side. They turn the way their stroke does. And right above them a ball has no direction: what counts is where it was before that.
-  const turns = contact.forehand === left ? 1 : -1;
+  // Outside the court they turn to the fence that it comes over.
+  const turns = Math.sign(yawFor(null, seat, toScene(contact.x, contact.y))) || (contact.forehand === left ? 1 : -1);
   if (seen !== null) {
     const off = (Math.abs(wrap(seen)) > BEHIND ? Math.PI * turns + wrap(seen - Math.PI) : wrap(seen)) - seen;
     if (Math.abs(off) > 0.01) angles.forEach((a, i) => (angles[i] = a + off));
@@ -704,6 +705,8 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
   return { at, much, step: taker < 0 ? clamp(near - 0.8, 0, 0.7) * much : 0 };
 }
 
+/** Beside the court they stand on the other side of the ball than in the engine, facing it: how far that is at the most, in metres, and from how long before the hit they go there, in seconds. And how far from the middle of the court they stand at the most: the wall of a court next door can be at 7.5. For a ball that is there too they have to go `past` it. */
+const OUTSIDE = { most: 1.8, sets: 1, ends: 7.15, past: 0.6 } as const;
 /** Where somebody stands on the floor. The engine keeps the body near the ball; the swing decides on which side of it. */
 function wanted(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
   place(film, seat, t, spot);
@@ -712,14 +715,16 @@ function wanted(film: Film, seat: number, left: boolean, swings: readonly Near[]
     const u = t - s.t;
     // For a serve they are already in their place; for a second one they step back into it.
     // Nobody sets off for a ball that they don't get before they have seen where it goes.
-    const sets = s.from === undefined ? 0.6 : Math.min(0.6, s.t - s.from);
-    const w = s.serve && u < 0 ? (s.again ? smooth((u + AHEAD) / 0.7) : 1) : u < 0 ? smooth((u + sets) / (s.from === undefined ? 0.52 : sets)) : 1 - smooth(u / 0.7);
+    const beside = Math.abs(s.at.x) > HALF_WIDTH;
+    const sets = s.from === undefined ? (beside ? OUTSIDE.sets : 0.6) : Math.min(0.6, s.t - s.from);
+    const w = s.serve && u < 0 ? (s.again ? smooth((u + AHEAD) / 0.7) : 1) : u < 0 ? smooth((u + sets) / (s.from === undefined ? sets - 0.08 : sets)) : 1 - smooth(u / 0.7);
     if (w <= 0) continue;
     const to = stanceFor(seat, left, s, skillIn(film, seat));
     place(film, seat, s.t, spot);
-    const dx = to.x - spot.x;
+    const ends = Math.max(OUTSIDE.ends, Math.abs(s.at.x) + OUTSIDE.past);
+    const dx = (beside ? clamp(to.x, -ends, ends) : to.x) - spot.x;
     const dz = to.z + spot.y;
-    const k = w * Math.min(1, 0.95 / Math.max(0.01, Math.hypot(dx, dz)));
+    const k = w * Math.min(1, (beside ? OUTSIDE.most : 0.95) / Math.max(0.01, Math.hypot(dx, dz)));
     p.x += dx * k;
     p.z += dz * k;
   }
@@ -1097,7 +1102,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const lunge = lungeOf(film, c, s.hitter, at, s.at);
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
-      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : yawFor(s.shot, s.hitter, at.x), since, lunge, take: lunge ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, paceFor(s)),
+      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : yawFor(s.shot, s.hitter, at), since, lunge, take: lunge ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, paceFor(s)),
       pace: paceFor(s), cut: s.shot === 'block' ? 0 : cutFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s),
     });
     const near = out.at(-1)!;
@@ -1122,7 +1127,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const spot3 = toScene(c.x, c.y, c.z);
     const lunge = lungeOf(film, c, p.hitter, spot3, at);
     out.push({
-      hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, lunge, yaw: lunge ? turnedTo(lunge.to, p.hitter, kind) : 0,
+      hitter: p.hitter, t: at, kind, at: spot3, serve, trick: null, goes: 1, since: serve ? 9 : c.t, lunge, yaw: lunge ? turnedTo(lunge.to, p.hitter, kind) : serve ? 0 : yawFor(null, p.hitter, spot3),
       take: lunge ? undefined : takeOf(film, p, p.hitter, kind, spot3, serve ? 0 : at, serve ? 9 : c.t), steered: p.steered ?? false,
     });
     const near = out.at(-1)!;
