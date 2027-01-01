@@ -13,7 +13,7 @@ import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { B, buildFigure } from '../src/view/figure.ts';
 import { fiveOf } from '../src/view/five.ts';
-import { Troupe } from '../src/view/troupe.ts';
+import { Troupe, passing } from '../src/view/troupe.ts';
 import { setupFor, stepOn } from './helpers.ts';
 import './on-disk.ts';
 
@@ -61,7 +61,7 @@ function runsOut(f: Film): number {
       return Math.hypot(x - side * HALF_WIDTH, y + facing(teamOf(seat)) * 0.5);
     };
     let runs = 0;
-    for (let t = s.at + s.path.out!.t + 0.4; t < at; t += 0.02) if (place(f, seat, t, spot).out || far(t) - far(t + 0.02) > 0.05) runs += 0.02;
+    for (let t = s.at + s.path.out!.t + 0.3; t < at; t += 0.02) if (place(f, seat, t, spot).out || far(t) - far(t + 0.02) > 0.05) runs += 0.02;
     return runs;
   }));
 }
@@ -130,8 +130,15 @@ describe('a point that is clearly over before the ball is dead', () => {
       const s = f.strokes.at(-1)!;
       // A bit later when somebody still reached for it on its way out.
       expect(fiveOf(f)!.glad).toBeLessThan(s.at + s.path.out!.t + 0.35);
+      expect(f.over!.early).toBeGreaterThan(s.at + s.path.out!.t - 0.25);
       expect(runsOut(f)).toBeLessThan(0.1);
-      for (const seat of [0, 1, 2, 3]) expect(place(f, seat, f.over!.at, spot).out ?? false).toBe(false);
+      for (const seat of [0, 1, 2, 3].filter((k) => teamOf(k) !== f.over!.winner)) {
+        expect(place(f, seat, f.over!.at, spot).out ?? false).toBe(false);
+        // With room for the racket before the glass beside them.
+        expect(Math.abs(spot.x)).toBeLessThan(HALF_WIDTH - 0.75);
+        // And nobody reaches through that glass for a ball that is over it.
+        for (let t = s.at + s.path.out!.t; t < f.over!.at; t += 0.05) expect(passing(f, seat, t, { x: place(f, seat, t, spot).x, z: -spot.y })?.much ?? 0).toBeLessThan(0.02);
+      }
     }
     // And nobody is glad while one of the others still runs out for it.
     for (const f of chased) expect(runsOut(f)).toBeGreaterThan(0.07);

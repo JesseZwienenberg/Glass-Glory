@@ -24,6 +24,7 @@ Make the files again:
      And the runs for step 4:  python3 tools/bodies/gaits.py --runs /tmp/runs.npz <the clone>
   3. With numpy, scipy, pillow, meshoptimizer, trimesh and embreex:  python3 tools/bodies/bake.py <the clone> /tmp/bodies-raw
      `--same-pictures` leaves the pictures as they are, which is a lot faster.
+     Only the hands again, around the handle and as a fist (4 seconds):  python3 tools/bodies/grip.py /tmp/bodies-raw
   4. With numpy and scipy:  python3 tools/bodies/moves.py <the folder 100STYLE> <the folder with vp0, vp1 and so on> /tmp/runs.npz
   5. How seven kinds of people walk and stand (src/view/manners.ts):  python3 tools/bodies/manners.py <the folder 100STYLE>
 
