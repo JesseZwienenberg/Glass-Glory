@@ -225,11 +225,13 @@ describe('a good player', () => {
         const { cue } = troupe.actors[seat]!;
         // Right beside the fence, where nobody gets past 4.6, there is no room to stand where the stroke wants it, and the hips have to make up for that.
         if (Math.abs(standsAt(f, seat, s.at).x) > 4.58) continue;
+        // Whoever jumped for another ball less than a second ago is still on the way down from that one.
+        const high = Math.max(s.contact.z, ...f.strokes.filter((q) => q.hitter === seat && q.at < s.at && q.at > s.at - 1).map((q) => q.contact.z));
         let was: THREE.Vector3 | null = null;
         watch(f, s.at - 0.45, s.at + 0.4, (t) => {
           const hips = bone(seat, B.pelvis).sub(new THREE.Vector3(cue.x, 0, cue.z));
           // Legs that jump as high as people can make some 5 metres per second of it, and for the highest tap out of all (1 in 4,000 strokes) 7.
-          if (was && t > s.at - 0.38) expect(hips.distanceTo(was) * 60, `${s.shot} at ${s.contact.z.toFixed(2)} m`).toBeLessThan(s.contact.z > 3 ? 7.5 : s.contact.z > 1.8 ? 6.5 : 4.5);
+          if (was && t > s.at - 0.38) expect(hips.distanceTo(was) * 60, `${s.shot} at ${s.contact.z.toFixed(2)} m`).toBeLessThan(high > 3 ? 7.5 : high > 1.8 ? 6.5 : 4.5);
           was = hips;
           seen++;
         });

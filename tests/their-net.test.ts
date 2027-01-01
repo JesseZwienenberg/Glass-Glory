@@ -217,7 +217,8 @@ describe('where a por tres comes down', () => {
     const only = all.filter((r) => shotsFrom(r).length === 1).length / all.length;
     expect(only).toBeGreaterThan(0.08);
     // More of them since `Rules.Hammer`, because a harder smash flies further, and since `Rules.Follow`, because somebody gets there.
-    expect(only).toBeLessThan(0.5);
+    // And since `Rules.Bolts`: 55 in 100 of 770 balls, and 42 of 630 before. They run faster and get to more that are far past the gate, and play as many through the gate as they did.
+    expect(only).toBeLessThan(0.65);
   });
 
   test('was nearly always at the gate in points from before that, and those stay as they were', () => {

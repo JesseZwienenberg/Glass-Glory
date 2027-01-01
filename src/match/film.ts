@@ -461,18 +461,33 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   if (leaves) [x, y] = [Math.sign(out.x) * AT_FENCE, back * Math.max(PAST_GATE, Math.min(9, Math.abs(out.y)))];
   /** Whoever has gone along with it to that side (`FOLLOWS`) is the one who goes after it, and nobody has to come from the back for that. */
   const follower = leaves && r.ctx.physics.follows ? seats.find((seat) => awaits(kick, bodyOf(seat))) : undefined;
-  if (follower !== undefined) {
-    const far = Math.max(1e-6, Math.hypot(dx - x, dy));
-    const share = Math.max(0, 1 - SHORT_OF / far);
-    [x, y] = [outerX(x + (dx - x) * share), outerY(dy * share)];
-  }
+  /** So many metres short of where it lands, for whoever comes from where it leaves. */
+  const before = (metres: number): { tx: number; ty: number } => {
+    const far = Math.max(1e-6, Math.hypot(dx - Math.sign(out!.x) * AT_FENCE, dy));
+    const share = Math.max(0, 1 - metres / far);
+    return { tx: outerX(Math.sign(out!.x) * AT_FENCE * (1 - share) + dx * share), ty: outerY(dy * share) };
+  };
+  if (follower !== undefined) ({ tx: x, ty: y } = before(SHORT_OF));
   for (const seat of seats) {
     const b = bodyOf(seat);
     const legs = film.legs[seat]!;
     const ready = b.since + b.delay + doubt;
     if (leaves) {
       const there = awaits(kick, b);
-      if (seat !== r.steerable) offs[seat] = setOff(there ? b : alongWith(b, wallOf(s).x, along), legs, Math.max(ready, s.path.eager && follower === undefined ? sprints(legs) : wallOf(s).t + DOUBTS.now + (seat === follower ? (s.path.eager ? EAGER : FOLLOWS).late : 0)), { ...b });
+      if (seat !== r.steerable) {
+        const from = there ? b : alongWith(b, wallOf(s).x, along);
+        const latest = Math.max(ready, s.path.eager && follower === undefined ? sprints(legs) : wallOf(s).t + DOUBTS.now + (seat === follower ? (s.path.eager ? EAGER : FOLLOWS).late : 0));
+        const off = (offs[seat] = setOff(from, legs, latest, { ...b }));
+        // Whoever gets to one has to wait for the glass first (`EAGER.late`), or too many smashes would come back. Nobody gets to this one, so they may run for it sooner, as long as it doesn't come past them on the way.
+        if (seat === follower && s.path.eager) search: for (const metres of [1, 1.5, 2, 3].map((k) => k * SHORT_OF)) {
+          for (let at = Math.min(latest, Math.max(ready, sprints(legs))); at <= latest; at += 0.1) {
+            if (meets(s.path, from, Object.assign(setOff(from, legs, at, sooner), before(metres)), legs)) continue;
+            Object.assign(off, sooner);
+            [x, y] = [off.tx, off.ty];
+            break search;
+          }
+        }
+      }
       continue;
     }
     const comes = seat === r.steerable ? 0 : s.path.eager && !leaves ? sprints(legs) : wall && (goesBack || Math.abs(y) < Math.abs(b.y) - FLIES.ahead) ? wall.t + seesSmash(b, goesBack ? 0 : Math.abs(y), r.ctx.physics.prompt) : goesBack && legs.wonder >= 0 ? bounce!.t + legs.wonder : 0;
@@ -560,6 +575,31 @@ function tooLate(b: Body, legs: Legs, gone: number): void {
 }
 const short: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const LEAST = 0.4;
+const sooner = {} as Body;
+/** Nobody runs past a ball that they don't play closer than `near` metres while it is lower than `low`. */
+const CLEAR_OF = { near: 1.5, low: 1.8 } as const;
+/**
+ * Whether somebody who stood at `from` when a ball was hit that leaves over the side, and who runs out after it as `b`, comes that close to it before it is dead. They don't play it, so that would look like somebody who lets it go.
+ * It counts for where the film has them, and for the one even run that the picture makes of it (`dash.ts`): through the gate to where they are when it is dead.
+ */
+function meets(p: Path, from: Body, b: Body, legs: Legs): boolean {
+  const end = bodyAt(b, legs, p.dead, { x: 0, y: 0, vx: 0, vy: 0 });
+  const gate = { x: Math.sign(b.tx) * HALF_WIDTH, y: Math.sign(from.y) * IN_GATE };
+  const first = Math.hypot(gate.x - from.x, gate.y - from.y);
+  const all = first + Math.hypot(end.x - gate.x, end.y - gate.y);
+  for (let t = p.out!.t; t < p.dead; t += 0.04) {
+    const [, x, y, z] = ballOn(p, t);
+    if (z > CLEAR_OF.low) continue;
+    const on = bodyAt(b, legs, t, short);
+    if (Math.hypot(on.x - x, on.y - y) < CLEAR_OF.near) return true;
+    const far = (all * t) / p.dead;
+    const k = far < first ? far / first : (far - first) / Math.max(1e-6, all - first);
+    const [a, c] = far < first ? [from, gate] : [gate, end];
+    if (Math.hypot(a.x + (c.x - a.x) * k - x, a.y + (c.y - a.y) * k - y) < CLEAR_OF.near) return true;
+  }
+  return false;
+}
+const IN_GATE = 0.5;
 
 /** When a ball that leaves over the side got to its first wall, and where. */
 const wallOf = (s: Stroke): { t: number; x: number } => s.path.marks.find((m) => (m.on === 'glass' || m.on === 'mesh') && m.t < s.path.out!.t) ?? s.path.out!;
