@@ -1,6 +1,5 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { COURTS, courtOf } from '../data/courts.ts';
 import { TEMPOS, change, isCalm, settings, type Tempo } from '../app/settings.ts';
 import type { Play } from '../app/play.ts';
 import { ME, file, giveUp, helpOpen, host, peopleOf, play, playTrial, saved, screen, settingsOpen, stuck, theDirector, type OnCourt } from '../app/state.ts';
@@ -13,6 +12,7 @@ import { LAYER } from '../app/back.ts';
 import { useBack } from './back.ts';
 import { Saves } from './Saves.tsx';
 import { Close } from './icons.tsx';
+import { CourtButton, CourtSlip } from './Courts.tsx';
 import { Outfits } from './Outfits.tsx';
 import { PlayersSlip } from './Players.tsx';
 import { GROUP_NAMES } from './Picker.tsx';
@@ -94,11 +94,13 @@ function onCourt(): OnCourt[] | null {
 export function Settings() {
   const s = settings.value;
   const [looking, setLooking] = useState(false);
+  const [moving, setMoving] = useState(false);
   const people = onCourt();
   const close = (): void => {
     settingsOpen.value = false;
   };
-  useBack(looking ? undefined : close, LAYER.menu);
+  useBack(looking || moving ? undefined : close, LAYER.menu);
+  if (moving) return <CourtSlip close={() => setMoving(false)} />;
   if (looking && people) return <PlayersSlip people={people} close={() => setLooking(false)} />;
   return (
     <div class="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
@@ -113,14 +115,7 @@ export function Settings() {
         ) : screen.value === 'match' && play.value && <Known p={play.value} />}
         <div class="choice" role="group" aria-label="Court">
           <span>Court</span>
-          <div class="courts">
-            {COURTS.map((c) => (
-              <button type="button" key={c.id} aria-pressed={s.court === c.id} onClick={() => change({ court: c.id })}>
-                <i class={c.id} aria-hidden="true" />{c.name}
-              </button>
-            ))}
-          </div>
-          <p class="note">{courtOf(s.court).line}.{courtOf(s.court).roof === 'always' && ' Career matches in the open air are at TCH.'}</p>
+          <CourtButton open={() => setMoving(true)} />
         </div>
         <div class="choice">
           <span>Your outfit</span>
