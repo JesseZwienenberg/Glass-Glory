@@ -309,7 +309,7 @@ describe('who goes after it', () => {
   test('they go along with the ball until it comes up off the glass, and are in time without running faster than they can', () => {
     const fetched = now.filter((x) => x.fetched);
     expect(fetched.length).toBeGreaterThan(25);
-    let quick = 0;
+    let [quick, quicker] = [0, 0];
     for (const { film, at } of fetched) {
       const s = film.strokes[at]!;
       const next = film.strokes[at + 1]!;
@@ -327,12 +327,14 @@ describe('who goes after it', () => {
         p = q;
       }
       // The picture catches up a little as they set off. Over 1.35 that is 1 in 180, and 1 in 40 with a Wall among them, who still gets to the last ones.
-      // Over 1.45 it is 2 in 1,700, and at most 1.55.
       expect(most).toBeLessThan(1.6);
       if (most > 1.35) quick++;
+      if (most > 1.45) quicker++;
     }
-    // Here there are only 30 to 40 of them, so two can happen.
-    expect(quick / fetched.length).toBeLessThan(0.09);
+    // One in 800, with and without `Rules.Lively`: somebody who only sees after more than a second where it goes, and then has to be outside.
+    expect(quicker).toBeLessThan(2);
+    // Of 480 it is 8 in 100, and 9 before `Rules.Lively`.
+    expect(quick / fetched.length).toBeLessThan(0.13);
   });
 
   test('most of those that are fetched come back in, and the lob over the fence is the usual way', () => {

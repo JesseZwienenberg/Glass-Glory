@@ -1016,6 +1016,14 @@ One line each: what was chosen, and why.
 - **Only after a bounce do the hips stay higher for a high ball, and not in a volley**: the filmed volleys cover every height, and there professionals do sit deep for a ball at the hip.
 - **The fingers are bent once, by a script, and not at every picture**: the bodies have no bones in their fingers, and the hand hardly changes its grip during a point.
 
+## A ball between the legs, built again (1 January)
+
+- **Both are a whole movement now, and the old poses are gone** (Jesse: "The tweener animation is really bad. The shots between the legs, I mean."): the arm did it alone, poked down within 75 ms and came back the same way, with the legs close together, and from close by the racket went through a thigh. Poses of an arm can't make a swing like that, because it lives from the legs, the back and the head.
+- **Made from what coaches write, not from film**: racket up early, over the ball, feet wider than the shoulders, a swing like a pendulum, contact low and slightly behind them. There is no film of it with a licence that we could measure.
+- **A hop with the back to the net, and two feet on the floor with the face to it**: whoever runs after a ball at 3 to 5 m/s can't stand still with their legs wide at the hit, and whoever waits for it can.
+- **With the face to the net the racket comes from behind the thigh on its own side**: from the front it can't swing forward through the legs. That is how it is played.
+- **Who gets to which ball and what it does is the same**: only `src/view` changed.
+
 ## The groups of players (31 December)
 
 - **Somebody from a group plays at their own level in a friendly**, and the regulars of the club still at the one that was chosen: a person with a rating who adapts to me would not be that person.
@@ -1192,6 +1200,7 @@ One line each: what was chosen, and why.
 - **Who doesn't like the Australian formation goes back to their own side when there is time**, not at all costs: the pair is as strong as before, so it is a habit and no advantage.
 - **Somebody who always wears Padelcasa also does against me, unless I wear it**: two pairs in the same shirt can't be told apart.
 - **Three men with long hair have heads of their own instead of being in the file with all bodies**: nobody has to download them who never meets one.
+- **Everybody wears their cap backwards** (Jesse, 1 January: "in professional play they do it with the cap to the back"), the professionals and the people in the film at the start too: one way to make a cap, so there is nothing to choose.
 
 ## The friendly match menu (1 January)
 

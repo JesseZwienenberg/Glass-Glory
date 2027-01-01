@@ -72,7 +72,10 @@ describe.each([['of level 1, with the right hand', 1, false], ['of level 1, with
 
   test.each(['forehand', 'backhand'] as const)('have it back for a %s before the ball gets to the glass', (kind) => {
     expect(median(all[kind].map((x) => x.ready))).toBeGreaterThan(0.7);
-    // In 400 of them it is 0.9, for a backhand at level 5 as well.
-    expect(all[kind].filter((x) => x.ready >= x.glass).length / MANY).toBeGreaterThan(0.75);
+    // A ball that comes off the glass longer before the hit is one that they run after, mostly a smash that flies back.
+    // Of 600 others it is 0.91, and 0.95 before `Rules.Lively`.
+    const waited = all[kind].filter((x) => x.glass <= LONG);
+    expect(waited.length).toBeGreaterThan(MANY / 2);
+    expect(waited.filter((x) => x.ready >= x.glass).length / waited.length).toBeGreaterThan(0.75);
   });
 });

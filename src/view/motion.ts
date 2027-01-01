@@ -17,6 +17,7 @@ import { BOTH, HIGH, LOW, PRO } from './strokes.ts';
 import { Mien } from './mien.ts';
 import { LASTS, muchOf, startOf, type Landing } from './take.ts';
 import { TAKES } from './takes.ts';
+import { MEETS, type Between } from './tweener.ts';
 
 export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'front' | 'back' | 'tapout' | 'fhtap' | 'touch' | 'hook' | 'bhhook' | 'block' | 'bhblock' | 'feed' | 'tap';
 export type N3 = [number, number, number];
@@ -81,7 +82,7 @@ export const RAISED: typeof READY = { r: [-0.36, 1.78, 0.14], d: [-0.12, 1, 0.12
 export const SLUMP: typeof READY = { r: [-0.26, 0.82, 0.16], d: [-0.1, -0.9, 0.35], l: [0.2, 0.95, 0.06], twist: 0, pitch: 0.34, low: 0.03 };
 
 /** How people swing who play for fun. The better somebody is, the more of `strokes.ts` is in it. */
-const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
+const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo' | Between>, Swinging> = {
   fh: {
     prep: [{ u: -0.42, r: [-0.55, 1.2, -0.28], d: [-0.35, 0.75, -0.55], l: [0.02, 1.15, 0.5], twist: -1.0, pitch: 0.12, low: 0.14 }],
     hit: { d: [-0.8, -0.05, 0.55], l: [0.3, 1.1, 0.25], twist: -0.1, pitch: 0.16, low: 0.16 },
@@ -176,33 +177,6 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
     hit: { d: [0.8, -0.42, 0.35], l: [0.66, 1.3, -0.1], twist: -0.2, pitch: 0.85, low: 0.14, kick: 1 },
     after: [{ u: 0.16, r: [-0.2, 0.75, 0.5], d: [0.75, 0.1, 0.6], l: [0.6, 1.2, 0.0], twist: 0.1, pitch: 0.55, low: 0.12, kick: 0.8 }],
   },
-  // Back to the net: down in front of the body and out between the legs. It stays low there and comes out to the front again: any higher is hips.
-  tweener: {
-    prep: [
-      { u: -0.46, r: [-0.4, 1.3, 0.3], d: [-0.3, 0.9, 0.2], l: [0.45, 1.15, 0.3], twist: -0.35, pitch: 0.1, low: 0.06 },
-      { u: -0.17, r: [-0.14, 1.0, 0.56], d: [-0.05, -0.25, 0.95], l: [0.55, 1.2, 0.15], twist: -0.1, pitch: 0.35, low: 0.14, wide: 0.14 },
-    ],
-    hit: { d: [0.05, -0.93, -0.36], l: [0.62, 1.15, 0.1], twist: 0, pitch: 0.55, low: 0.18, wide: 0.2 },
-    after: [
-      { u: 0.1, r: [0, 0.6, 0.14], d: [0.04, -0.72, -0.7], l: [0.62, 1.1, 0.16], twist: 0.03, pitch: 0.62, low: 0.2, wide: 0.2 },
-      { u: 0.27, r: [-0.06, 0.68, 0.42], d: [0, -0.96, 0.2], l: [0.56, 1.08, 0.24], twist: 0, pitch: 0.5, low: 0.18, wide: 0.16 },
-      { u: 0.44, r: [-0.16, 0.92, 0.5], d: [0.05, -0.1, 0.95], l: [0.4, 1.08, 0.3], twist: -0.05, pitch: 0.3, low: 0.14, wide: 0.06 },
-    ],
-  },
-  // Face to the net: down astride over the ball, with the racket around behind the leg and forward between the two. It goes back out the way it came in.
-  front: {
-    prep: [
-      { u: -0.46, r: [-0.52, 1.02, 0.1], d: [-0.55, 0.25, -0.1], l: [0.4, 1.15, 0.36], twist: -0.25, pitch: 0.2, low: 0.14, wide: 0.06 },
-      { u: -0.17, r: [-0.38, 0.74, -0.3], d: [-0.1, -0.85, -0.15], l: [0.58, 1.12, 0.3], twist: -0.3, pitch: 0.45, low: 0.28, wide: 0.2 },
-    ],
-    hit: { d: [0.22, -0.18, 0.96], l: [0.66, 1.02, 0.28], twist: -0.25, pitch: 0.55, low: 0.34, wide: 0.24 },
-    after: [
-      { u: 0.09, r: [-0.13, 0.5, -0.16], d: [0.2, 0.06, 0.98], l: [0.66, 1.03, 0.26], twist: -0.22, pitch: 0.58, low: 0.35, wide: 0.24 },
-      { u: 0.24, r: [-0.28, 0.56, -0.36], d: [0.12, -0.5, 0.7], l: [0.6, 1.05, 0.28], twist: -0.3, pitch: 0.5, low: 0.32, wide: 0.22 },
-      { u: 0.38, r: [-0.44, 0.72, -0.2], d: [-0.25, -0.85, 0.1], l: [0.5, 1.06, 0.32], twist: -0.26, pitch: 0.38, low: 0.24, wide: 0.14 },
-      { u: 0.54, r: [-0.5, 0.96, 0.12], d: [-0.6, 0.1, 0.4], l: [0.36, 1.08, 0.36], twist: -0.15, pitch: 0.25, low: 0.16, wide: 0.06 },
-    ],
-  },
   // Right behind the net, with the back of the hand: from behind the head over the ball, and down. For a ball that goes out on the side of the racket: see `across`.
   tapout: {
     prep: [
@@ -291,7 +265,8 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo'>, Swinging> = {
   },
 };
 /** For them a kick smash is one like any other, and a rulo a kind of víbora. */
-export const SWINGS: Record<SwingKind, Swinging> = { ...FUN, kick: FUN.overhead, rulo: FUN.vibora };
+/** Between their own legs they do something else altogether: see `tweener.ts`. */
+export const SWINGS: Record<SwingKind, Swinging> = { ...FUN, kick: FUN.overhead, rulo: FUN.vibora, tweener: FUN.dig, front: FUN.dig };
 
 /** A block of a ball above the head: there is no time to get under it for an overhead, so arm and racket go straight up to it. `at` is where the ball is then, as in `OFFSET`. */
 export const UP: Partial<Record<SwingKind, Swinging & { at: P2 }>> = {
@@ -312,9 +287,7 @@ export const UP: Partial<Record<SwingKind, Swinging & { at: P2 }>> = {
 export const upTo = (kind: SwingKind, y: number): number => (UP[kind] ? smooth((y - 1.5) / 0.7) : 0);
 
 /** A block of a ball at the knees: the racket is already down there, with the hand above it. From the chest it would have to go down and up again in no time. */
-export const DOWN: Partial<Record<SwingKind, Swinging & { at?: P2 }>> = {
-  // Between the legs the racket points to the floor then, and the hand stays above it.
-  front: { ...FUN.front, hit: { ...FUN.front.hit, d: [0.22, -0.5, 0.84] }, at: { x: 0.02, z: 0.08 } },
+export const DOWN: Partial<Record<SwingKind, Swinging>> = {
   block: {
     prep: [{ u: -0.16, r: [-0.4, 0.8, 0.46], d: [-0.68, 0.02, 0.42], l: [0.28, 1.02, 0.42], twist: -0.12, pitch: 0.28, low: 0.28 }],
     hit: { d: [-0.72, -0.3, 0.42], l: [0.34, 0.98, 0.34], twist: -0.08, pitch: 0.3, low: 0.32 },
@@ -327,7 +300,7 @@ export const DOWN: Partial<Record<SwingKind, Swinging & { at?: P2 }>> = {
   },
 };
 /** From 0 to 1: how much of that a block of a ball at this height is. */
-export const downTo = (kind: SwingKind, y: number): number => (DOWN[kind] ? 1 - smooth(kind === 'front' ? (y - 0.2) / 0.25 : (y - 0.5) / 0.5) : 0);
+export const downTo = (kind: SwingKind, y: number): number => (DOWN[kind] ? 1 - smooth((y - 0.5) / 0.5) : 0);
 
 /** What a body does at a hit because the arm doesn't reach the ball: the way the hips go, and the back around an axis as long as the angle. */
 export interface Reaching { t: number; for: string; hips: P3; back: P3; to: { hips: P3; back: P3 } }
@@ -443,8 +416,8 @@ const OFFSET: Record<SwingKind, P2> = {
   boast: { x: -0.72, z: 0.42 },
   bhboast: { x: 0.68, z: 0.42 },
   under: { x: -0.1, z: 0.2 },
-  tweener: { x: 0, z: -0.06 },
-  front: { x: 0.02, z: 0.14 },
+  tweener: MEETS.tweener,
+  front: MEETS.front,
   back: { x: 0.44, z: -0.12 },
   tapout: { x: 0.14, z: 0.5 },
   fhtap: { x: -0.2, z: 0.46 },
@@ -467,8 +440,6 @@ export function meets(kind: SwingKind, y: number, skill: number, take?: number, 
   const pro = PRO[kind];
   const up = upTo(kind, y);
   if (up > 0) return { x: mix(fun.x, UP[kind]!.at.x, up), z: mix(fun.z, UP[kind]!.at.z, up) };
-  const at = DOWN[kind]?.at;
-  if (at) return { x: mix(fun.x, at.x, downTo(kind, y)), z: mix(fun.z, at.z, downTo(kind, y)) };
   if (!pro || skill <= 0) return fun;
   const [low, high] = pro.at;
   const k = clamp((y - LOW) / (HIGH - LOW), 0, 1);
@@ -661,6 +632,8 @@ export class Puppet {
   readonly clear = { is: { x: 0, y: 0, z: 0 }, by: { x: 0, y: 0, z: 0 } };
   /** How far the hand with the racket is held back from the net after a volley, in metres. */
   stopped = 0;
+  /** Which way the racket pointed in the scene when they began with a ball between their legs, and when they hit it. */
+  setsOff: { t: number; d: P3 } | null = null;
   /** How far that hand is held back from the net, the glass and the fence while they pick up a ball and bring it to the server, across the court and along it, and how fast that changes. */
   readonly kept = { is: { x: 0, z: 0 }, by: { x: 0, z: 0 } };
   /** How far they are outside, as far as it goes for their hands: 0 on the court and 1 behind the fence. On the way through the gate it takes a moment (`CROSSES`). */
@@ -799,6 +772,7 @@ export class Puppet {
     this.stretch = 0;
     this.tries = 0;
     this.feet = null;
+    this.setsOff = null;
     this.mover.reset();
     this.flow = null;
     this.act = null;
