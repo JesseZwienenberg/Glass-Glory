@@ -6,7 +6,7 @@ import { playPoint } from '../src/match/auto.ts';
 import { ballAt, place, type Film } from '../src/match/film.ts';
 import { friendly } from '../src/match/friendly.ts';
 import { meets, type Around } from '../src/match/loose.ts';
-import { HALF_LENGTH, HALF_WIDTH, netHeight, teamOf } from '../src/sim/court.ts';
+import { GATE, HALF_LENGTH, HALF_WIDTH, netHeight, teamOf } from '../src/sim/court.ts';
 import { Match } from '../src/sim/match.ts';
 import { isOutside } from '../src/sim/movement.ts';
 import { closes, pauseAfter, pauseTo } from '../src/view/between.ts';
@@ -323,6 +323,31 @@ describe('in the picture', () => {
     for (const n of [...Object.values(seen), ...Object.values(used)]) expect(n).toBeGreaterThan(2);
     // Once in 800,000 times a hand that swings along with a jog makes two or three steps of one.
     expect(quick).toBeLessThan(4);
+  });
+
+  test('nobody has their head or their racket in the glass, the fence or the net while they pick it up by hand right beside it', () => {
+    const n = { wall: 0, net: 0 };
+    for (const f of matches[2]!) {
+      const b = f.next && pauseAfter(f)?.bring;
+      if (!b || f.next!.change) continue;
+      const { x, z } = b.ball;
+      const at = Math.min(HALF_WIDTH - Math.abs(x), HALF_LENGTH - Math.abs(z)) < 0.5 ? 'wall' : Math.abs(z) < 0.5 ? 'net' : null;
+      if (!at || n[at] >= 14) continue;
+      n[at]++;
+      const { bones, dims } = troupe.actors[b.seat]!.figure;
+      const end = Math.sign(z);
+      for (let t = b.touches - 1.2; t < b.takes + 1; t += dt) {
+        troupe.update(f, t, dt, ballOf(f, t));
+        if (t < b.touches - 0.6) continue;
+        const racket = bones[B.racket]!.matrixWorld;
+        const parts = [new THREE.Vector3().setFromMatrixPosition(bones[B.head]!.matrixWorld), ...[1, 1.35, 1.7].map((k) => new THREE.Vector3(0, dims.sweet * k, 0).applyMatrix4(racket))];
+        for (const [k, part] of parts.entries()) {
+          const deep = Math.max(Math.abs(part.z) - HALF_LENGTH, Math.abs(part.z) > GATE ? Math.abs(part.x) - HALF_WIDTH : -1, part.y < netHeight(part.x) ? -part.z * end : -1);
+          expect(deep, `part ${k} of seat ${b.seat}, ${(t - b.touches).toFixed(2)} s after they touch the ball at ${x.toFixed(2)}, ${z.toFixed(2)}`).toBeLessThan(0.04);
+        }
+      }
+    }
+    expect(Math.min(n.wall, n.net)).toBeGreaterThan(5);
   });
 
   test('it does not hold up the match', () => {
