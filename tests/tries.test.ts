@@ -5,6 +5,7 @@ import { bodyOf, dress } from '../src/data/cast.ts';
 import { ballAt, ballOn, newFilm, place, shoot, tryOf, type Film } from '../src/match/film.ts';
 import type { Try } from '../src/match/tries.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
+import { Kind } from '../src/sim/contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from '../src/sim/court.ts';
 import { NOW } from '../src/sim/craft.ts';
 import { STRETCH, isOutside } from '../src/sim/movement.ts';
@@ -192,12 +193,13 @@ describe('in the picture', () => {
     const through: number[] = [];
     for (const t of some('reach', 14)) {
       const hips: number[] = [];
+      const lands = t.film.strokes.some((s) => s.hitter === t.seat && s.contact.kind === Kind.Leap && s.at < t.at && s.at > t.at - 1);
       let out = 0;
       watch(t, left, (u, _racket, _ball, _low, hip, tip) => {
         hips.push(hip);
         const from = hips.at(-7);
-        // The hardest strokes of the game go down 19 centimetres in that time, 0.1 seconds.
-        if (u > -0.45 && u < 0.15 && from !== undefined) expect(from - hip).toBeLessThan(0.28);
+        // The hardest strokes of the game go down 19 centimetres in that time, 0.1 seconds. Somebody who comes down from a jump for the ball before it goes faster.
+        if (!lands && u > -0.45 && u < 0.15 && from !== undefined) expect(from - hip).toBeLessThan(0.28);
         if (Math.abs(u) < 0.6 && !isOutside(tip.x - Math.sign(tip.x) * 0.5)) out = Math.max(out, Math.abs(tip.x) - HALF_WIDTH, Math.abs(tip.z) - HALF_LENGTH);
       });
       through.push(out);
