@@ -4,7 +4,7 @@ import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, SIDE_GLASS_FROM, ne
 import { FOOTWORK, lightOf, bodyAt, timeToReach, type Body, type Spot } from './movement.ts';
 import { OVERHEADS, OVERHEADS_CALM, OVERHEADS_HUNG, OVERHEADS_BEFORE, OVERHEADS_FREE, OVERHEADS_SELDOM, type Overheads, type Worth } from './overheadWeights.ts';
 import { WEIGHTS } from './policyWeights.ts';
-import { CAUGHT, awaited, readiness, strainOf, type Choice, type Rally } from './rally.ts';
+import { CAUGHT, awaited, daringIn, readiness, strainOf, type Choice, type Rally } from './rally.ts';
 import { CRAFT, Rules } from './craft.ts';
 import { POST } from './physics.ts';
 import { qualitiesOf } from './qualities.ts';
@@ -735,8 +735,8 @@ const { safe: SAFE, normal: NORMAL, bold: BOLD } = RISK_SPECS;
  * points. The answer hangs on the rally alone, so the same ball always gets the same one. It is the kind of contact that they take then, or -1.
  */
 const showsOff = (r: Rally, { legs }: Seat): number =>
-  r.contacts[Kind.Legs]!.ok && (hash(r.seed, r.strokes, 7) >>> 0) / 2 ** 32 < DARES.back * legs.showy ? Kind.Legs
-    : r.contacts[Kind.Front]!.ok && (hash(r.seed, r.strokes, 50) >>> 0) / 2 ** 32 < DARES.front * legs.fronts ? Kind.Front : -1;
+  r.contacts[Kind.Legs]!.ok && (hash(r.seed, r.strokes, 7) >>> 0) / 2 ** 32 < DARES.back * legs.showy * daringIn(r) ? Kind.Legs
+    : r.contacts[Kind.Front]!.ok && (hash(r.seed, r.strokes, 50) >>> 0) / 2 ** 32 < DARES.front * legs.fronts * daringIn(r) ? Kind.Front : -1;
 /** How often somebody with all the flair in the world does. A ball at the feet is a lot less rare than one to run after. */
 const DARES = { back: 0.5, front: 0.16 };
 

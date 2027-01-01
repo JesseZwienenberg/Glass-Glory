@@ -209,9 +209,11 @@ export const Rules = {
   Lively: 88,
   /** And more of the balls that they would have missed come back, above all at level 0 and after a hard swing: see `KEPT` in `weak.ts`. */
   Surer: 89,
+  /** In a long rally everybody gets into it: a little more accurate, and a little sooner in for something special. See `FLOW` in `rally.ts`. */
+  Flow: 92,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Surer;
+export const NOW: Rules = Rules.Flow;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
