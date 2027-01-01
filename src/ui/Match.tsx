@@ -296,7 +296,7 @@ function Panel({ p, d }: { p: Play; d: Decision }) {
       )}
       <div class="says">
         {d.advice ? <p class="advice">“{p.caption.value}”</p>
-          : hint ? <Lesson hint={hint} />
+          : hint && !d.ranOut ? <Lesson hint={hint} />
             : onlyLob(ways, choice.contact) ? <p class="info">{ONLY_LOB}.</p>
             : d.warning ? <p class="info expected">{d.warning}</p>
             : d.fence ? <p class="info">{d.fence}</p>

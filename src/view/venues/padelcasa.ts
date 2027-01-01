@@ -15,7 +15,7 @@ const FAR = -17;
 /** This end is much closer: a few steps behind the glass. */
 const NEAR = 13.4;
 const RIGHT = 17;
-const LEFT = -31;
+const LEFT = -35;
 /** Where the rusty beams cross the hall. */
 const BEAMS = [FAR + 0.8, -9.4, -3.4, 2.6, 9.4];
 /** How high the dark cord runs along the near curtain. */
@@ -157,7 +157,7 @@ export function padelcasa(): Venue {
   // The curtain behind the court, light at eye level and lost in the dark above, up to the roof.
   const up = (y: number): number => 1 - 0.62 * Math.min(1, Math.max(0, (y - 2.5) / 6));
   lit.of('cloth', () => {
-    lit.add(folds(46, ROOF, 0.34, 0.26, 1, 6).translate(-8, 0, FAR), '#a39c92', (_x, y) => up(y) * (0.8 + 0.2 * Math.min(1, y)));
+    lit.add(folds(50, ROOF, 0.34, 0.26, 1, 6).translate(-10, 0, FAR), '#a39c92', (_x, y) => up(y) * (0.8 + 0.2 * Math.min(1, y)));
     // Left: the same curtain further off.
     lit.add(folds(34, ROOF, 0.5, 0.3, 1, 4).rotateY(Math.PI / 2).translate(LEFT, 0, 0), '#80796f', (_x, y) => up(y));
   });
@@ -166,14 +166,14 @@ export function padelcasa(): Venue {
     lit.box(-7, 6, z, 0.36, 12, 0.36, '#6e3b2a', (_x, y) => 1 - 0.55 * Math.min(1, y / 11));
     lit.box(-7, 0.12, z, 0.62, 0.24, 0.62, '#4b4a4c');
   }
-  for (const z of BEAMS) if (Math.abs(z) > 8.5) lit.box(-7, ROOF - 0.35, z, 48, 0.5, 0.3, '#4a241d');
+  for (const z of BEAMS) if (Math.abs(z) > 8.5) lit.box((LEFT + RIGHT) / 2, ROOF - 0.35, z, RIGHT - LEFT, 0.5, 0.3, '#4a241d');
   const above = roof();
   place.solid(above, 'hard', 0);
 
   // Two blue courts next door, side by side. They lie across: their short ends look at our long side.
-  const screens = nextDoor(place, lit, glow, [5.1, -6.7].map((z) => ({ x: -17.5, z, turned: true, strength: 0.62 })), { turf: '#1f5fe0', steel: '#12151b', wire: '#4a4d55', glass: '#b4c2cf' });
+  const screens = nextDoor(place, lit, glow, [5.1, -6.7].map((z) => ({ x: -22, z, turned: true, strength: 0.62 })), { turf: '#1f5fe0', steel: '#12151b', wire: '#4a4d55', glass: '#b4c2cf' });
   const cool: [number, number, number][] = [];
-  for (const [x, z, out] of [[-12.5, -11.7, -1], [-22.5, -11.7, -1], [-12.5, 10.1, 1], [-22.5, 10.1, 1]] as const) {
+  for (const [x, z, out] of [[-17, -11.7, -1], [-27, -11.7, -1], [-17, 10.1, 1], [-27, 10.1, 1]] as const) {
     // They come and go with the courts that they stand on.
     lit.whole(() => lit.bar([x, 3, z], [x, 4.7, z + out * 0.7], 0.1, '#c9ccd2').bar([x, 4.7, z + out * 0.7], [x, 5.9, z + out * 0.2], 0.08, '#c9ccd2'), 0);
     glow.whole(() => glow.add(new THREE.BoxGeometry(0.4, 0.1, 0.95).rotateX(out * 0.2).translate(x, 5.95, z), '#8fa6ff', undefined, 3.2), 0);
