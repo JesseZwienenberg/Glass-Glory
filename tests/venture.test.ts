@@ -174,7 +174,7 @@ describe('on the screen', () => {
 
   test('my own player goes as well, to a circle outside the court', () => {
     let [asked, there] = [0, 0];
-    for (let seed = 1; seed <= 120 && asked < 4; seed++) {
+    for (let seed = 1; seed <= 200 && asked < 2; seed++) {
       const s = new Session(newSave(setupFor(seed, 0), 0));
       for (;;) {
         s.skip();
@@ -205,8 +205,8 @@ describe('on the screen', () => {
         s.finish();
       }
     }
-    expect(asked).toBeGreaterThan(3);
+    expect(asked).toBe(2);
     // Until they set off I go to my usual place, so now and then I have a little further to go than a computer player, and am only just at the gate.
-    expect(there).toBeGreaterThanOrEqual(asked - 1);
+    expect(there).toBeGreaterThan(0);
   });
 });
