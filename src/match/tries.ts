@@ -80,8 +80,14 @@ const TOP = { best: 2.95, green: 0.35 } as const;
 const ASIDE = 0.85;
 /** How much higher good players get to a smash that comes back over the net than to any other ball: see `LEAP` in the engine. */
 const LEAPS = 0.4;
-/** Metres from the net and beside the ball in which somebody taps the net, how fast they may still go, and how many seconds after the ball has flown over them. */
-const TAPS = { deep: 1.9, wide: 2.5, fast: 2.5, late: 0.38 } as const;
+/** Metres from the net and beside the ball in which somebody taps the net, and how fast they may still go shortly before it: nobody does that on the run. */
+const TAPS = { deep: 1.9, wide: 2.5, fast: 1 } as const;
+/**
+ * How many seconds after the ball has flown over them they do that. For one that they only just can't get to they wait until it has. The further it is out of reach, the sooner they
+ * know: this many metres short it is so obvious that they don't even wait for the ball (Jesse, 1 January). But they have to stand there by then, for so many
+ * seconds, and who gets there so much later than the ball doesn't do it any more.
+ */
+const GIVES_IN = { doubts: 0.3, sure: -0.26, from: 0.75, to: 1.4, stands: 0.55, latest: 0.5 } as const;
 /** Metres under the top of the net where the middle of the racket hits it: all of the head is under the tape. */
 const IN_NET = 0.27;
 /** And how much later or earlier, and higher or lower, one tap is than the other. */
@@ -90,6 +96,8 @@ const NOT_ALIKE = { late: 0.07, high: 0.02 } as const;
 const UNDER = 0.3;
 
 const EVERY = 0.02;
+/** Every ball is another one, so how far they were `short` of it serves as the dice: from -1 to 1, another one for every `by`. */
+export const dice = (short: number, by: number): number => ((short * by) % 1) * 2 - 1;
 /** How far a ball in this place is out of reach. */
 const shortOf = (me: Spot, x: number, y: number, z: number): number =>
   Math.hypot(Math.hypot(x - me.x, y - me.y), z > SHOULDER ? z - SHOULDER : BENDS * (SHOULDER - z)) - STRETCH;
@@ -145,12 +153,14 @@ function comesHome(p: Passing, over: number): Try | null {
     return { u, how: 'jump', ball, at: { x: inside(me.x + beside, HALF_WIDTH), y: me.y + dy, z: top }, short, much: 0, home: true, knows: 0 };
   }
   if (!p.masters || Math.abs(dx) > TAPS.wide) return null;
-  // Every ball is another one, so how far they were short serves as the dice.
-  const dice = (by: number): number => ((short * by) % 1) * 2 - 1;
-  const then = u + TAPS.late + NOT_ALIKE.late * dice(97);
+  const sure = clamp((short - GIVES_IN.from) / (GIVES_IN.to - GIVES_IN.from));
+  let then = u + GIVES_IN.doubts + (GIVES_IN.sure - GIVES_IN.doubts) * sure + NOT_ALIKE.late * dice(short, 97);
+  const goes = (v: number): boolean => Math.hypot(p.me(v).vx, p.me(v).vy) > TAPS.fast;
+  while (then < u + GIVES_IN.latest && goes(then - GIVES_IN.stands)) then += EVERY;
+  if (goes(then - GIVES_IN.stands)) return null;
   const stands = p.me(then);
-  if (Math.abs(stands.y) > TAPS.deep || Math.hypot(stands.vx, stands.vy) > TAPS.fast) return null;
-  return { u: then, how: 'tap', ball, at: { x: stands.x, y: 0, z: netHeight(stands.x) - IN_NET + NOT_ALIKE.high * dice(61) }, short, much: 0, home: true, knows: 0 };
+  if (Math.abs(stands.y) > TAPS.deep) return null;
+  return { u: then, how: 'tap', ball, at: { x: stands.x, y: 0, z: netHeight(stands.x) - IN_NET + NOT_ALIKE.high * dice(short, 61) }, short, much: 0, home: true, knows: 0 };
 }
 
 /** Seconds before and after that moment in which the ball doesn't go through the racket either. */

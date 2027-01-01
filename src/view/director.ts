@@ -35,7 +35,7 @@ import { surround } from './solids.ts';
 import { clamp, mix, smooth, toScene, type P3 } from './space.ts';
 import { arrange, type Placed, type Rect, type Side } from './tags.ts';
 import type { Take } from './trailer.ts';
-import { Troupe, tapOf } from './troupe.ts';
+import { Troupe, type Tapped } from './troupe.ts';
 import { INDOORS, type Evening } from './weather.ts';
 
 /** How far down the picture the crown of whoever is looked at in a row is, as a share of its height, when it isn't raised. */
@@ -238,8 +238,7 @@ function dentOf(s: Stroke, age: number): Dent | null {
 }
 
 /** And where a racket was tapped into it. */
-function tapDent(f: Film, t: number): Dent | null {
-  const tap = tapOf(f);
+function tapDent(tap: Tapped | null, t: number): Dent | null {
   return tap && t >= tap.t && t - tap.t <= STILL ? { x: tap.at.x, y: tap.at.y, speed: TAPPED, side: Math.sign(tap.at.z), age: t - tap.t } : null;
 }
 
@@ -1197,7 +1196,7 @@ export class Director {
       }
     });
     // Whoever taps a racket into the net for a ball that was too good is heard as well.
-    const tap = tapOf(f);
+    const tap = this.troupe.tapped(f);
     if (tap && a < tap.t && b >= tap.t) this.on.mark?.({ t: tap.t, x: tap.at.x, y: -tap.at.z, z: tap.at.y, on: 'net', speed: TAPPED }, slow);
     const five = fiveOf(f);
     if (five && a < five.at && b >= five.at) this.on.clap?.(five.hands.x, -five.hands.z);
@@ -1386,7 +1385,7 @@ export class Director {
     const seen = brought ?? held;
     const size = BALL_SCALE * (filming ? 0.8 : this.roams ? mix(0.8, 1, smooth((this.orbit.away - 5) / 8)) : 1 + 0.5 * this.calm + 0.4 * this.top);
     mesh.position.set(seen.x, Math.max(seen.y, BALL * BALL_SCALE), seen.z);
-    const dent = (s ? dentOf(s, age) : null) ?? tapDent(f, t);
+    const dent = (s ? dentOf(s, age) : null) ?? tapDent(this.troupe.tapped(f), t);
     this.hall.net(dent);
     offNet(mesh.position, BALL * size, dent);
     // When nobody can bring it to the server it is left behind, and the server takes another one out of a pocket.

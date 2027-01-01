@@ -277,8 +277,8 @@ const PASSES = 1.2;
 /** Seconds after the hands have met, and after the end of the point for the pair that lost it, before somebody walks off. */
 const PARTS = 0.3;
 const LOST = 0.75;
-/** And after somebody has tapped the net for a ball that was too good. They have given the point away with that, so they don't wait until the ball is dead (Jesse: "do it just once and then walk back to their starting position"). */
-const TAPPED = [0.35, 0.55] as const;
+/** And after somebody has tapped the net for a ball that was too good. They have given the point away with that, so they don't wait until the ball is dead, and not for anything else either (Jesse: "After they tap it, they should also just immediately walk back"). */
+const TAPPED = [0.02, 0.1] as const;
 function gaveUp(film: Film, seat: number): number | null {
   const tried = tryOf(film, film.strokes.length - 1, seat);
   if (tried?.how !== 'tap') return null;
