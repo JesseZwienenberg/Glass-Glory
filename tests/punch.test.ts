@@ -173,6 +173,39 @@ describe('how hard a ball is hit', () => {
     }
   });
 
+  test('ends a volley right at the net early: the racket comes up again, and the arm is not pushed back through the body', () => {
+    // There are hardly any of them, so these are from 24 more matches.
+    const close = Array.from({ length: 24 }, (_, i) => films(20 + i, 0, 40)).flat().flatMap((f) => f.strokes.map((s) => ({ f, s })))
+      .filter(({ s }) => ['vol', 'bhvol', 'block', 'bhblock'].includes(swingOf(s.shot, s.contact, s.trick)) && !s.contact.lunge && Math.abs(s.contact.y) < 0.9 && s.contact.z < 1.5);
+    expect(close.length).toBeGreaterThan(20);
+    const [trunk, on, at] = [new THREE.Line3(), new THREE.Vector3(), new THREE.Vector3()];
+    const seen = close.map(({ f, s }) => {
+      const { figure: { bones, dims } } = troupe.actors[s.hitter]!;
+      const where = (b: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(bones[b]!.matrixWorld);
+      const [hand, elbow] = f.left[s.hitter] ? [B.handL, B.foreAL] : [B.handR, B.foreAR];
+      /** How close the arm comes to the middle of the body after the ball, how high the racket is a third of a second after it, and how suddenly the hand moves when it goes over into how they stand ready. */
+      let [room, up, jump, was, went] = [9, 0, 0, where(hand), 0];
+      for (let n = -30; n <= 54; n++) {
+        const [, x, y, z] = ballAt(f, s.at + n / 60);
+        troupe.update(f, s.at + n / 60, 1 / 60, { x, y: z, z: -y });
+        const [h, e, hips, chest] = [where(hand), where(elbow), where(B.pelvis), where(B.chest)];
+        trunk.set(hips.lerp(chest, 0.2), chest);
+        if (n > 2) for (const k of [0.2, 0.5, 0.9]) room = Math.min(room, trunk.closestPointToPoint(at.lerpVectors(e, h, k), true, on).distanceTo(at));
+        const goes = h.distanceTo(was);
+        if (n > 24) jump = Math.max(jump, Math.abs(goes - went));
+        [was, went] = [h, goes];
+        if (n === 20) up = new THREE.Vector3(0, dims.sweet, 0).applyMatrix4(bones[B.racket]!.matrixWorld).y;
+      }
+      return { room, up, jump };
+    });
+    const part = (bad: (k: (typeof seen)[number]) => boolean): number => seen.filter(bad).length / seen.length;
+    // It was 6 in 38, and now it is the one with the ball 33 centimetres from the net.
+    expect(part(({ room }) => room < 0.07)).toBeLessThan(0.1);
+    // Of half of them it was still below the tape by then. It is 1.08 to 1.35 metres now.
+    expect(part(({ up }) => up < 0.95)).toBeLessThan(0.05);
+    expect(part(({ jump }) => jump > 0.05)).toBeLessThan(0.05);
+  }, 120_000);
+
   test('leaves a block as quiet as it was, whatever comes back off it', () => {
     const blocks = pick(['block'], 0, 999, 14).map(({ f, s }) => hit(f, s, false));
     expect(blocks.length).toBeGreaterThan(4);

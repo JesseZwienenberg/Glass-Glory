@@ -33,6 +33,15 @@ const depthOf = (c: Choice): string => (Math.abs(c.ty) > 6.6 ? 'deep' : Math.abs
 export const slowSays = (r: Rally, ch: Choice, { slowed }: ShotPreview): string =>
   r.contacts[ch.contact]!.lunge === 0 && powerOf(ch) >= 0.4 && slowed > 0.3 && r.contacts[ch.contact]!.z < 1 ? 'Too low to hit it hard: it has to get up over the net first.' : '';
 
+/** From how often a ball only just comes back that is worth saying, and from how much power on it is the swing that leaves no way back. */
+const WEAKLY = { often: 0.12, hard: 0.25 };
+/** What becomes of this ball when it goes wrong (`Rules.Kept`), as it really is: it comes back more often than not, or it doesn't. */
+export function weakSays(ch: Choice, { chanceIn, weak }: Pick<ShotPreview, 'chanceIn' | 'weak'>): string {
+  if (weak < WEAKLY.often) return '';
+  if (weak > 1 - chanceIn) return 'Difficult ball: when it goes wrong it mostly still comes back, but high or short.';
+  return powerOf(ch) >= WEAKLY.hard ? 'With this much power a ball that goes wrong is mostly a miss. A softer swing saves more.' : 'Difficult ball: when it goes wrong it is a miss, or it comes back high or short.';
+}
+
 /** From how hard a ball it is worth a word that it goes another way. */
 const HARD = 0.5;
 /** From how much wider a volley goes for its slice that is worth one. */
