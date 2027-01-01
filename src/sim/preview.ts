@@ -157,7 +157,7 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   spreadOf(factor, spread, stroke);
   const serveBox = serveBoxOf(r, ch);
   // How often one that goes wrong still comes back.
-  const kept = r.ctx.rules >= Rules.Kept ? keptOf(r.contacts[ch.contact]!, stroke, factor, seat.green) : 0;
+  const kept = r.ctx.rules >= Rules.Kept ? keptOf(r.contacts[ch.contact]!, stroke, factor, seat.green, r.ctx.rules) : 0;
 
   let good = 0;
   let weak = 0;

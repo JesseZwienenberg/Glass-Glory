@@ -687,8 +687,8 @@ export class Rally {
     simulate(flight, ctx.physics, team, launch, rng, serving ? serveBox : null);
     // What the others see of it: what was meant, or what became of it.
     let sent = ch;
-    if (ctx.rules >= Rules.Kept && losesPoint(flight.end) && flight.clipT === Infinity && rng.reseed(hash(this.seed, this.strokes, 60)).next() < keptOf(c, stroke, factor, seat.green)) {
-      const weak = weakly(c, stroke, launch, ch.tx, dir, rng);
+    if (ctx.rules >= Rules.Kept && losesPoint(flight.end) && flight.clipT === Infinity && rng.reseed(hash(this.seed, this.strokes, 60)).next() < keptOf(c, stroke, factor, seat.green, ctx.rules)) {
+      const weak = weakly(c, stroke, launch, ch.tx, dir, rng, ctx.rules);
       Object.assign(missed, launch);
       solveLaunch(ctx.physics, stroke, c, weak.time, weak.tx, weak.ty, launch);
       simulate(flight, ctx.physics, team, launch, rng.reseed(flightSeed), null);
