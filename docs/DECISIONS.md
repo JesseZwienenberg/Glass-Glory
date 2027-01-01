@@ -1111,6 +1111,14 @@ One line each: what was chosen, and why.
 - **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
 - **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.
 
+## Silly things around the courts (1 January)
+
+- **"All courts" is all 32, the four clubs too**: the fault behind the missing legs was in what every court is built with.
+- **A test watches over it from now on, instead of eyes alone** (`tests/stands-on.test.ts`): the legs were only gone from some cameras, so pictures missed it.
+- **Brussels got the roof of its tent**, white and only visible from below: it said "in a tent" under an open sky, and a camera from above still has to see the court.
+- **Screens hang on cables, or stand on posts in the open air**, and the guests in white robes got armchairs: our own idea, the photos don't show how it is done there.
+- **The courts next door are always drawn as a whole**, also when the camera stands beside them: half a cage looks worse than what it costs.
+
 ## Scoring to choose (1 January)
 
 - **Golden point, star point or deuce, and a third set or a super tiebreak, are two choices in the settings** (Jesse, 1 January), with star point and a third set as the default, also for whoever had settings already. It is one choice for the whole game, a career too: everybody in a league plays by the same rules.

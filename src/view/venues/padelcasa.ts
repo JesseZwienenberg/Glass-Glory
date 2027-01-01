@@ -174,8 +174,9 @@ export function padelcasa(): Venue {
   const screens = nextDoor(place, lit, glow, [5.1, -6.7].map((z) => ({ x: -17.5, z, turned: true, strength: 0.62 })), { turf: '#1f5fe0', steel: '#12151b', wire: '#4a4d55', glass: '#b4c2cf' });
   const cool: [number, number, number][] = [];
   for (const [x, z, out] of [[-12.5, -11.7, -1], [-22.5, -11.7, -1], [-12.5, 10.1, 1], [-22.5, 10.1, 1]] as const) {
-    lit.bar([x, 3, z], [x, 4.7, z + out * 0.7], 0.1, '#c9ccd2').bar([x, 4.7, z + out * 0.7], [x, 5.9, z + out * 0.2], 0.08, '#c9ccd2');
-    glow.add(new THREE.BoxGeometry(0.4, 0.1, 0.95).rotateX(out * 0.2).translate(x, 5.95, z), '#8fa6ff', undefined, 3.2);
+    // They come and go with the courts that they stand on.
+    lit.whole(() => lit.bar([x, 3, z], [x, 4.7, z + out * 0.7], 0.1, '#c9ccd2').bar([x, 4.7, z + out * 0.7], [x, 5.9, z + out * 0.2], 0.08, '#c9ccd2'), 0);
+    glow.whole(() => glow.add(new THREE.BoxGeometry(0.4, 0.1, 0.95).rotateX(out * 0.2).translate(x, 5.95, z), '#8fa6ff', undefined, 3.2), 0);
     cool.push([x, 5.9, z]);
   }
 
@@ -198,14 +199,16 @@ export function padelcasa(): Venue {
   for (let i = 0; i < 9; i++) lit.box(4.6 + i * 0.6, 0.16, -14.2, 0.6, 0.3, 0.12, i % 2 ? '#17181b' : '#f0bd10');
   palm(lit, 3.7, -13.2, 1.9, 5);
   palm(lit, -5.6, -13.2, 2.1, 9);
-  palm(lit, -6.9, -11.6, 1.7, 17);
+  palm(lit, -6.4, -11.7, 1.7, 17);
 
   // Right: a white wall above, a balcony with a wooden rail along it, and the bar under that.
   lit.box(RIGHT, ROOF / 2, (FAR + NEAR) / 2, 0.2, ROOF, NEAR - FAR, '#b9b8b4', (_x, y) => (y < 5 ? 0.3 : 0.92 - 0.4 * Math.max(0, (y - 7) / 5)));
   const [from, to] = [-14.5, NEAR - 0.1];
   lit.box(RIGHT - 1.7, DECK - 0.12, (from + to) / 2, 3.4, 0.24, to - from, '#26272b').box(RIGHT - 3.42, DECK - 0.42, (from + to) / 2, 0.08, 0.95, to - from, '#2b2a2c');
-  for (let z = from; z < 12.3; z += 0.17) lit.box(RIGHT - 3.4, DECK + 0.5, z, 0.03, 0.9, 0.03, '#d3d0c9');
-  for (let z = from; z < 12.3; z += 2.4) lit.box(RIGHT - 3.4, DECK + 0.5, z, 0.13, 1.15, 0.13, '#6d3a27');
+  lit.whole(() => {
+    for (let z = from; z < 12.3; z += 0.17) lit.box(RIGHT - 3.4, DECK + 0.5, z, 0.03, 0.9, 0.03, '#d3d0c9');
+    for (let z = from; z < 12.3; z += 2.4) lit.box(RIGHT - 3.4, DECK + 0.5, z, 0.13, 1.15, 0.13, '#6d3a27');
+  }, 0);
   lit.box(RIGHT - 3.4, DECK + 1.02, (from + 12.2) / 2, 0.14, 0.08, 12.2 - from, '#7d4630');
   lit.box(RIGHT - 0.3, 2.2, -1, 0.3, 4.3, 19, '#2b2422');
   for (let y = 0.5; y < 4.2; y += 0.42) lit.box(RIGHT - 0.5, y, 1.5, 0.08, 0.3, 11, y % 0.84 < 0.42 ? '#7a4a2b' : '#653b22');
@@ -221,7 +224,7 @@ export function padelcasa(): Venue {
 
   // The benches are black boxes with a plank on top. A bag was left behind.
   benches(lit, '#2b2c31', '#101114');
-  lit.box(BENCH.x, 0.66, -BENCH.z - 0.8, 0.34, 0.3, 0.7, '#1b1c20').box(BENCH.x, 0.83, -BENCH.z - 0.8, 0.24, 0.06, 0.6, '#b5352a');
+  lit.whole(() => lit.box(BENCH.x, 0.66, -BENCH.z - 0.8, 0.34, 0.3, 0.7, '#1b1c20').box(BENCH.x, 0.83, -BENCH.z - 0.8, 0.24, 0.06, 0.6, '#b5352a'), 0);
   lit.add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(-6.9, 0.4, 10.9), '#1a1b1f').add(new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10).translate(6.6, 0.4, -10.9), '#1a1b1f');
 
   // The other end: the curtain hangs close behind the glass, and where it is open there is a white wall with a fire hose on it.
@@ -240,6 +243,8 @@ export function padelcasa(): Venue {
   // What people took off before they played, in a box behind the bench.
   lit.box(7.3, 0.22, 9, 0.5, 0.44, 0.7, '#17181b').box(7.3, 0.5, 8.85, 0.52, 0.16, 0.42, '#7f9a7c').box(7.34, 0.5, 9.22, 0.42, 0.14, 0.26, '#a8a394').box(7.04, 0.3, 9.1, 0.06, 0.3, 0.3, '#9c2f33');
 
+  // The sign at the far end hangs from the first beam.
+  for (const x of [-2.5, 2.5]) lit.bar([x, 6.28, FAR + 0.95], [x, ROOF - 0.5, FAR + 0.95], 0.03, '#17181b');
   lit.lit(place);
   glow.bright(place);
   const name = sign(13, 2.6, (c, w, h) => lettering(c, 'PADELCASA', w / 2, h * 0.54, w * 0.94, '#171a3a'));

@@ -4,10 +4,13 @@
  * They are all built by `arena.ts`. Here is only what makes each of them different.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CourtId } from '../../data/courts.ts';
-import { arena, atBothEnds, gallery, type Ad, type Arena, type Light } from './arena.ts';
+import { canvasTexture } from '../court.ts';
+import { world } from '../fx.ts';
+import { arena, atBothEnds, cables, gallery, type Ad, type Arena, type Light } from './arena.ts';
 import { brand, type Brand } from './brands.ts';
-import { dice, people, sign, type Place, type Props, type Turf } from './kit.ts';
+import { dice, onlyDirect, people, sign, type Place, type Props, type Turf } from './kit.ts';
 import type { Block } from './stands.ts';
 import type { Venue } from './venue.ts';
 
@@ -85,18 +88,29 @@ const fill = (c: CanvasRenderingContext2D, w: number, h: number, ...colors: stri
   c.fillStyle = g;
   c.fillRect(0, 0, w, h);
 };
-/** A screen high over the stands at both ends. */
-const screen = (place: Place, paint: Paint, w = 15, h = 5, y = 10.2): void => atBothEnds(place, sign(w, h, paint, 0.7, 768), 0, y, 25, 'hard');
+interface Hall { place: Place; lit: Props }
+/** A screen high over the stands at both ends, on cables from the roof or from a beam that is `on` so many metres, or on two posts. */
+const screen = ({ place, lit }: Hall, paint: Paint, w = 15, h = 5, y = 10.2, on: 'posts' | number = 16.4): void => {
+  atBothEnds(place, sign(w, h, paint, 0.7, 768), 0, y, 25, 'hard');
+  for (const e of ENDS) {
+    lit.box(0, y, e * 25.12, w + 0.12, h + 0.12, 0.2, '#101116');
+    if (on === 'posts') for (const s of ENDS) lit.box(s * w * 0.36, (y + h / 2) / 2, e * 25.35, 0.28, y + h / 2, 0.28, '#3c4147');
+  }
+  if (on !== 'posts') cables(lit, 0, w, y + h / 2, on);
+};
 /** The same with the name of the tournament. */
-const named = (place: Place, net: string, colors: readonly string[], ink = '#ffffff', by: Brand = 'qatar'): void => screen(place, (c, w, h) => {
+const named = (hall: Hall, net: string, colors: readonly string[], ink = '#ffffff', by: Brand = 'qatar'): void => screen(hall, (c, w, h) => {
   fill(c, w, h, ...colors);
   brand(c, `event:${net}`, w / 2, h * 0.4, w * 0.62, h * 0.4, ink);
   brand(c, by, w / 2, h * 0.8, w * 0.24, h * 0.17, ink);
 });
 /** A cloth on both sides of that screen. */
-const cloths = (place: Place, paint: Paint): void => {
+const cloths = ({ place, lit }: Hall, paint: Paint): void => {
   const one = sign(3.4, 5, paint, 0.62, 256);
-  for (const x of [-10.4, 10.4]) atBothEnds(place, one, x, 10.2, 25, 'cloth');
+  for (const x of [-10.4, 10.4]) {
+    atBothEnds(place, one, x, 10.2, 25, 'cloth');
+    cables(lit, x, 3.4, 12.7);
+  }
 };
 const stripes = (...colors: string[]): Paint => (c, w, h) => colors.forEach((color, i) => {
   c.fillStyle = color;
@@ -111,18 +125,28 @@ const words = (c: CanvasRenderingContext2D, text: string, x: number, y: number, 
 
 // ---- Other pieces
 
-/** In the first row people in white robes, as there are around the Gulf. They sit on a low platform in front of the stand. */
+/** In the first row people in white robes, as there are around the Gulf. They sit in armchairs on a low platform in front of the stand. */
 const ROBES = ['#f1efe9', '#e6e4dd', '#dcdad4', '#f6f5f1', '#1d1c20'];
 const robes = (place: Place, lit: Props): void => {
-  for (const e of ENDS) lit.box(0, 0.5, e * 14.45, 24, 1, 1.3, '#16171c');
-  people(place, ENDS.flatMap((e) => [-9.4, -8.5, -7.6, -5, -4.1, -3.2, -2.3, 1.9, 2.8, 3.7, 5.9, 6.8, 9].map((x) => ({ x: x * e, y: 1, z: e * 14.5, turn: e < 0 ? 0 : Math.PI, seat: 0.45 }))), ROBES, { long: 1, seed: 17 });
+  const seats = [-9.4, -8.5, -7.6, -5, -4.1, -3.2, -2.3, 1.9, 2.8, 3.7, 5.9, 6.8, 9];
+  for (const e of ENDS) {
+    lit.box(0, 0.5, e * 14.45, 24, 1, 1.3, '#16171c');
+    lit.of('cloth', () => {
+      for (const x of seats.map((s) => s * e)) {
+        lit.box(x, 1.22, e * 14.53, 0.62, 0.44, 0.56, '#6d5a38').box(x, 1.5, e * 14.83, 0.78, 1, 0.14, '#7d6842');
+        for (const s of ENDS) lit.box(x + s * 0.35, 1.34, e * 14.55, 0.08, 0.68, 0.6, '#7d6842');
+      }
+    });
+  }
+  people(place, ENDS.flatMap((e) => seats.map((x) => ({ x: x * e, y: 1, z: e * 14.5, turn: e < 0 ? 0 : Math.PI, seat: 0.45 }))), ROBES, { long: 1, seed: 17 });
 };
 /** Flowers on top of the boards beside the court. */
 const flowers = (lit: Props, ...colors: string[]): void => {
   const rnd = dice(9);
   for (const s of ENDS) {
     lit.of('leaves', () => lit.box(s * 13.62, 1.12, 0, 0.5, 0.24, 25, '#2e4a2c'));
-    for (let i = 0; i < 110; i++) lit.of('leaves', () => lit.add(new THREE.IcosahedronGeometry(0.09 + 0.06 * rnd(), 0).translate(s * (13.45 + 0.34 * rnd()), 1.26 + 0.08 * rnd(), 24.6 * rnd() - 12.3), colors[i % colors.length]!));
+    // All of them stay with that box, also the ones past the end of the court.
+    for (let i = 0; i < 110; i++) lit.whole(() => lit.of('leaves', () => lit.add(new THREE.IcosahedronGeometry(0.09 + 0.06 * rnd(), 0).translate(s * (13.45 + 0.34 * rnd()), 1.26 + 0.08 * rnd(), 24.6 * rnd() - 12.3), colors[i % colors.length]!)), 0);
   }
 };
 /** What the floor lies on in the open air, as far as anybody can see. */
@@ -210,9 +234,9 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     net: 'ASUNCIÓN P2', turf: blue('#114d9e'), floor: { dark: '#101218', glow: ['#353840', '#1f2228'] },
     light: bright(), stands: bowl({ ends: 9, sides: 8, light: ['#f2ece6', '#a89f9a'] }),
     ads: own('ASUNCIÓN P2', '#a51d27'), names: PAD, chairs: ['#a51d27', '#14161c'],
-    more({ place }) {
-      named(place, 'ASUNCIÓN P2', ['#a51d27', '#7c1420']);
-      cloths(place, stripes('#c8202c', '#f2f2f0', '#1d3f94'));
+    more({ place, lit }) {
+      named({ place, lit }, 'ASUNCIÓN P2', ['#a51d27', '#7c1420']);
+      cloths({ place, lit }, stripes('#c8202c', '#f2f2f0', '#1d3f94'));
     },
   }),
   barcelona: tour({
@@ -222,7 +246,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     ads: [{ id: 'cupra', ground: '#7b2b60', foot: '#07080b' }, { id: 'airways', ground: '#5c1538' }, { id: 'padel3' }], names: { corner: 'esportcat', side: ['airways', 'title:BARCELONA'] },
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#3b4cff', '#7b2b60']);
-      named(place, 'BARCELONA FINALS', ['#141a5c', '#5a1f58', '#141a5c'], '#ffffff', 'cupra');
+      named({ place, lit }, 'BARCELONA FINALS', ['#141a5c', '#5a1f58', '#141a5c'], '#ffffff', 'cupra');
     },
   }),
   bordeaux: tour({
@@ -234,7 +258,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
       // The white boards of the ice rink behind ours, with their yellow edge.
       for (const e of ENDS) lit.box(0, 0.62, e * 14.3, 30, 1.24, 0.14, '#eceff2').box(0, 0.14, e * 14.2, 30, 0.26, 0.06, '#e0b52e');
       for (const s of ENDS) lit.box(s * 13.95, 0.62, 0, 0.14, 1.24, 26, '#eceff2');
-      named(place, 'BORDEAUX P2', ['#5d1027', '#8e2340']);
+      named({ place, lit }, 'BORDEAUX P2', ['#5d1027', '#8e2340']);
     },
   }),
   brussels: tour({
@@ -244,13 +268,27 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     ads: [{ id: 'cbc', ground: '#171a1f', ink: '#a9c2ff' }, { id: 'cupra' }, { id: 'padel3' }], names: { corner: 'bullpadel', side: ['title:P2', 'title:BRUSSELS'] }, cars: ['#2c3138', '#59636c'],
     more({ place, lit }) {
       ground(lit, '#4f6a35');
-      // A tent: steel posts, and a roof that lets the day through at the sides.
-      for (const s of ENDS) for (const z of [-24.5, -12, 0, 12, 24.5]) lit.box(s * 22.6, 5, z, 0.35, 10, 0.35, '#3c4147');
+      // A tent on steel posts: the day comes in on all sides.
+      for (const s of ENDS) lit.whole(() => {
+        for (const z of [-24.5, -12, 0, 12, 24.5]) lit.box(s * 22.6, 5, z, 0.35, 10, 0.35, '#3c4147');
+        lit.box(s * 22.6, 9.9, 0, 0.4, 0.4, 49.4, '#3c4147');
+      });
       for (const e of ENDS) {
         for (const x of [-13, 0, 13]) lit.box(x, 6, e * 25.2, 0.35, 12, 0.35, '#3c4147');
         lit.box(0, 9.9, e * 25, 46, 0.4, 0.4, '#3c4147');
       }
-      screen(place, (c, w, h) => { fill(c, w, h, '#171a1f'); brand(c, 'event:BRUSSELS P2', w / 2, h / 2, w * 0.7, h * 0.56); }, 11, 2.6, 8);
+      screen({ place, lit }, (c, w, h) => { fill(c, w, h, '#171a1f'); brand(c, 'event:BRUSSELS P2', w / 2, h / 2, w * 0.7, h * 0.56); }, 11, 2.6, 8, 9.8);
+      // White cloth with its ribs, which only looks down: a camera above it sees the court.
+      const cloth = canvasTexture(64, 512, (c) => {
+        c.fillStyle = '#e4e9ea';
+        c.fillRect(0, 0, 64, 512);
+        for (let i = 0; i <= 8; i++) {
+          c.fillStyle = i % 2 ? 'rgba(120,134,140,.35)' : '#5b646a';
+          c.fillRect(0, (i * 512) / 8 - 3, 64, 6);
+        }
+      });
+      const roof = onlyDirect(new THREE.Mesh(mergeGeometries(ENDS.map((s) => new THREE.PlaneGeometry(Math.hypot(22.8, 3.4), 50).rotateX(Math.PI / 2).rotateZ(-s * Math.atan(3.4 / 22.8)).translate(s * 11.4, 11.8, 0))), world(new THREE.MeshBasicMaterial({ map: cloth, fog: false }))));
+      place.solid(roof, 'cloth', 0);
     },
   }),
   buenosaires: tour({
@@ -259,8 +297,8 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     ads: own('BUENOS AIRES P1', '#3f93cf'), names: PAD, chairs: ['#3f8fcb', '#10151c'],
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#8fd0ff', '#ffffff'], 0.34);
-      named(place, 'BUENOS AIRES P1', ['#14365c', '#2f7fbd', '#14365c']);
-      cloths(place, (c, w, h) => {
+      named({ place, lit }, 'BUENOS AIRES P1', ['#14365c', '#2f7fbd', '#14365c']);
+      cloths({ place, lit }, (c, w, h) => {
         stripes('#6db6e6', '#f5f7f8', '#6db6e6')(c, w, h);
         c.fillStyle = '#e7a92c';
         c.beginPath();
@@ -275,10 +313,10 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     ads: own('CANCÚN P2', '#0e8f9f'), names: { ...PAD, ink: '#4b3d24' }, cars: ['#e9ecec', '#3b5f63'], chairs: ['#0e8f9f', '#3a3a38'],
     more({ place, lit, far }) {
       ground(lit, '#d9c79c');
-      for (const [x, z, tall] of [[-19, -25, 9], [-12.5, -27.5, 11], [-5, -24, 8.4], [3.5, -28, 11.5], [9, -24.5, 9], [16, -27, 10.5], [22, -23, 9], [-22.5, -12, 9.5], [-23.5, 3, 10.5], [-22, 13, 9], [22.5, -9, 10.5], [23.5, 4, 9], [22, 15, 10], [-17, 25, 10], [-8, 27, 11], [2, 24, 9], [10, 27, 11], [18, 25, 9]] as const) palmTree(far, x, z, tall, Math.round(100 + 3 * x + 7 * z));
+      for (const [x, z, tall] of [[-19, -25, 9], [-12.5, -27.5, 11], [-5, -24, 8.4], [3.5, -28, 11.5], [9, -24.5, 9], [16, -27, 10.5], [22, -23, 9], [-22.5, -12, 9.5], [-23.5, 3, 10.5], [-22, 13, 9], [22.5, -9, 10.5], [23.5, 4, 9], [22, 15, 10], [-17, 25, 10], [-8, 27, 11], [2, 24, 9], [10, 27, 11], [18, 25, 9]] as const) far.whole(() => palmTree(far, x, z, tall, Math.round(100 + 3 * x + 7 * z)));
       // The sea, behind the palms on both sides.
       for (const e of ENDS) far.of(null, () => far.box(0, 0.5, e * 58, 150, 3, 0.5, '#2aa6b5').box(0, 1.6, e * 57.5, 150, 0.5, 0.5, '#1c8095'));
-      screen(place, (c, w, h) => { fill(c, w, h, '#0e8f9f', '#14b0a8'); brand(c, 'event:CANCÚN P2', w / 2, h / 2, w * 0.7, h * 0.56); }, 11, 2.4, 6.2);
+      screen({ place, lit }, (c, w, h) => { fill(c, w, h, '#0e8f9f', '#14b0a8'); brand(c, 'event:CANCÚN P2', w / 2, h / 2, w * 0.7, h * 0.56); }, 11, 2.4, 6.2, 'posts');
     },
   }),
   dubai: tour({
@@ -312,9 +350,9 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     net: 'DURBAN P1', turf: blue('#0c4f9b'), floor: { dark: '#04100f', glow: ['#15383c', '#0a1f23'] },
     light: show('255,190,90', { around: ['#e2e2d6', '#3d6a70', 0.8] }), stands: bowl({ ends: 11, sides: 8, light: ['#ffe2ae', '#8a6a3c'] }),
     ads: own('DURBAN P1', '#0b6b5c', '#ffd65a'), names: PAD, chairs: ['#0b6b5c', '#0d1413'],
-    more({ place }) {
-      named(place, 'DURBAN P1', ['#063b4a', '#0b6b5c', '#0e8f8a'], '#ffe08a');
-      cloths(place, stripes('#c8372d', '#f4f4f0', '#12804f', '#f2b632', '#15171a', '#f4f4f0', '#23408f'));
+    more({ place, lit }) {
+      named({ place, lit }, 'DURBAN P1', ['#063b4a', '#0b6b5c', '#0e8f8a'], '#ffe08a');
+      cloths({ place, lit }, stripes('#c8372d', '#f4f4f0', '#12804f', '#f2b632', '#15171a', '#f4f4f0', '#23408f'));
     },
   }),
   germany: tour({
@@ -322,22 +360,23 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     light: show('150,90,255', { background: '#040207', fog: '#07040c' }), stands: bowl({ ends: 9, sides: 6, light: ['#6a3a78', '#1f1030'] }),
     seats: { step: '#0c0912', seat: '#120d1b', stair: ['#241a33', '#181124'] },
     ads: [{ id: 'dsports' }, { id: 'cupra' }, { id: 'wilson' }], names: { corner: 'matrix', side: ['wilson', 'cupra'] }, cars: ['#e9ecef', '#dfe3e6'],
-    more({ place, glow }) {
+    more({ place, lit, glow }) {
       // Warm little lamps in two lines over the far end, and red and purple light on the walls.
       for (const e of ENDS) {
         for (const x of [-3.1, 3.1]) for (let i = 0; i < 12; i++) glow.of(null, () => glow.add(new THREE.OctahedronGeometry(0.05).translate(x * (1 + i * 0.01), 6.4 + i * 0.5, e * (17 + i * 0.25)), '#ffc26a', undefined, 2.2));
+        for (const s of ENDS) lit.box(s * 19, 4, e * 23.52, 6.1, 8, 0.2, '#0c0a12');
         for (const s of ENDS) glow.add(new THREE.PlaneGeometry(6, 7).rotateY(e < 0 ? 0 : Math.PI).translate(s * 19, 4.4, e * 23.4), s * e > 0 ? '#5a1020' : '#2a1468', undefined, 0.5);
       }
-      named(place, 'GERMANY P2', ['#150d2a', '#3a1550', '#150d2a'], '#d9d2ee');
+      named({ place, lit }, 'GERMANY P2', ['#150d2a', '#3a1550', '#150d2a'], '#d9d2ee');
     },
   }),
   gijon: tour({
     net: 'GIJÓN P2', turf: blue('#114e9b'), floor: { dark: '#0c1112', glow: ['#364243', '#1e2727'] },
     light: bright('190,235,225'), stands: bowl({ ends: 10, sides: 8, light: ['#e2f2ec', '#7f9c94'] }),
     ads: own('GIJÓN P2', '#0f5d4c'), names: PAD, chairs: ['#b3202c', '#14171a'],
-    more({ place }) {
-      named(place, 'GIJÓN P2', ['#0c3f3a', '#0f6f5a']);
-      cloths(place, stripes('#f2f2f0', '#f2f2f0', '#c2202c', '#c2202c'));
+    more({ place, lit }) {
+      named({ place, lit }, 'GIJÓN P2', ['#0c3f3a', '#0f6f5a']);
+      cloths({ place, lit }, stripes('#f2f2f0', '#f2f2f0', '#c2202c', '#c2202c'));
     },
   }),
   italy: tour({
@@ -352,10 +391,12 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
       const rnd = dice(3);
       for (const [x, z] of [[-24, -29], [-13, -31], [-3, -30], [8, -32], [18, -29], [27, -25], [-28, -14], [28, -10], [-28, 5], [28, 8], [-22, 29], [-9, 31], [4, 30], [15, 31], [25, 27]] as const) {
         const tall = 12 + 3 * rnd();
-        far.bar([x, 0, z], [x + 0.6, tall, z], 0.45, '#5d4837');
-        for (let i = 0; i < 5; i++) far.of('leaves', () => far.add(new THREE.IcosahedronGeometry(2.5, 1).scale(1.25, 0.42, 1.1).translate(x + 0.6 + 2.4 * Math.cos(i * 1.3) * rnd(), tall + 0.5 * rnd(), z + 1.6 * Math.sin(i * 1.3)), i % 2 ? '#2f4f2a' : '#3d6132', (_x, y) => 0.75 + 0.35 * Math.min(1, Math.max(0, y - tall + 0.5))));
+        far.whole(() => {
+          far.bar([x, 0, z], [x + 0.6, tall, z], 0.45, '#5d4837');
+          for (let i = 0; i < 5; i++) far.of('leaves', () => far.add(new THREE.IcosahedronGeometry(2.5, 1).scale(1.25, 0.42, 1.1).translate(x + 0.6 + 2.4 * Math.cos(i * 1.3) * rnd(), tall + 0.5 * rnd(), z + 1.6 * Math.sin(i * 1.3)), i % 2 ? '#2f4f2a' : '#3d6132', (_x, y) => 0.75 + 0.35 * Math.min(1, Math.max(0, y - tall + 0.5))));
+        });
       }
-      screen(place, (c, w, h) => { fill(c, w, h, '#3a3742', '#5b3a5e'); brand(c, 'bnl', w / 2, h / 2, w * 0.6, h * 0.76, '#f3c6ea'); }, 9, 2.8, 8.2);
+      screen({ place, lit }, (c, w, h) => { fill(c, w, h, '#3a3742', '#5b3a5e'); brand(c, 'bnl', w / 2, h / 2, w * 0.6, h * 0.76, '#f3c6ea'); }, 9, 2.8, 8.2, 'posts');
     },
   }),
   kuwait: tour({
@@ -369,9 +410,9 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
       // Open floor on both sides, up to walls in orange light.
       for (const s of ENDS) {
         lit.box(s * 24.3, 2.6, 0, 0.3, 5.2, 50, '#15100d');
-        for (let z = -21; z <= 21; z += 6) glow.add(new THREE.PlaneGeometry(4.4, 3.2).rotateY((-s * Math.PI) / 2).translate(s * 24.1, 2.5, z), z % 4 === 0 ? '#ff7a2a' : '#c9541a', undefined, 0.42);
+        for (let z = -21; z <= 21; z += 6) glow.whole(() => glow.add(new THREE.PlaneGeometry(4.4, 3.2).rotateY((-s * Math.PI) / 2).translate(s * 24.1, 2.5, z), z % 4 === 0 ? '#ff7a2a' : '#c9541a', undefined, 0.42), 0);
       }
-      named(place, 'KUWAIT MAJOR', ['#1d120c', '#5c2a10', '#1d120c'], '#ffd7a8');
+      named({ place, lit }, 'KUWAIT MAJOR', ['#1d120c', '#5c2a10', '#1d120c'], '#ffd7a8');
     },
   }),
   london: tour({
@@ -381,7 +422,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     ads: [{ id: 'heineken', ground: '#2b3036', foot: ['#0b7a2a', '#16419c'] }, { id: 'oysho', ground: '#2b3036' }, { id: 'cupra', ground: '#2b3036' }], names: { corner: 'oysho', side: ['title:LONDON P1', 'oysho'] }, cars: ['#4f8a92', '#3d464d'],
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#a8b6e8', '#4a62c8'], 0.3);
-      named(place, 'LONDON P1', ['#0f1a3c', '#1d2f6a', '#0f1a3c'], '#ffffff', 'heineken');
+      named({ place, lit }, 'LONDON P1', ['#0f1a3c', '#1d2f6a', '#0f1a3c'], '#ffffff', 'heineken');
     },
   }),
   madrid: tour({
@@ -391,9 +432,9 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     ads: [{ id: 'event:MADRID P1', ground: '#c8102e' }, { id: 'oysho' }, { id: 'cupra' }, { id: 'airways' }], names: { corner: 'qatar', side: ['title:MADRID P1', 'oysho'] }, chairs: ['#1f4fae', '#14161c'],
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#ff4a5c', '#ffffff'], 0.34);
-      named(place, 'MADRID P1', ['#8f0c22', '#c8102e', '#8f0c22'], '#ffffff', 'oysho');
+      named({ place, lit }, 'MADRID P1', ['#8f0c22', '#c8102e', '#8f0c22'], '#ffffff', 'oysho');
       // Seven white stars on red: the flag of the region.
-      cloths(place, (c, w, h) => {
+      cloths({ place, lit }, (c, w, h) => {
         fill(c, w, h, '#c8102e');
         c.fillStyle = '#f6f4f2';
         for (let i = 0; i < 7; i++) {
@@ -412,7 +453,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     ads: [{ id: 'title:MOVISTAR ARENA', foot: '#e0121f' }, { id: 'heineken' }, { id: 'cupra' }], names: { corner: 'qatar', side: ['title:MÁLAGA P1', 'cupra'] },
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#5a55ff', '#2f2a9a']);
-      named(place, 'MÁLAGA P1', ['#141240', '#2b2780', '#141240'], '#e6e4ff', 'cupra');
+      named({ place, lit }, 'MÁLAGA P1', ['#141240', '#2b2780', '#141240'], '#e6e4ff', 'cupra');
     },
   }),
   mexico: tour({
@@ -478,7 +519,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     ads: [{ id: 'padel3', ground: '#3b3d42', foot: '#07080b' }, { id: 'oysho', ground: '#3b3d42' }, { id: 'philips', ground: '#3b3d42' }], names: { corner: 'qatar', side: ['oysho', 'title:MILANO P1'] }, cars: ['#8c9c96', '#5b6a66'],
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#b45cff', '#ff4fa0']);
-      named(place, 'MILANO P1', ['#1d1040', '#5a2a9a', '#1d1040'], '#f0e6ff', 'bullpadel');
+      named({ place, lit }, 'MILANO P1', ['#1d1040', '#5a2a9a', '#1d1040'], '#f0e6ff', 'bullpadel');
     },
   }),
   munich: tour({
@@ -487,9 +528,9 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     ads: own('MUNICH P2', '#1f6fb8'), names: PAD, chairs: ['#1f6fb8', '#11151a'],
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#bfe0ff', '#3a8fe0'], 0.34);
-      named(place, 'MUNICH P2', ['#0f2c4c', '#1f6fb8', '#0f2c4c']);
+      named({ place, lit }, 'MUNICH P2', ['#0f2c4c', '#1f6fb8', '#0f2c4c']);
       // The white and blue diamonds of Bavaria.
-      cloths(place, (c, w, h) => {
+      cloths({ place, lit }, (c, w, h) => {
         fill(c, w, h, '#f2f5f8');
         c.fillStyle = '#2a86cf';
         const [a, b] = [w / 4, h / 7];
@@ -519,7 +560,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
           far.add(side.rotateY(turn + 0.45).translate(x, -0.5, z), '#d6b684', (_x, y) => light * (0.97 + 0.06 * Math.sin(y * 9.1)) * (0.9 + 0.14 * (y / tall)));
         }
       }
-      for (const [x, z, tall] of [[-23, -24, 8], [23.5, -22, 9], [-23, -6, 9], [-24, 8, 8], [23, -3, 8.5], [24, 10, 9.5], [-18, 25, 9], [-11, 28, 10], [-3, 25, 8.5], [5, 28, 10.5], [12, 25, 9], [19, 27, 10]] as const) palmTree(far, x, z, tall, Math.round(100 + 3 * x + 7 * z));
+      for (const [x, z, tall] of [[-23, -24, 8], [23.5, -22, 9], [-23, -6, 9], [-24, 8, 8], [23, -3, 8.5], [24, 10, 9.5], [-18, 25, 9], [-11, 28, 10], [-3, 25, 8.5], [5, 28, 10.5], [12, 25, 9], [19, 27, 10]] as const) far.whole(() => palmTree(far, x, z, tall, Math.round(100 + 3 * x + 7 * z)));
     },
   }),
   paris: tour({
@@ -548,8 +589,8 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     ads: own('PRETORIA P1', '#5a3a96'), names: { corner: 'qatar', side: ['heineken', 'cupra'] }, chairs: ['#5a3a96', '#131118'],
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#ffb35a', '#9a5cff']);
-      named(place, 'PRETORIA P1', ['#2c1a58', '#6a44b0', '#2c1a58'], '#ffe9c4', 'heineken');
-      cloths(place, stripes('#c8372d', '#f4f4f0', '#12804f', '#f2b632', '#15171a', '#f4f4f0', '#23408f'));
+      named({ place, lit }, 'PRETORIA P1', ['#2c1a58', '#6a44b0', '#2c1a58'], '#ffe9c4', 'heineken');
+      cloths({ place, lit }, stripes('#c8372d', '#f4f4f0', '#12804f', '#f2b632', '#15171a', '#f4f4f0', '#23408f'));
     },
   }),
   qatar: tour({
@@ -606,7 +647,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     ads: [{ id: 'cupra', ground: '#394248', foot: '#1c2a31' }, { id: 'padel3', ground: '#394248' }, { id: 'airways', ground: '#394248' }], names: { corner: 'qatar', side: ['title:VALÈNCIA P1', 'cupra'] }, cars: ['#39414a', '#5b656d'],
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#3fe0d4', '#1c7f88'], 0.36);
-      named(place, 'VALÈNCIA P1', ['#06262c', '#0f5f66', '#06262c'], '#dffcf8', 'cupra');
+      named({ place, lit }, 'VALÈNCIA P1', ['#06262c', '#0f5f66', '#06262c'], '#dffcf8', 'cupra');
     },
   }),
   valladolid: tour({
@@ -617,8 +658,8 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
       ground(lit, '#a89f92');
       for (const e of ENDS) {
         const turn = e < 0 ? 0 : Math.PI;
-        house(far, (g) => g.rotateY(turn).translate(0, 0, e * 30), -33, 33, e < 0 ? [-8, 8] : undefined);
-        house(far, (g) => g.rotateY((-e * Math.PI) / 2).translate(e * 30, 0, 0), -30, 30);
+        far.whole(() => house(far, (g) => g.rotateY(turn).translate(0, 0, e * 30), -33, 33, e < 0 ? [-8, 8] : undefined));
+        far.whole(() => house(far, (g) => g.rotateY((-e * Math.PI) / 2).translate(e * 30, 0, 0), -30, 30));
       }
       // The town hall in the middle of the far side, of light stone, with its clock tower between two others.
       const stone = (x: number, y: number, z: number, w: number, h: number, d: number, color = '#d8c6a2'): void => { far.box(x, y, -30 + z, w, h, d, color); };
