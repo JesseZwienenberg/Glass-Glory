@@ -266,6 +266,8 @@ const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infin
 const stroke = newStroke();
 /** Whether somebody is about to go through the gate for a tap out (`VENTURE`) when that is hit. They don't stop there to see what becomes of it. */
 export const leavesNow = (rules: Rules, b: Body): boolean => rules >= Rules.Ventures && !b.out && isOutside(b.tx);
+/** Whether somebody is out there for it already. They run on while they look where it goes, without a turn on the way. */
+export const runsOn = (rules: Rules, b: Body): boolean => rules >= Rules.Ventures && b.out === true && isOutside(b.tx);
 /** Somebody who may walk out of the court, and when they are in the gate. */
 interface Goer { i: number; then: Body; gate: number }
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -1536,7 +1538,7 @@ export class Rally {
         leaves = i;
         body.delay = 0;
         body.on = true;
-      }
+      } else if (runsOn(ctx.rules, body)) body.on = true;
       if (ctx.rules >= Rules.Follow && flight.smashed && !body.steered && awaits(true, body)) {
         body.tx = followTo(launch.x, Math.abs(launch.y), launch.vx, Math.abs(launch.vy));
         body.ty = Math.sign(body.ty) * FOLLOWS.y;
