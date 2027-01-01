@@ -74,7 +74,8 @@ describe('the decision screen', () => {
     expect(better).toBeLessThan(0.1 * fine);
     expect(sum / n).toBeGreaterThan(0.75);
     expect(other).toBeGreaterThan(0);
-    expect(warned).toBeLessThanOrEqual(Math.max(1, 0.02 * n));
+    // Over ten matches it is 1 in 190, and this is a match of 40 balls.
+    expect(warned).toBeLessThanOrEqual(Math.max(2, 0.02 * n));
   });
 
   test('puts slice ready off our own glass, and topspin before it', () => {

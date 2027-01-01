@@ -162,8 +162,9 @@ export const STRAY = { blink: 0.2, arm: 0.55, from: 2, to: 9, most: 0.4 };
  * corrects that without thinking. Up to `arm` they still get to it from where they stand, once `sees` of the time that they need to see something has gone by, but what is left of their time counts from there: it is a reflex, and
  * mostly a bad one. For anything further they first have to see where it goes, and they start from where they are by then, on their way to where it should have come. A ball that comes later than expected counts for `waits` metres
  * for every second. And while a ball hangs above the tape nobody knows on which side it comes down: that takes them up to `hangs` seconds longer, in full for one that has hardly any speed left, and nothing from `on` m/s over the net.
+ * Since `Rules.Skips` they are also not set for it yet when they have only just seen where it goes: `settles` seconds later they are (`Contact.shaken`).
  */
-export const CLIPPED = { blink: 0.12, arm: 0.5, sees: 0.55, waits: 1.2, hangs: 0.3, on: { from: 1, to: 4 } };
+export const CLIPPED = { blink: 0.12, arm: 0.5, sees: 0.55, waits: 1.2, hangs: 0.3, on: { from: 1, to: 4 }, settles: 0.9 };
 /** Seconds that a ball which clipped the tape hangs above it, before anybody can say where it goes. */
 export const hangsFor = (f: Flight): number => CLIPPED.hangs * (1 - share((Math.abs(f.clipOn) - CLIPPED.on.from) / (CLIPPED.on.to - CLIPPED.on.from)));
 function offLine(f: Flight, i: number): number {
@@ -260,6 +261,15 @@ export const scantOf = (time: number, down: number, drops: boolean): number =>
     1 - share((time - PREPARED.least) / ((drops ? DROPS.time : PREPARED.all) - PREPARED.least)),
     0.6 * (1 - share((down - PREPARED.falls) / ((drops ? DROPS.falls : PREPARED.well) - PREPARED.falls))),
   );
+/**
+ * How real a chance to score an overhead is, from 0 to 1, for somebody as `green` as this (0 for a level 0 and 1 for a level 8). It is how often a hard smash with topspin ends the point at once: in full up to `near` metres from the net and never from
+ * `far` on, both closer for whoever is greener, and less for whoever isn't ready for it.
+ */
+export const CHANCE = { near: 3.5, far: 7.5, nearer: 4, less: 4.8, unready: 0.7 };
+export const chanceOf = (c: Pick<Contact, 'y' | 'unready'>, green: number): number => {
+  const [near, far] = [CHANCE.near - CHANCE.nearer * green, CHANCE.far - CHANCE.less * green];
+  return (1 - CHANCE.unready * c.unready) * (1 - share((Math.abs(c.y) - near) / (far - near)));
+};
 /** Whether there is an overhead at all. */
 export const ripe = (time: number, down: number): boolean => time >= PREPARED.least && down >= PREPARED.falls;
 
@@ -405,6 +415,8 @@ export class Contact {
   scant = 0;
   /** How far this ball was from where their racket waited for it when it had clipped the tape, 0 to 1: see `CLIPPED`. */
   fooled = 0;
+  /** How little time they had to set themselves again after they saw where a ball went that had clipped the tape, 0 to 1: see `CLIPPED`. */
+  shaken = 0;
   /** How much it costs to send it another way than it came from, 0 to about 1: see `CRAFT.turn`; filled in by `gauge`. */
   stiff = 0;
   /** How much wider a volley with all the slice there is goes, as a share, because the ball comes hard: see `CRAFT.slice`; filled in by `gauge`. */
@@ -485,6 +497,7 @@ export class Contact {
     this.reflex = o.reflex;
     this.scant = o.scant;
     this.fooled = o.fooled;
+    this.shaken = o.shaken;
     this.brisk = o.brisk;
     this.stiff = o.stiff;
     this.loose = o.loose;
@@ -941,6 +954,7 @@ export function findContacts(
     c.comfort = score;
     c.time = c.t - read;
     c.fooled = strange > CLIPPED.blink && !anew ? strange / CLIPPED.arm : 0;
+    c.shaken = anew && f.skips ? share(1 - (c.t - again) / CLIPPED.settles) : 0;
     c.reflex = f.human && (k === Kind.Volley || k === Kind.Ground) ? reflexOf(c.time - armTime(Math.min(legs.stretch, Math.hypot(c.x - body.x, c.y - body.y)), c.z) - (c.lunge * legs.lunge) / LAST_DITCH.speed, f.ready) : 0;
     if (stopScore[k]! > 0) c.reflex = Math.max(stage > 0 ? BRACE.turf.reflex : BRACE.reflex, c.reflex);
     c.scant = f.human && (k === Kind.Overhead || (k === Kind.High && c.walls === 0)) ? scantOf(c.time, k === Kind.High ? Infinity : -c.vz, f.drops) : 0;

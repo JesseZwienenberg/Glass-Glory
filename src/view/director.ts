@@ -15,7 +15,7 @@ import type { Moment, Rerun } from '../match/replay.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, waiting, type Rig, type Room, type Shot } from './camera.ts';
 import { closes, outOf, pauseAfter, pauseTo } from './between.ts';
-import { shifted } from './bring.ts';
+import { knocks, shifted } from './bring.ts';
 import { SLOW, paceOf, partAfter, rerun, scenesOf, widened, type Plain, type Scene } from './cinema.ts';
 import { LONG, doesFinger, overNet, pointed, swiped, tapped, type Spot, type Track } from './finger.ts';
 import { fiveOf } from './five.ts';
@@ -174,6 +174,8 @@ const BLINK = 0.6;
 const APPROACH = 3;
 /** The same when somebody still has to bring the ball to the server on the way. */
 const BRINGS = 3;
+/** How hard it sounds when they hit a ball that lies on the floor, in metres per second. */
+const KNOCKS = 9;
 /** How far from the middle of a low view the net is when I aim at it from their side: 1 is the edge. */
 const TO_NET = 0.3;
 /** From this height the place where I hit a ball has to be in the picture of the view from behind my head, in metres. */
@@ -976,6 +978,7 @@ export class Director {
     if (!bring) return;
     const { flight, seat, film, since, takes } = bring;
     if (flight?.how === 'send' && a < flight.hit && b >= flight.hit) this.on.feed?.(seat, flight.from.x, -flight.from.z, Math.hypot(flight.at.x - flight.from.x, flight.at.z - flight.from.z) / (flight.there - flight.hit));
+    for (const t of knocks(bring)) if (a < t && b >= t) this.on.feed?.(seat, bring.ball.x, -bring.ball.z, KNOCKS);
     // The old ball may still bounce when the next film has begun.
     const s = film.strokes.at(-1);
     if (film !== f && s) for (const m of touchesOf(s.path)) {

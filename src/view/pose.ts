@@ -9,12 +9,13 @@ import { STRADDLES, astride, givesWay, straddles, type Parts } from './dodge.ts'
 import { moveFeet, type Coming, type Dancing, type Hip, type Place } from './feet.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import type { Grip } from './handing.ts';
+import type { Technique } from './pickup.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
 import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt } from './five.ts';
 import { chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
-import { baseYaw, mix, smooth, wrap, type P2 } from './space.ts';
+import { baseYaw, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { ALERT, PRO, SERVER, dip } from './strokes.ts';
 import { LASTS, goingOf, momentOf, muchOf, paceOf, startOf, type Going, type Landing, type Moment } from './take.ts';
 import { TAKES } from './takes.ts';
@@ -201,14 +202,23 @@ const SOON = 0.1;
  * metres; how straight a leg gets, as a part of how long it is; and what `SINKS` and `PUSHES` are then.
  */
 const STROLL = { low: 0.012, tired: 0.02, long: 0.995, sinks: 0.1, pushes: 0.8 } as const;
-/** Whoever picks up a ball: how much lower the hips are, how far the back bends over, to the side of the free hand too, and how far the head goes down with it. */
-const STOOPS = { low: 0.33, pitch: 1.2, lean: 0.24, nod: 0.5 } as const;
+/**
+ * Whoever picks up a ball: how much lower the hips are, how far the back bends over, to the side of the free hand too, how far the head goes down with it, and how far the hips go to
+ * the other leg, in metres, for whoever takes one off the floor for it.
+ */
+const STOOPS: Record<Technique, { low: number; pitch: number; lean: number; nod: number; sways: number }> = {
+  hand: { low: 0.33, pitch: 1.2, lean: 0.24, nod: 0.5, sways: 0 },
+  tap: { low: 0.3, pitch: 0.9, lean: -0.1, nod: 0.45, sways: 0 },
+  foot: { low: 0.16, pitch: 0.62, lean: -0.24, nod: 0.5, sways: 0.07 },
+};
 /** For every metre that the hand is still too high: how much further the back bends, in radians, and the hips go down, in metres, how quickly they do, and how low hips get, as a part of how high they are. */
 const FURTHER_DOWN = { bows: 1.1, sinks: 0.6, quick: 30, lowest: 0.48 } as const;
 /** Seconds in which the arm goes on from there to the stroke with which they hit the ball to the server. */
 const COMES_UP = 0.35;
 /** And the racket goes back for it, out of the way. */
 const OUT_OF_THE_WAY: Pick<Key, 'r' | 'd' | 'elbow'> = { r: [-0.42, 0.95, -0.12], d: [-0.3, -0.25, -0.9], elbow: [-0.6, 0.2, -0.75] };
+/** How high a foot comes off the floor on its way to a ball, in metres. */
+const STEPS_UP = 0.05;
 /** How close an ankle gets to the hip at the most, as a part of how long the leg is. */
 const HEEL = 0.3;
 /** How much closer a heel has to bring a leg that is too short to the floor to come up for it, in metres for every radian. */
@@ -539,7 +549,8 @@ function looksOut(f: Figure, p: Puppet, a: Cue): void {
         return b ? [V(...local({ x: b.x - me.x + by.x, y: b.y, z: b.z - me.z + by.z }))] : [];
       });
       const hit = a.swings.reduce((least, s) => (s.t > a.t && s.from === undefined ? Math.min(least, s.t - a.t - u) : least), 9);
-      if (balls.length > 1) aways.add(n, givesWay(parts, balls, f.dims.s, hit), seen);
+      const [from, to] = [past(u - LOOKS.every / 2), past(u + LOOKS.every / 2)];
+      if (balls.length > 1) aways.add(n, givesWay(parts, balls, f.dims.s, hit, !!from && !!to && to.z < from.z), seen);
     });
   }
   aways.goOn(a.t, p.dt, LOOKS.every);
@@ -602,7 +613,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const upright = act && bodyOf({ ...key, pitch: 0, low: 0, twist: 0 }, { ...key, twist: key.twist + (act.twist ?? 0) }, D, p.left);
   if (act && upright) key = mixKey(key, doing(key, act, upright), passes, passes, p.sidesOf('acts'));
   const stoop = a.does?.stoop ?? 0;
-  if (stoop > 0) key = mixKey(key, { ...key, ...OUT_OF_THE_WAY, hold: 0 }, stoop, stoop, p.sidesOf('stoops'));
+  const stoops = STOOPS[a.does?.way ?? 'hand'];
+  const lifts = a.does?.racket;
+  if (stoop > 0) key = mixKey(key, { ...key, ...(a.does?.way === 'hand' ? OUT_OF_THE_WAY : {}), hold: 0 }, stoop, stoop, p.sidesOf('stoops'));
   /** The hips and the chest are a little ahead of the arm: that is where a stroke comes from. */
   let hipTwist = key.twist;
   let chestTwist = key.twist;
@@ -937,7 +950,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const wished = wish < 0.7 * deepest ? wish : deepest * (0.7 + 0.3 * Math.tanh((wish / deepest - 0.7) / 0.3));
   /** Between two points people walk and stand with their legs nearly straight: how high the hips are only depends on their feet. */
   const strolls = smooth((carry - 0.3) / 0.7) * (1 - inSwing);
-  const low = mix(wished, (STROLL.low + STROLL.tired * p.tired) * D.s, strolls) + STOOPS.low * stoop * D.s;
+  const low = mix(wished, (STROLL.low + STROLL.tired * p.tired) * D.s, strolls) + stoops.low * stoop * D.s;
   // Hips come down for feet that stand far away, as far as the legs need.
   const long = (D.thigh + D.shin) * mix(0.985, STROLL.long, strolls);
   const sinkable = clamp(deepest - low, 0, mix(SINKS, STROLL.sinks, strolls) * D.s);
@@ -963,13 +976,13 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const arch = key.arch ?? 0;
   // For a high five they stand up straight, or the hands don't meet.
   const leans = LEAN * (1 - 0.6 * inSwing) * (1 - clap);
-  const lean = tilt + (key.tilt ?? 0) + STOOPS.lean * stoop + clamp(lvx * 0.012 * (1 - taken) + lpx * leans, -0.26, 0.26) + clamp(gx * 0.28, -0.4, 0.4) * grab;
-  const pitch = mix(key.pitch, g.chest[0]!, trunkOf * 0.8) + bend + STOOPS.pitch * stoop + D.stoop * (1 - inSwing) + clamp(lvz * 0.008 * (1 - taken) + lpz * leans * (1 - taken * (lpz < 0 ? HAS.stop : HAS.go)), -0.2, 0.26) + clamp(gz * 0.15, -0.1, 0.25) * grab + breathe * 0.008
+  const lean = tilt + (key.tilt ?? 0) + stoops.lean * stoop + clamp(lvx * 0.012 * (1 - taken) + lpx * leans, -0.26, 0.26) + clamp(gx * 0.28, -0.4, 0.4) * grab;
+  const pitch = mix(key.pitch, g.chest[0]!, trunkOf * 0.8) + bend + stoops.pitch * stoop + D.stoop * (1 - inSwing) + clamp(lvz * 0.008 * (1 - taken) + lpz * leans * (1 - taken * (lpz < 0 ? HAS.stop : HAS.go)), -0.2, 0.26) + clamp(gz * 0.15, -0.1, 0.25) * grab + breathe * 0.008
     + idle[6]! * wait;
 
   rot.root.makeRotationY(yaw).setPosition(a.x, 0, a.z);
   j.hips.set(
-    lvx * 0.012 * (1 - taken) + (sway * 0.014 * (still - wait) + Math.sin(beat) * 0.012 * lively + idle[0]! * wait + Math.sin(p.round * Math.PI * 2) * 0.016 * run * striding) * D.s,
+    lvx * 0.012 * (1 - taken) + (sway * 0.014 * (still - wait) + Math.sin(beat) * 0.012 * lively + idle[0]! * wait + Math.sin(p.round * Math.PI * 2) * 0.016 * run * striding) * D.s + stoops.sways * (a.does?.foot?.much ?? 0) * D.s,
     D.hipY - low - p.sinks + hop + tall, (-0.12 * pitch - 0.1 * low + 0.2 * arch * D.s) * (1 - taken) + (g.hips[2]! * legs + idle[2]! * wait) * D.s,
   );
   // In a run the hips turn along with the leg that goes forward, and the shoulders against it.
@@ -1088,6 +1101,17 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     return out.set(x, g.at.y, z).addScaledVector(tmp.b.set(wx, g.wrist.y, wz).normalize(), D.palm);
   };
   for (const g of does?.grips ?? []) j.handL.lerp(holding(g, j.grip), g.much);
+  // The racket goes to a ball on the floor, around the body like in a stroke.
+  const scoops = lifts?.much ?? 0;
+  if (lifts && scoops > 0) {
+    const sides = p.sidesOf('lifts');
+    const turned = (d: P3): N3 => {
+      const [x, z] = toLocal(d.x, d.z);
+      return [x, d.y, z];
+    };
+    j.handR.set(...arc(j.handR.toArray(), local(lifts.at), scoops, chestAt.toArray(), AROUND[0], sides, 'r'));
+    j.dir.set(...arc(j.dir.toArray(), turned(lifts.dir), scoops, ZERO, OUT, sides, 'd')).normalize();
+  }
   // An arm that goes up or across takes its shoulder along.
   const shoulderOf = (side: 1 | -1, to: THREE.Vector3, out: THREE.Vector3): void => {
     const [bone, C, S] = side > 0 ? [B.clavL, 'clavL', 'shoulderL'] : [B.clavR, 'clavR', 'shoulderR'];
@@ -1110,8 +1134,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       hips.y = Math.max(hips.y - FURTHER_DOWN.sinks * more, FURTHER_DOWN.lowest * D.hipY);
       trunk();
     }
-    shoulderOf(1, j.handL, j.shL);
-    const short = j.handL.distanceTo(j.shL) - (D.upper + D.fore) * 0.985;
+    const [side, hand, shoulder] = scoops > 0 ? [-1, j.handR, j.shR] as const : [1, j.handL, j.shL] as const;
+    shoulderOf(side, hand, shoulder);
+    const short = scoops * (hand.distanceTo(shoulder) - (D.upper + D.fore) * 0.985 - D.fist * 0.7) + (1 - scoops) * (scoops > 0 ? 0 : hand.distanceTo(shoulder) - (D.upper + D.fore) * 0.985);
     p.further = clamp(p.further + short * (1 - Math.exp(-FURTHER_DOWN.quick * p.dt)), 0, 0.5);
   } else p.further = 0;
   shoulderOf(-1, j.handR, j.shR);
@@ -1213,7 +1238,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       p.clear.is[i] = moved[i] + e * (off + by);
       p.clear.by[i] = e * (p.clear.by[i] - SWERVES * by);
       if (Math.abs(p.clear.is[i]) + Math.abs(p.clear.by[i]) < 1e-6) p.clear.is[i] = p.clear.by[i] = 0;
-      h[i] += free * p.clear.is[i];
+      h[i] += free * (1 - scoops) * p.clear.is[i];
     }
   };
   const gives = (h: THREE.Vector3): void => {
@@ -1340,6 +1365,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (act?.face) j.front.lerp(tmp.a.set(...act.face).applyMatrix4(rot.chest), passes);
   if (act?.roll) j.front.applyAxisAngle(j.dir, act.roll);
   if (key.flat) j.front.lerp(tmp.a.set(0, 1, 0), key.flat);
+  if (lifts && scoops > 0) {
+    const [x, z] = toLocal(lifts.face.x, lifts.face.z);
+    const face = tmp.a.set(x, lifts.face.y, z);
+    // Either side of a racket will do.
+    j.front.normalize().lerp(face.multiplyScalar(face.dot(j.front) < 0 ? -1 : 1), scoops);
+  }
   p.holds[2] = steady(p.holds[2]!, j.front, j.dir, most, true);
   put(B.racket, j.fist, orient(M(), j.fist, j.dir, j.front));
   const racket = j.front.clone();
@@ -1354,7 +1385,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   }
   const { mien } = p;
   rot.head.makeRotationFromEuler(euler.set(
-    p.nod * (1 - slump) + CLAP.nods * slap.nod + STOOPS.nod * stoop + Math.max(slump * 0.5, HANGS_HEAD * p.tired * carry) + mien.sway.pitch + (act?.nod ?? 0) * passes, ly + mien.sway.yaw + (act?.look ?? 0) * passes, mien.sway.roll - (act?.tilt ?? 0) * passes, 'YXZ',
+    p.nod * (1 - slump) + CLAP.nods * slap.nod + stoops.nod * stoop + Math.max(slump * 0.5, HANGS_HEAD * p.tired * carry) + mien.sway.pitch + (act?.nod ?? 0) * passes, ly + mien.sway.yaw + (act?.look ?? 0) * passes, mien.sway.roll - (act?.tilt ?? 0) * passes, 'YXZ',
   ));
   rot.neck.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.chest).slerp(tmp.r.setFromRotationMatrix(rot.head), 0.5));
   put(B.neck, neck, rot.neck);
@@ -1486,7 +1517,13 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const [heelAt, ballAt] = [joint('ankleL', tmp.a).clone(), joint('ballL', tmp.b)];
   const feet = moveFeet(p, { ball: Math.hypot(ballAt.x - heelAt.x, ballAt.z - heelAt.z), dance: reaches ?? steps, led: flowing > 0.5 && !reaches, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed ? 0 : carry > 0 ? SETTLES * carry : after > 0 ? 0 : a.skill, gait, ahead: p.course, calm: strolls, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
   const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
-  feet.forEach((foot, i) => {
+  feet.forEach((stands, i) => {
+    // The one on the side of the racket goes up with a ball between the two, and then back to where it stood.
+    const by = i ? a.does?.foot : null;
+    const foot = by ? {
+      ...stands, x: mix(stands.x, by.at.x, by.much), z: mix(stands.z, by.at.z, by.much), yaw: stands.yaw + wrap(by.yaw - stands.yaw) * by.much, k: Math.max(stands.k, 0),
+      up: mix(stands.up, by.up, by.much) + STEPS_UP * 4 * by.much * (1 - by.much) * D.s, lift: mix(stands.lift, by.heel, by.much),
+    } : stands;
     const side = i ? -1 : 1;
     const [hipN, ankleN, ballN] = i ? ['hipR', 'ankleR', 'ballR'] : ['hipL', 'ankleL', 'ballL'];
     const [thigh, shin, sole, toe] = i ? [B.thighR, B.shinR, B.footR, B.toeR] : [B.thighL, B.shinL, B.footL, B.toeL];
