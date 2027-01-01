@@ -46,8 +46,10 @@ function List() {
   useEffect(() => {
     const top = head.current!.getBoundingClientRect().bottom;
     const bottom = foot.current!.getBoundingClientRect().height;
-    if (wide.peek()) theDirector().setInsets(24, 24);
+    if (wide.value) theDirector().setInsets(24, 24);
     else theDirector().setInsets(top, bottom + 12);
+  }, [wide.value]);
+  useEffect(() => {
     showToday();
     return () => {
       if (!play.value) theDirector().setTags([]);

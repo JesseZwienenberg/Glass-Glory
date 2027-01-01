@@ -21,6 +21,8 @@
   --slant: 10px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   /* `only`: without it, a browser that darkens pages recolours this one as well. */
   color-scheme: only dark;
 }
@@ -40,7 +42,6 @@ body {
 }
 
 #frame { position: fixed; inset: 0; max-width: max(420px, 62vh); margin-inline: auto; }
-#turn { display: none; position: fixed; inset: 0; place-items: center; font-size: 28px; font-weight: 700; }
 #stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 #tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 #app { position: absolute; inset: 0; pointer-events: none; }
@@ -671,12 +672,6 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
   .way small { margin-top: 4px; }
 }
 
-/* A phone on its side is too low for either layout, and so is a very low window on a computer. */
-.flat #frame { visibility: hidden; }
-.flat #turn { display: grid; }
-@media (pointer: fine) { #turn span:first-child { display: none; } }
-@media not (pointer: fine) { #turn span:last-child { display: none; } }
-
 /* --- A wide window ------------------------------------------------------------------------------ */
 
 /*
@@ -772,3 +767,164 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
 .wide .menu .spotlight h2 { margin-top: 10px; font-size: clamp(44px, calc(var(--column) * 1.6 / var(--n)), 92px); }
 .wide .menu .strip-of-faces { display: grid; grid-template-columns: repeat(auto-fill, 62px); grid-auto-rows: 92px; justify-content: space-between; align-content: start; margin-top: 8px; padding: 4px 12px; overflow: hidden auto; scrollbar-width: thin; touch-action: pan-y; }
 .wide .menu .aside { display: none; }
+
+/* --- A phone on its side ------------------------------------------------------------------------ */
+
+/*
+ * A wide window as well, but a low one, with a thumb on either side: how to hit it is on the left, and "Play" on the right. The
+ * class is `low`, and a small laptop with the page made larger gets it too.
+ */
+.wide #app { left: var(--safe-left); right: var(--safe-right); }
+.wide .screen.menu::before { left: calc(-1 * var(--safe-left)); }
+.wide .overlay { inset-inline: calc(-1 * var(--safe-left)) calc(-1 * var(--safe-right)); }
+.wide .overlay > :is(.settings, .slip) { width: calc(var(--column) + var(--safe-left)); padding-left: calc(18px + var(--safe-left)); }
+.wide .overlay > .slip { padding-left: var(--safe-left); }
+.wide .lower { left: calc(-1 * var(--safe-left)); padding-left: calc(28px + var(--safe-left)); }
+.wide .menu .on-court { margin-left: calc(-1 * var(--safe-left)); }
+.wide .home .corner-tool { right: calc(24px + var(--safe-right)); }
+.wide .caption { right: calc(40px + var(--safe-right)); }
+.thumb { display: none; }
+
+.low { --play: 128px; --under: calc(8px + var(--safe-bottom)); }
+.low .match .head, .low .screen:not(.menu) .career .head { inset: 8px 8px auto 10px; }
+.low .screen:not(.menu) .score:not(.slim) { width: 236px; font-size: 17px; line-height: 25px; }
+.low .screen:not(.menu) .score:not(.slim) .who.serving::after { top: 8px; }
+.low .screen:not(.menu) .score.slim { width: fit-content; font-size: 17px; line-height: 24px; }
+.low .running .corner { display: flex; }
+.low .running .corner .moment { margin: 0; }
+.low .match .moment { font-size: 15px; }
+.low .quiz { width: auto; max-width: 300px; padding: 4px 18px 5px 10px; }
+.low .quiz :is(strong, span) { display: inline; font-size: 16px; }
+.low .quiz strong { margin-right: 6px; }
+.low .flourish { top: 68px; font-size: 27px; }
+
+/* The buttons stand two by two in the corner, and the cameras in a row. */
+.low .tools { direction: rtl; grid-auto-flow: column; grid-template-rows: auto auto; gap: 6px; align-items: start; }
+.low .tools > * { direction: ltr; }
+.low .tool.named { min-height: 48px; }
+.low .tools .views.open, .low .tools .views:has(> :nth-child(2)) { display: flex; }
+.low .views .named { width: 42px; }
+
+/* What a shot does to the court has to be seen, so there is as much room for that as there can be. */
+.low .match .foot { left: 10px; bottom: var(--under); width: clamp(246px, 36vw, 320px); }
+.low .match .panel { gap: 5px; max-height: calc(100vh - 46px); max-height: calc(100dvh - 38px - var(--under)); padding: 8px; overflow: hidden auto; scrollbar-width: none; }
+/* Not with a movement: "Play" has its place on the screen, and would come along. */
+.low .panel { animation-name: fades; }
+.low .thumb { position: absolute; right: 8px; bottom: var(--under); display: block; width: var(--play); height: 1px; visibility: hidden; }
+.low .match .foot .play { position: fixed; right: calc(8px + var(--safe-right)); bottom: var(--under); width: var(--play); min-height: 92px; padding: 6px 10px; font-size: 30px; }
+.low .panel .go { gap: 0; }
+.low .hint.lesson { min-height: 0; }
+.low .hint.lesson strong { font-size: 17px; }
+.low .panel.tell { padding: 10px 8px; }
+.low .tell .hint { font-size: 17px; }
+.low .tell .hint strong { font-size: 20px; }
+.low .shotlist button { min-height: 46px; padding-block: 3px 4px; }
+.low .shotlist strong { font-size: 20px; }
+.low .shotlist .later strong { font-size: 18px; }
+/* With something to read above it, the names are enough. */
+.low .says:has(.lesson, .advice) ~ .shotlist.many small { display: none; }
+.low .dials .effect { min-height: 17px; }
+@media (max-height: 320px) { .low .dials .effect { display: none; } .low .unpick { min-height: 40px; } .low .hint.lesson strong { display: none; } }
+
+.low .shouting { max-height: calc(100vh - 66px); max-height: calc(100dvh - 66px); padding: 8px 12px var(--under); overflow: hidden auto; scrollbar-width: none; }
+/* Nobody plays between the sets, so this may stand over the court, and all four are in sight. */
+.low .shouting { max-width: 580px; }
+.low .shouting .choices { grid-template-columns: 1fr 1fr; gap: 5px; }
+.low .shouting button { min-height: 0; padding-block: 5px 6px; }
+.low .whose { bottom: calc(6px + var(--under)); }
+.low .said { bottom: 24%; font-size: 58px; }
+.low .holds { left: 10px; bottom: calc(4px + var(--under)); padding: 5px 10px 5px 6px; font-size: 18px; }
+.low .whose ~ .holds { bottom: calc(44px + var(--under)); }
+.low .again { left: 14px; bottom: calc(6px + var(--under)); }
+.low .opening { bottom: calc(6px + var(--under)); gap: 6px; }
+.low .stakes { padding: 8px 34px 10px 16px; }
+.low .stakes strong { font-size: 32px; }
+.low .stakes span { font-size: 18px; }
+.low .opening .see-again { justify-self: start; margin: 0 0 0 14px; }
+
+.low .lower { padding: 50px 16px calc(4px + var(--under)) calc(16px + var(--safe-left)); }
+.low .lower .line { font-size: 19px; }
+.low .shout { font-size: 42px; }
+.low .replay strong { font-size: 32px; }
+.low .bars { height: 34px; margin-top: 8px; }
+.low .ending .rewinds { left: 14px; }
+/* The words on the left, and all that can be touched in one row under the other thumb. */
+.low .lower.replay { right: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 0 6px; width: auto; padding: 50px 8px var(--under) calc(16px + var(--safe-left)); background: radial-gradient(ellipse 62% 100% at 0 100%, rgb(5 11 22 / 0.92), rgb(5 11 22 / 0.7) 45%, transparent); }
+.low .lower.replay > :is(.auto, strong, .line) { grid-column: 1; }
+.low .lower.replay > .rewinds { grid-area: 1 / 2 / 6; margin: 0; }
+.low .lower.replay > .go { grid-area: 1 / 3 / 6; margin: 0; }
+.low .lower.replay .play { min-width: 0; min-height: 50px; padding: 4px 20px; font-size: 21px; }
+/* In the column of a menu there is no room for one row. */
+.low .moment-view .lower.replay > .rewinds { grid-area: auto / 1 / auto / -1; justify-content: flex-start; margin-top: 8px; }
+.low .moment-view .lower.replay > .go { grid-area: auto / 1 / auto / -1; margin-top: 6px; }
+.low .controls { inset: auto 8px var(--under) auto; width: 330px; gap: 4px; }
+.low .watch .controls .tool, .low .onward { min-height: 48px; }
+.low .watch .grade .tool { width: 40px; }
+.low .watch .onward { padding: 0 10px; font-size: 18px; }
+.low .watch :is(.ending, .encore) { width: calc(100% - 338px); padding-bottom: calc(4px + var(--under)); }
+
+/* Menus: everything a little smaller, so that the button that moves the game forward is in sight. */
+.low .play { min-height: 50px; }
+.low .top { padding-top: 6px; }
+.low .career > .strip { padding-block: 4px; }
+.low .career.open > .strip { padding-bottom: 8px; }
+.low .pair.them strong { font-size: 17px; overflow-wrap: anywhere; }
+.low .pair.them > span { column-gap: 5px; padding-inline: 8px; }
+.low .strip h1 { font-size: 23px; -webkit-line-clamp: 1; }
+.low .strip h1 ~ * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.low .career > .body { gap: 8px; padding-top: 2px; }
+.low .career > .base, .low .slip .base { padding-block: 6px 8px; }
+.low .tabbar { margin-bottom: -8px; }
+.low .tabbar button { min-height: 44px; }
+.low .slip { max-height: 100%; }
+.low .settings { padding-top: 6px; }
+
+.low .home { width: calc(var(--column) + 24px); padding-left: 24px; overflow: hidden auto; scrollbar-width: none; pointer-events: auto; }
+.low .front { gap: 6px; margin-block: auto; padding: 6px 0; }
+.low .home h1 { margin-bottom: 6px; font-size: min(calc(var(--column) * 0.19), 17vh); }
+.low .home .play { min-height: 50px; font-size: 27px; }
+.low .home .play small { margin-top: 2px; font-size: 15px; }
+.low .way { min-height: 48px; font-size: 22px; }
+.low .way small { margin-top: 2px; font-size: 15px; }
+.low .others .quiet { min-height: 42px; font-size: 17px; }
+.low .others small { font-size: 14px; }
+.low .home .corner-tool { top: 8px; right: calc(8px + var(--safe-right)); }
+.low .caption { right: calc(14px + var(--safe-right)); bottom: 10px; max-width: calc(100vw - var(--column) - 60px - var(--safe-left) - var(--safe-right)); font-size: 16px; }
+
+.low .sheet h1 { font-size: 20px; }
+.low .sheet h1 small { display: none; }
+.low .lineup { margin-top: 6px; }
+.low .sheet .rows { gap: 4px; padding: 4px 10px 8px; }
+.low .chances b { min-width: 50px; font-size: 28px; }
+.low .ways.two button { min-height: 44px; }
+.low .ways.two small { display: none; }
+.low .details { min-height: 44px; }
+.low .details span { min-width: 0; }
+.low .details small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.low .on-court span { font-size: 18px; }
+.low .on-court .them span { font-size: 16px; }
+
+.low .spotlight h1 { font-size: 20px; }
+.low .menu .spotlight h2 { margin-top: 0; font-size: clamp(30px, calc(var(--column) * 1.3 / var(--n)), 50px); }
+.low .spotlight .over { gap: 3px; }
+.low .groups button { min-height: 40px; }
+.low .menu .spotlight .under { gap: 4px; padding: 2px 0 8px; }
+.low .spotlight .usual { padding: 1px 16px 3px; font-size: 18px; }
+.low .spotlight .about { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.low .menu .strip-of-faces { grid-auto-rows: 76px; margin-top: 0; }
+.low .strip-of-faces span { display: none; }
+@media (max-height: 330px) { .low .spotlight .about { display: none; } }
+
+.low .puzzle-rating { margin-top: 0; padding-block: 2px; }
+.low .puzzle-rating strong { font-size: 36px; }
+.low .puzzle-list { gap: 5px; padding: 2px 12px 8px; }
+.low .puzzle-list button { min-height: 50px; padding: 5px 20px 6px; }
+.low .puzzle-list strong { font-size: 21px; }
+.low .puzzle-list small { margin-top: 1px; overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.low .puzzle-list .note { display: none; }
+
+.low .menu .card { gap: 4px; max-height: calc(100vh - 54px); max-height: calc(100dvh - 54px); padding: 8px 12px; overflow: hidden auto; scrollbar-width: none; }
+.low .card .title strong { font-size: 25px; }
+.low .card .why { font-size: 17px; }
+.low .review header { padding-top: 16px; }
+.low .review h1 { font-size: 48px; }

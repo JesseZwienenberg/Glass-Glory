@@ -255,8 +255,11 @@ function showOff(film: Film, r: Rally, s: Stroke, daring: number): Trick | null 
   const won = r.over && r.winner === teamOf(s.hitter);
   if (r.over && !won && teamOf(s.hitter) === 0) return null;
   const was = film.strokes.at(-1)?.after[s.hitter];
-  const back = was ? Math.abs(s.contact.y) - Math.abs(was.y) : 0;
-  return trickFor(film.flair[s.hitter]!, { contact: s.contact, shot: s.shot, back, daring }, won);
+  const { x, y, vx, vy } = s.contact;
+  const back = was ? Math.abs(y) - Math.abs(was.y) : 0;
+  const [dx, dy] = was ? [x - was.x, y - was.y] : [0, 0];
+  const aside = Math.abs(dx * vy - dy * vx) / (Math.hypot(vx, vy) || 1);
+  return trickFor(film.flair[s.hitter]!, { contact: s.contact, shot: s.shot, back, aside, away: Math.hypot(dx, dy), daring }, won);
 }
 
 /** The last stroke once more, because somebody on the other side ran somewhere else. The ball itself does not change. */

@@ -152,6 +152,8 @@ const DEAD = 9;
 const STICK = 52;
 /** Pixels that are drawn at most, unless one for each of the window is more: about those of a screen of 2560 by 1600. */
 const MOST_PIXELS = 4.1e6;
+/** How far apart two people of a row stand, in metres. */
+const APART = { wide: 0.85, upright: 0.43 } as const;
 /** Pixels from the right and the bottom of the screen to the middle of the stick when nobody touches it, and around that in which a thumb takes it. One that lands `beside` it can still swipe up or down. */
 const STICK_HOME = { x: 78, y: 92, near: 76, beside: 100 };
 /** Seconds that a swipe can still be seen after it has counted. */
@@ -256,7 +258,7 @@ export class Director {
   /** Nothing of the court can be seen, so nothing is drawn. */
   covered = false;
   /** Pixels that the interface covers at the top and bottom during a decision. */
-  insets = { top: 90, bottom: 240, left: 0 };
+  insets = { top: 90, bottom: 240, left: 0, right: 0 };
   /** A wide window, and how many pixels on its left are a menu. */
   private shape = { wide: false, column: 0 };
   /** What the interface shows over the court. */
@@ -593,7 +595,8 @@ export class Director {
     this.mode = 'film';
     this.leaving = null;
     this.held = false;
-    this.raise(this.shape.wide ? 0 : o.lift ?? 0);
+    this.asks = o.lift ?? 0;
+    this.raise(this.shape.wide ? 0 : this.asks);
     this.told = { over: false, end: false };
     this.brief = false;
     this.once = false;
@@ -711,13 +714,14 @@ export class Director {
     this.untone();
     if (this.opening) this.closeOpening();
     this.mode = 'parade';
-    this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false, near: o.near ?? false, all: o.all ?? false, row: o.row ? [...o.row] : null, apart: this.shape.wide ? 0.85 : 0.43 };
+    this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false, near: o.near ?? false, all: o.all ?? false, row: o.row ? [...o.row] : null, apart: this.shape.wide ? APART.wide : APART.upright };
     this.goes = o.row ?? null;
     this.hall.turn(false);
     this.onward = null;
     this.leaving = null;
     this.dark = 0;
-    this.raise(this.shape.wide ? 0 : o.lift ?? 0);
+    this.asks = o.lift ?? 0;
+    this.raise(this.shape.wide ? 0 : this.asks);
     this.film = null;
     this.part = null;
     this.reel = [];
@@ -738,7 +742,9 @@ export class Director {
     this.offset();
   }
   private lift = 0;
-  private posing: { pair: 0 | 1; mood: number; solo: boolean; near: boolean; all: boolean; row: (number | null)[] | null; apart: number } = { pair: 1, mood: 0, solo: false, near: false, all: false, row: null, apart: 0.43 };
+  /** And what the film or the parade of now asks for when the window is not wide. */
+  private asks = 0;
+  private posing: { pair: 0 | 1; mood: number; solo: boolean; near: boolean; all: boolean; row: (number | null)[] | null; apart: number } = { pair: 1, mood: 0, solo: false, near: false, all: false, row: null, apart: APART.upright };
   /** Where everybody in the row is going. */
   private goes: readonly (number | null)[] | null = null;
   /** How far a finger has pulled the row aside, in places. */
@@ -825,7 +831,11 @@ export class Director {
   /** The window is wide or not, and a menu takes so many pixels on the left of it. */
   fitInto(wide: boolean, column: number): void {
     if (wide === this.shape.wide && column === this.shape.column) return;
-    if (wide && !this.shape.wide) this.lift = 0;
+    // A phone that turns on its side and back: on a menu they stand where they would have stood from the start.
+    if (wide !== this.shape.wide) {
+      this.lift = wide ? 0 : this.asks;
+      this.posing.apart = wide ? APART.wide : APART.upright;
+    }
     this.shape = { wide, column };
     this.slid = column / 2;
     this.offset();
@@ -875,16 +885,21 @@ export class Director {
     this.touched = performance.now();
   }
 
-  setInsets(top: number, bottom: number, taken: readonly Rect[] = [], left = 0): void {
+  setInsets(top: number, bottom: number, taken: readonly Rect[] = [], left = 0, right = 0): void {
     this.taken = taken;
-    if (Math.abs(top - this.insets.top) < 2 && Math.abs(bottom - this.insets.bottom) < 2 && Math.abs(left - this.insets.left) < 2) return;
-    this.insets = { top, bottom, left };
+    const was = this.insets;
+    if (Math.abs(top - was.top) < 2 && Math.abs(bottom - was.bottom) < 2 && Math.abs(left - was.left) < 2 && Math.abs(right - was.right) < 2) return;
+    this.insets = { top, bottom, left, right };
     this.fitCamera();
   }
 
   readonly resize = (): void => {
-    const w = (this.width = Math.max(1, this.canvas.clientWidth));
-    const h = (this.height = Math.max(1, this.canvas.clientHeight));
+    const w = Math.max(1, this.canvas.clientWidth);
+    const h = Math.max(1, this.canvas.clientHeight);
+    // The phone is turned: where a finger was says nothing any more, and it would be taken for a swipe or move the target.
+    if (w > h !== this.width > this.height) this.drop();
+    this.width = w;
+    this.height = h;
     // A large window on a sharp screen has many times the pixels of a phone.
     const ratio = Math.min(window.devicePixelRatio, [1, 1.5, 2][this.level]!, Math.max(1, Math.sqrt(MOST_PIXELS / (w * h))));
     this.renderer.setPixelRatio(ratio);
@@ -898,7 +913,7 @@ export class Director {
   };
 
   private fitCamera(): void {
-    this.rig = rigFor(this.width, this.height, this.insets.top, this.insets.bottom, this.shape.wide ? { column: this.shape.column, left: this.insets.left } : null);
+    this.rig = rigFor(this.width, this.height, this.insets.top, this.insets.bottom, this.shape.wide ? { column: this.shape.column, left: this.insets.left, right: this.insets.right } : null);
     this.touched = performance.now();
   }
 
@@ -912,6 +927,9 @@ export class Director {
   }
 
   // --- Input -----------------------------------------------------------------------------------
+
+  /** Forgets the fingers that are on the screen, and what they were busy with. */
+  private drop: () => void = () => {};
 
   private listen(canvas: HTMLCanvasElement): void {
     const under = (e: PointerEvent): [number, number] => [(e.offsetX / this.width) * 2 - 1, 1 - (e.offsetY / this.height) * 2];
@@ -946,6 +964,14 @@ export class Director {
       grab = null;
       swipe = null;
       this.dragging = this.turning = false;
+    };
+    /** The finger was taken away from me: the target goes back to where it was. */
+    const takeBack = (): void => {
+      if (grab?.moved && !grab.turns && this.frozen) {
+        if (grab.was) this.on.drag?.(grab.was.x, grab.was.y, false);
+        else this.on.undrag?.();
+      }
+      letGo();
     };
     /** The thumb on the stick has moved. */
     const drag = (s: { x: number; y: number; dx: number; dy: number }, e: PointerEvent): void => {
@@ -1073,13 +1099,13 @@ export class Director {
       letGo();
     });
     canvas.addEventListener('pointercancel', (e) => {
-      if (lift(e) || e.pointerId !== finger) return;
-      if (grab?.moved && !grab.turns && this.frozen) {
-        if (grab.was) this.on.drag?.(grab.was.x, grab.was.y, false);
-        else this.on.undrag?.();
-      }
-      letGo();
+      if (!lift(e) && e.pointerId === finger) takeBack();
     });
+    this.drop = () => {
+      takeBack();
+      this.peek = this.stroke = null;
+      this.hands.clear();
+    };
   }
 
   /** Time stands still to tell about swiping, so a finger may do that right away. */

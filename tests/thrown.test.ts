@@ -15,7 +15,7 @@ import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice, recoverDelay, type Choice } from '../src/sim/rally.ts';
 import { SHOT_SPECS, legalShots, paceOf, spreadFactor, strokeOf } from '../src/sim/shots.ts';
-import { legsOf } from '../src/sim/movement.ts';
+import { legsOf, setOff, type Spot } from '../src/sim/movement.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
 import { B } from '../src/view/figure.ts';
 import { fiveOf } from '../src/view/five.ts';
@@ -26,7 +26,7 @@ import './on-disk.ts';
 /** Points between computer players who all have this trait, with every ball that is played in them. */
 function points(rating: number, count: number, traits: SimPlayer['traits'], each: (r: Rally, c: Contact, ch: Choice) => void = () => {}, rules: Rules = NOW): Film[] {
   return Array.from({ length: count }, (_, seed) => {
-    const p = (k: number): SimPlayer => makePlayer({ id: `t${seed}-${k}`, rating, traits, rules });
+    const p = (k: number): SimPlayer => makePlayer({ id: `t${seed}-${k}`, rating, traits });
     const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
     if (rules !== NOW) playBy(ctx, rules);
     const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
@@ -44,12 +44,12 @@ function points(rating: number, count: number, traits: SimPlayer['traits'], each
 interface Ball { r: Rally; c: Contact; ch: Choice }
 const dived: Ball[] = [];
 const fronted: Ball[] = [];
-const offered: Contact[] = [];
+const offered: { r: Rally; c: Contact }[] = [];
 const films = points(0, 5000, ['flair'], (r, c, ch) => {
   const copy = (list: Ball[]): void => { const q = new Rally(r.ctx).copyFrom(r); list.push({ r: q, c: q.contacts[ch.contact]!, ch: { ...ch } }); };
   if (c.dive > 0) copy(dived);
   if (c.kind === Kind.Front) copy(fronted);
-  if (r.contacts[Kind.Front]!.ok && offered.length < 400) { offered.push(new Rally(r.ctx).copyFrom(r).contacts[Kind.Front]!); }
+  if (r.contacts[Kind.Front]!.ok && offered.length < 400) { const q = new Rally(r.ctx).copyFrom(r); offered.push({ r: q, c: q.contacts[Kind.Front]! }); }
 });
 const strokes = films.flatMap((film) => film.strokes.map((s, i) => ({ film, s, i })));
 
@@ -121,9 +121,9 @@ describe('a dive', () => {
 
 describe('a ball between the legs with the face to the net', () => {
   test('comes at their feet, not too fast, and with room for the racket', () => {
-    expect(offered.length).toBeGreaterThan(100);
-    expect(offered.some((c) => !c.bounced) && offered.some((c) => c.bounced)).toBe(true);
-    for (const c of offered) {
+    expect(offered.length).toBeGreaterThan(40);
+    expect(offered.some(({ c }) => !c.bounced) && offered.some(({ c }) => c.bounced)).toBe(true);
+    for (const { c } of offered) {
       expect(c.z).toBeGreaterThan(FRONT.low - 0.01);
       expect(c.z).toBeLessThan(FRONT.high + 0.01);
       expect(Math.abs(c.y)).toBeGreaterThan(FRONT.net - 0.01);
@@ -131,6 +131,74 @@ describe('a ball between the legs with the face to the net', () => {
       expect(Math.hypot(c.vx, c.vy, c.vz)).toBeLessThan(FRONT.fast + 0.01);
       expect(legalShots(c, false).map((s) => s.name)).toEqual(['front']);
     }
+  });
+
+  /** Metres that the path of the ball passes beside somebody who stands there. */
+  const beside = (c: Contact, b: { x: number; y: number }): number => Math.abs((c.x - b.x) * c.vy - (c.y - b.y) * c.vx) / Math.hypot(c.vx, c.vy);
+
+  test('comes straight at their legs: nobody runs or steps aside for it', () => {
+    const { aside, steps, comes } = FRONT.astride;
+    for (const { r, c } of offered) {
+      const b = r.bodies[r.hitter]!;
+      for (const from of [b, setOff(b, r.ctx.seats[r.hitter]!.legs, b.since + b.delay, { ...b })]) {
+        expect(beside(c, from)).toBeLessThan(aside);
+        expect(Math.hypot(c.x - from.x, c.y - from.y)).toBeLessThan(steps);
+      }
+      // And it comes at them: it doesn't drop in front of their feet.
+      expect(Math.hypot(c.vx, c.vy)).toBeGreaterThan(comes);
+      expect(Math.abs(c.vz)).toBeLessThan(Math.hypot(c.vx, c.vy));
+      if (c.bounced) expect(c.vz).toBeGreaterThan(0);
+    }
+    // That is what it looks like as well: from the hit of the others until their own they hardly leave their place.
+    const shown = strokes.filter(({ s }) => s.shot === 'front');
+    expect(shown.length).toBeGreaterThan(8);
+    for (const { film, s, i } of shown) {
+      const before = film.strokes[i - 1]!;
+      const spot = (t: number): Spot => place(film, s.hitter, t, { x: 0, y: 0, vx: 0, vy: 0 });
+      const from = spot(before.at);
+      const way = { x: s.contact.vy, y: -s.contact.vx };
+      for (let t = before.at; t <= s.at; t += 1 / 30) {
+        const at = spot(t);
+        expect(Math.abs((at.x - from.x) * way.x + (at.y - from.y) * way.y) / Math.hypot(way.x, way.y)).toBeLessThan(0.9);
+      }
+    }
+  });
+
+  test('was for every ball that they could get over in time, and points from then still have those', () => {
+    const far: number[] = [];
+    points(0, 250, ['flair'], (r) => { const c = r.contacts[Kind.Front]!; if (c.ok) far.push(beside(c, r.bodies[r.hitter]!)); }, Rules.Braves);
+    expect(far.length).toBeGreaterThan(20);
+    expect(far.filter((m) => m > 1).length / far.length).toBeGreaterThan(0.7);
+  });
+
+  test('is not there for somebody who is steered to it either', () => {
+    let [all, there, gone] = [0, 0, 0];
+    let last: { r: Rally; ch: Choice } | null = null;
+    points(4, 250, ['flair'], (r, _, ch) => {
+      const was = last;
+      last = { r: new Rally(r.ctx).copyFrom(r), ch: { ...ch } };
+      if (!was || !r.contacts[Kind.Front]!.ok) return;
+      // The same ball, and now somebody steers whoever it is for.
+      const i = r.hitter;
+      was.r.steerable = i;
+      was.r.play(was.ch);
+      const c = was.r.contacts[Kind.Front]!;
+      if (was.r.hitter !== i || !c.ok) return;
+      // Over the ball, as if they had stood `x` metres further to the side when it was hit.
+      const from = (x: number): boolean => {
+        const q = new Rally(r.ctx).copyFrom(was.r);
+        q.bodies[i]!.x += x;
+        q.bodies[i]!.delay = 0;
+        q.steer(i, 0.02, c.x, c.y);
+        return q.hitter === i && q.contacts[Kind.Front]!.ok;
+      };
+      all++;
+      there += +from(0);
+      gone += +!from(c.x > 0 ? -1.5 : 1.5);
+    });
+    expect(all).toBeGreaterThan(8);
+    expect(there).toBeGreaterThan(0.8 * all);
+    expect(gone).toBe(all);
   });
 
   test('is only for whoever has flair, and they do it now and then', () => {
