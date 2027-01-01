@@ -47,7 +47,7 @@ function HowItWent({ c, b }: { c: Career; b: Between }) {
         <div><strong>{s.won}–{s.lost}</strong><span>Your league matches</span></div>
         <div><strong>{rated(s.rating)}</strong><span>Your rating</span></div>
       </div>
-      {s.cup && <p class="line">{s.cup.name}, with {s.cup.partner.name}: {{ quarter: 'out in the quarter-final', semi: 'out in the semi-final', final: 'lost the final', won: 'you won it' }[s.cup.reached]}.</p>}
+      {s.cup && <p class="line">{s.cup.name}, with {shownName(s.cup.partner)}: {{ quarter: 'out in the quarter-final', semi: 'out in the semi-final', final: 'lost the final', won: 'you won it' }[s.cup.reached]}.</p>}
       {b.news.length > 0 && <><h2>In the team</h2><Changes list={b.news.map((n) => ({ good: GOOD[n.kind], line: n.line }))} /></>}
       <h2>The final table</h2>
       <Table c={c} open={setClub} />

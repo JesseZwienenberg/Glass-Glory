@@ -68,7 +68,7 @@ function Groups() {
         <Switch key={g} on={groups[g]} set={(on) => change({ groups: { ...groups, [g]: on } })}>{GROUP_NAMES[g]}<small>{lines[g]}</small></Switch>
       ))}
       {canShowNames.value && <Switch on={fullNames} set={(on) => change({ fullNames: on })}>Full names<small>Without it: a first name and one letter</small></Switch>}
-      <p class="note">You meet them in friendlies, when you watch a match, and as new people in a career. When a level has too few, random players fill it up.</p>
+      <p class="note">You meet them in friendlies, when you watch a match, and as new people in a career. When a level has too few, you also play against the regulars of the club, who play at any level.</p>
     </div>
   );
 }
