@@ -1046,6 +1046,7 @@ One line each: what was chosen, and why.
 - **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
 - **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
 - **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
+
 ## The arenas of Premier Padel (1 January)
 
 - **Twelve new arenas follow Jesse's pictures, and fifteen are our own idea** (1 January, Jesse: "For all tournaments without a photo, just try to think of what it would probably look like"). For those we looked up where they are played: an ice rink in Bordeaux, the Plaza Mayor in Valladolid, a desert club near the pyramids for NewGiza. For Abu Dhabi, Durban and Riyadh we found no place, so they are made up entirely.
