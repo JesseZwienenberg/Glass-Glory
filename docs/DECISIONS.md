@@ -820,9 +820,12 @@ One line each: what was chosen, and why.
 - **Whoever has little time doesn't get all the way down**: a full lunge out of nothing dropped the hips 41 centimetres in a tenth of a second, and nobody falls that fast. A racket that ends a bit further from the ball is what really happens.
 - **The tap on the net is heard**: from the camera behind the court the racket is a few pixels, and the sound tells what they do.
 - **The nearest one still goes when that is the server**, although the tester's idea was to send the partner when they are hardly further away: it is what Jesse asked for, and measured over 649 points it doesn't make the long pauses rarer (27 instead of 26 in 100), because then the ball has to be given as well.
+- **After the point a ball rolls as far as a real one** (Jesse, 1 January: it "comes to a full stop like pretty soon"): measured from the ball in two professional finals, because a guess had made the turf brake four times too hard. Only the picture changes, so no point ends differently.
+- **The pair stops a ball that still rolls instead of waiting for it**: a real one rolls for up to ten seconds, and the time between two points was fine (Jesse, 31 December). It takes 0.2 seconds more on average now.
+- **A smash that comes home still bites in the turf, also after the point**: it is full of backspin, and Jesse didn't want to see it roll back to the glass.
 - **"Next point" during the walk goes to the serve of that point, and only skips the point when it is pressed again** (found by the tester): whoever presses it then has seen enough of somebody who fetches a ball, not of a point that hasn't begun.
 - **In a match that I play a tap on the court skips the walk to the next point**: a swipe there is already a plan for the point, and a button for it would only be in the way.
-- **Who picks the ball up with a racket** (Jesse, 1 January: from level 5 on "often" with the side of the foot and the racket, from level 2 on "most of the time" with the racket on top of the ball): 62 and 80 times in 100, and the rest mostly by hand, because nobody does it the same way every time. Nobody below level 5 does it at all.
+- **Who picks the ball up with a racket** (Jesse, 1 January: from level 5 on "often" with the side of the foot and the racket, from level 2 on "most of the time" with the racket on top of the ball): both 80 times in 100, and the rest mostly by hand, because nobody does it the same way every time. A foot needs half a metre of room, and since the ball rolls on half of them end up closer to the net or the glass than that, so from level 5 on it is 4 in 10 of all balls. Nobody below level 5 does it at all.
 - **With the outside of the foot on the side of the racket**: the ball is between the two then, and nobody has to cross their legs. It needs half a metre around the ball, so beside the glass level 5 to 3 use a hand.
 - **The ball that bounces up is caught with the other hand**: everything after that, the throw and the hit to the server, stays as it was. A second hit comes in a third of the cases and costs a quarter of a second.
 - **It may cost a tenth of a second per point**: Jesse finds the time between two points fine, so they turn to the server while the ball still comes up, and walk on as soon as they have it.
@@ -974,3 +977,14 @@ One line each: what was chosen, and why.
 - **Whoever runs out for a smash sprints in the picture, whatever their speed is** (Jesse, 1 January: "at least they should look like they are running"): they go 3.3 metres per second on average and 4.4 at the most, which for real people is a jog, and the recording that fitted best was a jog too: upright, with the feet low. The speed is the engine's, so the look had to change: long steps, a body that leans forward 13 degrees, arms that pump.
 - **One recording for every sprint**: the only other one that is fast enough has hips that shake at 8 metres per second, which is a mistake in the recording.
 - **They are early for a ball that they get, and not for one that they don't**: running hard and then waiting for it is what people do, but somebody who stands beside a ball that drops dead looks like they gave up.
+
+## Fewer mistakes on difficult balls (1 January)
+
+- **A miss becomes a weak ball instead of the spread getting smaller** (`weak.ts`): with a smaller spread a difficult ball would come back as well as an easy one, and then pressure is worth nothing. This way it still loses the point, one ball later.
+- **It is decided on the ball that goes wrong, and not by another kind of error**: only that makes "half of the misses" a dial of its own, and leaves every ball that was good exactly where it was.
+- **Level 0 the most, level 8 half as much**: Jesse saw it most at level 0, and a beginner should miss. Per stroke it is still a third less at 7.6, because Jesse sees it there "a bit" too.
+- **An easy ball that goes wrong comes back less often than a difficult one** (4 and 7 in 10): there it is a mistake and not trouble. But it does happen, because Jesse asked for fewer mistakes as a whole.
+- **Computer players don't know about it when they choose**: with it they took more risks and lost to the same pair without it.
+- **"Safe" doesn't count weak balls, the chance to land in does**: a shot that comes back as a gift isn't a safe one.
+- **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
+- **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
