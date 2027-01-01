@@ -27,6 +27,7 @@ import { buildHall, type Hall } from './hall.ts';
 import { STILL, TAPPED, offNet, type Dent } from './netting.ts';
 import { follow } from './follow.ts';
 import { Hands } from './hands.ts';
+import { Opening, type Cues, type Showing } from './opening/opening.ts';
 import { Orbit, type Scenery } from './orbit.ts';
 import { Overlay, type Layers } from './overlay.ts';
 import { Post } from './post.ts';
@@ -38,7 +39,8 @@ import { INDOORS, type Evening } from './weather.ts';
 
 /** How far down the picture the crown of whoever is looked at in a row is, as a share of its height, when it isn't raised. */
 export const CROWN = 0.33;
-export type Mode = 'parade' | 'film';
+/** One pair poses, a point is played, or there is something to see before a match. */
+export type Mode = 'parade' | 'film' | 'opening';
 /** Where I look from. */
 /** From behind and high, from behind as low as on television, behind my head, from above, and through my own eyes. */
 export const VIEWS = ['behind', 'tv', 'head', 'above', 'eyes'] as const;
@@ -469,12 +471,46 @@ export class Director {
 
   /** Shows something else, through the dark: everybody is somewhere else then, and nobody should see them jump. `held`: until then the film stands still. */
   skip(then: () => void, held = false): void {
-    if (this.mode === 'film' && this.film && !this.covered) {
+    if (((this.mode === 'film' && this.film) || this.opening) && !this.covered) {
       this.leaving = then;
       this.held = held;
     } else then();
   }
   private held = false;
+
+  /** Films what comes before a match with whoever is on court, until something else starts. It comes out of the dark. */
+  open(showing: Showing, on: Cues): void {
+    this.closeOpening();
+    const { renderer, scene, camera, hall, troupe, post } = this;
+    this.mode = 'opening';
+    this.film = null;
+    this.onward = null;
+    this.leaving = null;
+    this.held = false;
+    this.part = null;
+    this.reel = [];
+    this.marks = null;
+    this.frozen = false;
+    this.paused = false;
+    this.calm = this.top = 0;
+    this.dark = 1;
+    this.raise(0);
+    this.setTags([]);
+    this.layers(null);
+    this.banner.classList.remove('on');
+    hall.turn(false);
+    this.trail.mesh.visible = this.trail.start.visible = this.flash.visible = this.ring.visible = this.aimed.visible = false;
+    this.overlay.update(0, camera.position);
+    const { ball } = hall;
+    ball.scale.setScalar(1);
+    this.opening = new Opening({ renderer, scene, camera, hall, troupe, post, still: this.still, aspect: () => camera.aspect }, showing, on);
+  }
+  private opening: Opening | null = null;
+  private closeOpening(): void {
+    this.opening?.close();
+    this.opening = null;
+    this.cut = true;
+  }
 
   /** Starts a film, or goes on with the same one after a decision. */
   roll(film: Film, o: PlayOptions = {}): void {
@@ -485,6 +521,7 @@ export class Director {
 
   private load(film: Film, o: PlayOptions): void {
     const same = this.film === film && this.mode === 'film' && o.from === undefined;
+    if (this.opening) this.closeOpening();
     const jumps = this.mode === 'film' && this.film !== null && this.onward !== film && !(o.freezeAt ?? null);
     this.hall.weather.wind(film.wind.x, -film.wind.y);
     this.play = { from: o.from ?? this.t, freezeAt: o.freezeAt ?? null, live: o.live ?? null, speed: o.speed ?? 1, drama: o.drama ?? false, tricks: o.tricks ?? true, linger: o.linger ?? 1.6, opens: o.opens ?? 0, mine: o.mine ?? false };
@@ -607,6 +644,7 @@ export class Director {
 
   /** One pair at the net, facing the camera, or `all` four: the second pair behind the first. */
   parade(pair: 0 | 1, o: { mood?: number; lift?: number; solo?: boolean; near?: boolean; all?: boolean; row?: readonly (number | null)[] } = {}): void {
+    if (this.opening) this.closeOpening();
     this.mode = 'parade';
     this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false, near: o.near ?? false, all: o.all ?? false, row: o.row ? [...o.row] : null };
     this.goes = o.row ?? null;
@@ -1107,6 +1145,7 @@ export class Director {
     shared.uCalm.value = this.calm;
     this.hall.weather.update(dt, this.frozen ? 1 : 0, this.still);
     if (this.mode === 'parade') this.drawParade(dt);
+    else if (this.opening) this.opening.step(dt);
     else if (this.film) this.drawFilm(this.film, dt);
     this.drawGuide(chase);
     this.drawFingers();
@@ -1717,8 +1756,9 @@ export class Director {
 
   draw(): void {
     this.renderer.info.reset();
-    this.hall.light();
-    this.post.render(this.renderer, this.scene, this.camera, 0);
+    const scene = this.opening?.scene ?? this.scene;
+    if (scene === this.scene) this.hall.light();
+    this.post.render(this.renderer, scene, this.camera, 0);
   }
 
   // --- The loop --------------------------------------------------------------------------------
@@ -1760,8 +1800,8 @@ export class Director {
   /** Steps down when the phone cannot keep up. */
   private measure(now: number, resting: boolean): void {
     const f = this.fps;
-    // Neither a resting picture nor one that waits for my finger says what the phone can do.
-    if (resting || (this.frozen && now - this.touched < 400)) {
+    // Neither a resting picture nor one that waits for my finger says what the phone can do, and before a match things are still being made.
+    if (resting || this.opening || (this.frozen && now - this.touched < 400)) {
       f.frames = 0;
       f.since = now;
       return;

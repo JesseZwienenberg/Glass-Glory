@@ -6,7 +6,7 @@
  * written about them, and what they look like is made with the faces and bodies of the game, for Galán from photos too (`public/LICENSES.txt`).
  */
 import type { Body } from './cast.ts';
-import type { Known } from '../players/known.ts';
+import type { Known, Nation } from '../players/known.ts';
 
 /**
  * How good a professional really is. Everybody sees a 0 (Jesse: "Professional players should have a rating of 0"), and the scale quietly goes on below that. The points of the
@@ -18,6 +18,12 @@ export const PRO_LEVELS = { first: -1.35, last: -0.15 };
 /** Points of the first and the last of a list, and of somebody in between. */
 export const proLevel = (points: number, first: number, last: number): number =>
   Math.round(100 * (PRO_LEVELS.last + ((PRO_LEVELS.first - PRO_LEVELS.last) * Math.log(points / last)) / Math.log(first / last))) / 100;
+
+/** Whose flag isn't the Spanish one, from the entry lists of the tour (Madrid P1 and London P1, padelfip.com). */
+const ABROAD: Readonly<Record<string, Nation>> = {
+  'agustin-tapia': 'ar', 'federico-chingotto': 'ar', 'leandro-augsburger': 'ar', 'franco-stupaczuk': 'ar', 'martin-di-nenno': 'ar', 'gonzalo-alfonso': 'ar', 'valentino-libaak': 'ar',
+  'juan-tello': 'ar', 'maxi-arce': 'ar', 'lucas-bergamini': 'br', 'delfi-brea': 'ar', 'claudia-jensen': 'ar', 'aranzazu-osoro': 'ar', 'sofia-araujo': 'pt',
+};
 
 type Pro = Omit<Known, 'id' | 'group' | 'rating' | 'level' | 'rank' | 'woman'> & {
   id: string;
@@ -83,7 +89,7 @@ const LOOKS: Readonly<Record<string, Partial<Body>>> = {
 function listed(list: readonly Pro[], woman: boolean): Known[] {
   const [first, last] = [list[0]!.points, list[list.length - 1]!.points];
   return list.map(({ points, fit = 0, id, partner, ...who }) => ({
-    ...who, id: `pro-${id}`, group: 'pros', woman, rating: 0, body: LOOKS[id]!,
+    ...who, id: `pro-${id}`, group: 'pros', woman, nation: ABROAD[id] ?? 'es', rating: 0, body: LOOKS[id]!,
     level: Math.round(100 * (proLevel(points, first, last) + fit)) / 100,
     strength: proLevel(points, first, last),
     // Whoever has as many points shares a place.

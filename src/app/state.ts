@@ -21,6 +21,7 @@ import { Director } from '../view/director.ts';
 import type { Look } from '../view/figure.ts';
 import { isRegular, pairId } from '../players/roster.ts';
 import { callThem, joins, knownBy, looksBy, matePerson, rivalsBy, titleToKeep } from './people.ts';
+import { endIntro, introduce } from './intro.ts';
 import { Play } from './play.ts';
 import { remember } from './book.ts';
 import { lab } from './lab.ts';
@@ -242,6 +243,10 @@ function racketOf(p: SimPlayer): Partial<Body> {
   return { shape: kindOf(p), ...(model ? { frame: model.frame } : {}) };
 }
 
+let onStage: readonly Look[] = [];
+/** What those who are on court now look like, seat by seat. */
+export const lastLooks = (): readonly Look[] => onStage;
+
 function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | null): void {
   const people = seatsOf(s);
   // I can also play as somebody else, who looks like themselves and wears what the pair wears.
@@ -262,6 +267,7 @@ function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | 
   const far = (i: number): number => (i === own ? 0 : looksBy(people[i]!.id).face ? 0.5 : ours(i) ? 1 : 2);
   const order = people.map((_, i) => i).filter((i) => people[i]!.id !== MIRROR).sort((x, y) => far(x) - far(y));
   const unlike = apart(looks, order);
+  onStage = unlike;
   theDirector().cast(unlike.map((x, i) => (people[i]!.id === MIRROR && unlike[own] ? { ...x, face: unlike[own].face } : x)), people.map((p) => p.leftHanded));
   setRackets(looks.map((x) => x.shape!));
   // A professional has a face of their own, which is fetched the first time. Everybody goes on court once more when it is there, unless others are there by then.
@@ -313,8 +319,21 @@ export async function lookAgain(): Promise<void> {
   else if (late) keep();
 }
 
+/** Nothing of it has been played yet, and whoever plays it knows how. */
+const begins = ({ guided, save }: MatchFile): boolean => !guided && save.keys.length === 0 && save.open === null && save.state.score.played === 0;
+
 function lead(f: MatchFile): void {
   play.value?.stop();
+  if (!begins(f)) {
+    start(f);
+    return;
+  }
+  play.value = null;
+  screen.value = 'match';
+  introduce(f.save.setup, lastLooks(), theDirector(), () => start(f), host.value ? f.title : undefined);
+}
+
+function start(f: MatchFile): void {
   const p = new Play(new Session(f.save), namesOf(f.save.setup, f.save.me), theDirector(), {
     changed: keep,
     played: (key) => study(f, key),
@@ -459,6 +478,7 @@ export function attract(): void {
 
 /** Puts away the match of a host, which has its own copy. */
 export function endMatch(): void {
+  endIntro();
   play.value?.stop();
   play.value = null;
   retry.value = null;
@@ -477,6 +497,7 @@ export function goHome(): void {
 }
 
 export function goSheet(): void {
+  endIntro();
   play.value?.stop();
   play.value = null;
   theDirector().on.end = undefined;

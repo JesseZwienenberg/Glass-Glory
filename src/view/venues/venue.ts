@@ -39,6 +39,8 @@ export interface Venue {
   flat?: boolean;
   background: string;
   fog: string;
+  /** What colour its light is known for. */
+  accent?: string;
   /** Three lamps, brightest first, and the light from all around: from above, from below, how much. */
   lamps: readonly [Lamp, Lamp, Lamp];
   around: readonly [string, string, number];
