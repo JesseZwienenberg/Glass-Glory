@@ -27,6 +27,8 @@ let court: GainNode;
 let hits: GainNode;
 let stand: GainNode;
 let murmur: GainNode;
+/** The loudspeakers of the hall. */
+let tower: GainNode;
 let music: Music;
 const on = { sound: true, crowd: true, music: true };
 let frozen = false;
@@ -71,6 +73,9 @@ function setUp(): AudioContext {
   const less = c.createGain();
   less.gain.value = ECHO_HITS / ECHO;
   hits.connect(less).connect(echo);
+  tower = c.createGain();
+  tower.connect(half);
+  tower.connect(less);
 
   murmur = c.createGain();
   murmur.gain.value = 0;
@@ -102,6 +107,9 @@ export function setSound(sound: boolean, crowdOn: boolean, musicOn: boolean): vo
 }
 
 const ready = (): boolean => ctx !== null && ctx.state === 'running' && on.sound;
+
+/** Where the recorded voices come out: the umpire in the hall, the commentator as on television. Null while there is no sound. */
+export const booth = (): { ctx: AudioContext; umpire: AudioNode; commentator: AudioNode } | null => (ready() ? { ctx: ctx!, umpire: tower, commentator: stand } : null);
 
 // --- The samples --------------------------------------------------------------------------------
 

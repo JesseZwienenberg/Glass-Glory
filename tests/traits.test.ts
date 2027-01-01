@@ -8,8 +8,9 @@ import { withTraits } from '../src/career/older.ts';
 import { mySquad } from '../src/career/clubs.ts';
 import type { Career } from '../src/career/types.ts';
 import { trueLevel } from '../src/team/squad.ts';
-import { Kind } from '../src/sim/contact.ts';
-import { contextOf, refreshSeat } from '../src/sim/context.ts';
+import { Contact, Kind } from '../src/sim/contact.ts';
+import { contextOf, refreshSeat, type PointContext } from '../src/sim/context.ts';
+import { goesFor, homeOf, hunterOf } from '../src/sim/formation.ts';
 import { bodyAt, type Spot } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -264,6 +265,80 @@ describe('on court', () => {
     expect(middle.middle / middle.strokes).toBeGreaterThan(plain.middle / plain.strokes + 0.12);
     const [cool, hot] = [habitsOf(['hothead'], LEVEL), habitsOf(['hothead'], LEVEL, 240, { played: 60, lost: [4, 0] })];
     expect(hot.hard / hot.strokes).toBeGreaterThan(cool.hard / cool.strokes + 0.1);
+  });
+});
+
+/** What becomes of lobs that come down on the side of the partner of somebody with these traits: how many there were, how many that one smashed, and where the partner was when the others had to play that. */
+function lobsOver(traits: Trait[], points: number): { lobs: number; taken: number; played: number; covered: number } {
+  const out = { lobs: 0, taken: 0, played: 0, covered: 0 };
+  const ch = newChoice();
+  for (let n = 0; n < points; n++) {
+    const p = (k: number): SimPlayer => makePlayer({ id: `l${n}-${k}`, rating: 3, side: k % 2 ? 'right' : 'left', traits: k ? [] : traits });
+    const r = new Rally(contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf));
+    r.start(hash(n, 62), [0, 2, 1, 3][n % 4]!, n % 8 < 4);
+    let over = 0;
+    while (r.winner === -1) {
+      decide(r, ch);
+      const o = r.contacts[ch.contact]!;
+      if (over && r.hitter >= 2) {
+        const mate = bodyAt(r.bodyOf(1, o.t), r.ctx.seats[1]!.legs, o.t, { x: 0, y: 0, vx: 0, vy: 0 });
+        out.played++;
+        if (mate.x * over < 0) out.covered++;
+      }
+      over = 0;
+      if (r.incoming === 'lob' && r.hitter < 2) {
+        // When they have just changed sides for this ball, it was on the side of the other one.
+        const { crossed, covers } = r.called[0];
+        const beyond = -Math.sign(homeOf(r.ctx, 0, covers === r.strokes ? !crossed : crossed)) * o.x;
+        if (beyond > 0.3) {
+          out.lobs++;
+          if (r.hitter === 0 && ch.contact === Kind.Overhead) {
+            out.taken++;
+            if (beyond > 1.2) over = Math.sign(o.x);
+          }
+        }
+      }
+      r.play(ch);
+    }
+  }
+  return out;
+}
+
+describe('a lob hunter', () => {
+  const seat = (traits: Trait[][]): PointContext => {
+    const p = (k: number): SimPlayer => makePlayer({ id: `h${k}`, rating: 3, side: k % 2 ? 'right' : 'left', traits: traits[k] ?? [] });
+    return contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+  };
+
+  test('runs across to smash lobs that go over the partner, who covers the side that is left open', () => {
+    const [hunter, plain] = [lobsOver(['lobHunter'], 900), lobsOver([], 900)];
+    expect(hunter.lobs).toBeGreaterThan(60);
+    // In 3,000 points it is 50 in 100 of them, and 20 without the trait.
+    expect(hunter.taken / hunter.lobs).toBeGreaterThan(1.3 * (plain.taken / plain.lobs));
+    expect(hunter.played).toBeGreaterThan(10);
+    expect(hunter.covered / hunter.played).toBeGreaterThan(0.7);
+  });
+
+  test('only goes when there is time for a real smash', () => {
+    const ctx = seat([['lobHunter']]);
+    const side = -Math.sign(homeOf(ctx, 0, false));
+    const ball = (over: Partial<Contact>): Contact => Object.assign(new Contact(), { ok: true, kind: Kind.Overhead, x: side * 2, y: -5, z: 2.6, t: 1.6, comfort: 0.6, scant: 0, ...over });
+    expect(goesFor(ctx, 0, ball({}), false, 0.5)).toBe(true);
+    expect(goesFor(ctx, 0, ball({ comfort: 0.3 }), false, 0.5)).toBe(false);
+    expect(goesFor(ctx, 0, ball({ scant: 0.4 }), false, 0.5)).toBe(false);
+    expect(goesFor(ctx, 0, ball({ y: -8 }), false, 0.5)).toBe(false);
+    expect(goesFor(ctx, 0, ball({ ok: false }), false, 0.5)).toBe(false);
+    // What comes on their own side is theirs anyway, and once they have changed sides that is the other one.
+    expect(goesFor(ctx, 0, ball({ x: -side * 2 }), false, 0.5)).toBe(false);
+    expect(goesFor(ctx, 0, ball({ x: -side * 2 }), true, 0.5)).toBe(true);
+    expect(goesFor(seat([]), 0, ball({}), false, 0)).toBe(false);
+  });
+
+  test('leaves the lobs of somebody else who does that alone', () => {
+    expect(hunterOf(seat([['lobHunter']]), 0)).toBe(0);
+    expect(hunterOf(seat([[], ['lobHunter']]), 0)).toBe(1);
+    expect(hunterOf(seat([['lobHunter'], ['lobHunter', 'smasher']]), 0)).toBe(-1);
+    expect(hunterOf(seat([['lobHunter']]), 1)).toBe(-1);
   });
 });
 

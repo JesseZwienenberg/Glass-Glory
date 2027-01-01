@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { partnerOf, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { AS_USUAL, COVER, hasCalled, homeOf } from '../src/sim/formation.ts';
+import { AS_USUAL, COVER, hasCalled, homeOf, hunterOf } from '../src/sim/formation.ts';
 import { bodyAt } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -88,6 +88,8 @@ describe('partners cover for each other', () => {
         const [own, theirs] = [teamOf(h), teamOf(r.hitter)];
         const mate = partnerOf(r.hitter);
         for (const c of r.called) expect(hasCalled(c)).toBe(false);
+        // A Lob Hunter goes across sooner, and not for the ball that is the easiest: `traits.test.ts` is about that.
+        if (hunterOf(r.ctx, theirs) === r.hitter) continue;
         // The pair that gets the ball.
         const c = r.called[theirs];
         const o = best(r);

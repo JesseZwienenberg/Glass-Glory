@@ -16,10 +16,11 @@ export function warmUp(): void {
   if ('speechSynthesis' in window) find();
 }
 
-export function say(text: string): void {
-  if (!('speechSynthesis' in window) || document.hidden) return;
+/** Returns whether there is a voice to say it. */
+export function say(text: string): boolean {
+  if (!('speechSynthesis' in window) || document.hidden) return false;
   const v = find();
-  if (!v) return;
+  if (!v) return false;
   hushVoice();
   const u = new SpeechSynthesisUtterance(text);
   u.voice = v;
@@ -28,6 +29,7 @@ export function say(text: string): void {
   u.pitch = 0.9;
   u.volume = 0.7;
   speechSynthesis.speak(u);
+  return true;
 }
 
 export function hushVoice(): void {

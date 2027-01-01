@@ -61,6 +61,8 @@ export interface Events {
   freeze?: () => void;
   /** The ball is dead. */
   over?: () => void;
+  /** The same moment, for whoever only listens: how that point went. Not in a replay. */
+  point?: (f: Film) => void;
   /** The film has nothing more to show. A replay only says so when it runs `once`, and otherwise it starts over. */
   end?: () => void;
   /** The replay starts to show this, or null for what lies in between and comes by as it was. `last`: nothing special comes after it, and `end`: nothing at all. `first`: it starts here, or starts over. */
@@ -195,6 +197,10 @@ const ownSide = (path: Path): Path['marks'][number] | null => {
 };
 /** Metres inside the gate in which somebody who comes back in still counts as outside. */
 const IN_THE_GATE = 0.6;
+/** Below this speed, in metres per second, a bounce leaves a fainter ring on the floor. */
+const RINGS = 4;
+/** From when on the ball of this film lies still because somebody stops it: then it touches nothing any more. */
+const stopped = (f: Film): number => (f.over && pauseAfter(f)?.bring?.rests) ?? Infinity;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
 const SWIPE = 300;
 /** How much bigger the ring for my target is while there is no shot that goes with it. */
@@ -922,6 +928,7 @@ export class Director {
     if (!f.over) return;
     if (!this.told.over && this.t >= f.over.at) {
       this.told.over = true;
+      this.on.point?.(f);
       this.on.over?.();
     }
     // Nobody is cut off halfway a high five.
@@ -978,7 +985,7 @@ export class Director {
         const { x, z } = this.troupe.at(s.hitter);
         this.on.fall?.(x, -z, slow);
       }
-      const until = f.strokes[i + 1]?.at ?? Infinity;
+      const until = f.strokes[i + 1]?.at ?? stopped(f);
       for (const m of touchesOf(s.path)) {
         const t = s.at + m.t;
         if (a >= t || b < t || t >= until) continue;
@@ -993,14 +1000,14 @@ export class Director {
     if (five && a < five.at && b >= five.at) this.on.clap?.(five.hands.x, -five.hands.z);
     const bring = this.troupe.bringing(f, b);
     if (!bring) return;
-    const { flight, seat, film, since, takes } = bring;
+    const { flight, seat, film, since, rests } = bring;
     if (flight?.how === 'send' && a < flight.hit && b >= flight.hit) this.on.feed?.(seat, flight.from.x, -flight.from.z, Math.hypot(flight.at.x - flight.from.x, flight.at.z - flight.from.z) / (flight.there - flight.hit));
     for (const t of knocks(bring)) if (a < t && b >= t) this.on.feed?.(seat, bring.ball.x, -bring.ball.z, KNOCKS);
     // The old ball may still bounce when the next film has begun.
     const s = film.strokes.at(-1);
     if (film !== f && s) for (const m of touchesOf(s.path)) {
       const t = s.at + m.t - since;
-      if (a < t && b >= t && t < takes) this.on.mark?.(m, slow);
+      if (a < t && b >= t && t < rests) this.on.mark?.(m, slow);
     }
   }
 
@@ -1170,8 +1177,9 @@ export class Director {
     let turf: Mark | undefined;
     let glass: Mark | undefined;
     let wire = false;
+    const until = s && !f.strokes[i + 1] ? Math.min(age, stopped(f) - s.at) : age;
     for (const m of s ? touchesOf(s.path) : []) {
-      if (m.t > age) break;
+      if (m.t > until) break;
       if (m.thing) continue;
       // The ring also shows on the fence, when that holds the ball, and on the net.
       if (m.on === 'turf' || m.on === 'net' || m.held) [turf, wire] = [m, m.on !== 'turf'];
@@ -1187,7 +1195,8 @@ export class Director {
       // Right beside the net it is small, so that it lies on one side of it.
       const size = turf.on === 'net' ? 0.75 : wire ? clamp(this.camera.position.distanceTo(this.ring.position) / 6, 0.6, 2) : clamp((Math.abs(turf.y) + 0.1) / 0.62, 0.4, 1);
       this.ring.scale.setScalar(size * (0.12 + 0.5 * Math.sqrt(q)));
-      this.ring.material.opacity = (1 - q) * 0.9;
+      // A ball that only hops along after the point leaves hardly any.
+      this.ring.material.opacity = (1 - q) * 0.9 * Math.min(1, turf.speed / RINGS);
     }
 
     const { target } = this;
@@ -1511,7 +1520,7 @@ export class Director {
       return net ? { x: net.x, z: -net.y } : null;
     }
     if (!s || s.hitter < 2 || (f.over && this.t > f.over.at + 0.4)) return null;
-    const fence = s.path.marks.find((m) => m.on === 'mesh' && m.y < 0 && Math.abs(m.x) > HALF_WIDTH - 0.1);
+    const fence = s.path.marks.find((m) => m.on === 'mesh' && !m.thing && m.y < 0 && Math.abs(m.x) > HALF_WIDTH - 0.1);
     if (!fence) return null;
     const age = this.t - s.at;
     const [, x, y] = ballOn(s.path, Math.min(age + AHEAD, s.path.dead));
