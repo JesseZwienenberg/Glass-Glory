@@ -876,6 +876,9 @@ One line each: what was chosen, and why.
 - **It is a small fist, a smile and the walk to the partner, and then the usual high five**: Jesse asked for a high five without jumping or cheering on 27 December.
 - **Only the pair that wins celebrates, and the other pair doesn't give up sooner**: Jesse didn't ask for that, and somebody who still runs for a lost ball looks better than somebody who stops.
 - **The high five still waits for the ball to be dead**, because until then the point isn't theirs.
+- **Both hands go up, the one with the racket too, and to the other pair** (Jesse, 1 January: "put his hands up as a way to say sorry"): that is how it looks on television, and from the camera behind the players both can be seen beside the head.
+- **Only whoever hit the ball off the tape says sorry, and also when an opponent still got to it but missed because of the tape**: the tape won that one just as well. A ball that they played back well is an ordinary one again.
+- **The high five still comes, later and without a fist**: they did win the point, but nobody cheers about luck.
 - **No word on the screen says it sooner**: the score and the reason come when the ball is dead. Only "Your ball" goes away when my own player already lets it go.
 - **An arm that hangs keeps its elbow outside of the body** (`BESIDE.elbow` in `pose.ts`): some recordings are of people with crossed arms, and with a racket in the hand that elbow went through the belly on the way to a high five.
 - **Rotterdam Ahoy has real advertisements, the other courts have none** (31 December, Jesse: "Keep the advertisements if possible"): they are drawn in code after the photos. The names of players and the logo of the television channel in those pictures stay out.

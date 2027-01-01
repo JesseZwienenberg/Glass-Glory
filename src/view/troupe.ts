@@ -450,9 +450,10 @@ export class Troupe {
       c.idle = walk !== null && c.carry > 0.97 && !c.does;
       c.front = undefined;
       c.acts = null;
-      c.joy = undefined;
+      // Nobody beams about a ball that the tape won for them.
+      c.joy = five?.sorry && mine && t > five.glad && t < five.at ? SHEEPISH : undefined;
       c.them = between(film, seat, t);
-      c.five = five && mine && { glad: five.glad, fist: five.fists[seat % 2]!, from: five.from, at: five.at, turn: mine.turn, first: five.first === seat, ...this.partners(seat, five.hands, five.rise) };
+      c.five = five && mine && { glad: five.glad, fist: five.fists[seat % 2]!, sorry: five.sorry?.seat === seat ? five.sorry : null, from: five.from, at: five.at, turn: mine.turn, first: five.first === seat, ...this.partners(seat, five.hands, five.rise) };
       const flew = a.puppet.feet?.map((f) => f.k >= 0);
       a.puppet.advance(c, cut ? 0 : dt, real);
       poseFigure(a.figure, a.puppet, c);
@@ -674,6 +675,8 @@ function pastFor(film: Film, seat: number, t: number): ((u: number) => P3 | null
   };
 }
 
+/** How much of a smile there is after a point that was luck, from 0 to 1. */
+const SHEEPISH = 0.45;
 /** Seconds before and after a high five in which no hand goes aside for a ball. */
 const HANDS = { from: 0.6, to: 0.4 } as const;
 

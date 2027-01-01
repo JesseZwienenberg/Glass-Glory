@@ -12,6 +12,7 @@ import type { Names } from './story.ts';
 import { PRESSED, RAN } from './height.ts';
 import { ANOTHER_WAY, FIRM, noTime, powerOf, spinOf, wantsEasier } from './options.ts';
 import { foresee, traitsOf } from './read.ts';
+import { UNSET } from './film.ts';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
 const lower = (c: Choice): string => (isDrop(c) ? (c.shot === 'volley' ? 'drop volley' : 'drop shot') : shotNoun(c.shot, c.contact));
@@ -75,8 +76,6 @@ const stretchSays = (ch: Choice): string =>
     : SHOT_SPECS[ch.shot].apex > 0 ? 'At full stretch: a lob gives you time to get back, but it can land anywhere.'
       : powerOf(ch) >= 0.4 ? 'At full stretch there is no swing in it, so more power hardly makes it faster.'
         : 'At full stretch: you only just get under it, so it goes loose and high over the net.';
-/** From how little time to set myself on, see `Contact.shaken`, it is worth a word. */
-const UNSET = 0.35;
 /** What a ball that comes hard, or too soon, does to this choice, or nothing. */
 export function hurrySays(r: Rally, ch: Choice): string {
   const c = r.contacts[ch.contact]!;

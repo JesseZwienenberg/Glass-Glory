@@ -285,9 +285,11 @@ const SHORT = 0.7;
 /** The same after the hands have met in the high five, or it would stop with both hands up; unless that is longer than this after the ball is dead. */
 const CLAPS = 0.6;
 const WAITS = 2.6;
+/** And never while somebody says sorry for a ball off the tape. */
 const endOf = (film: Film): number => {
-  const [over, clap] = [film.over!.at, fiveOf(film)!.at + CLAPS];
-  return clap > over + WAITS ? over + TAIL : Math.max(over + TAIL, clap);
+  const [over, five] = [film.over!.at, fiveOf(film)!];
+  const [clap, least] = [five.at + CLAPS, Math.max(over + TAIL, five.sorry?.to ?? 0)];
+  return clap > over + WAITS ? least : Math.max(least, clap);
 };
 
 /** Seconds of film before and after such a moment. From an ordinary camera it takes longer to see what is going on. */
@@ -295,7 +297,7 @@ const MORE = [1.6, 0.6] as const;
 
 /** The same moments with more around them, see `Plain.of`. */
 export function widened(film: Film, scenes: readonly Scene[]): (Scene | Plain)[] {
-  const end = film.over!.at + TAIL;
+  const end = Math.max(film.over!.at + TAIL, fiveOf(film)!.sorry?.to ?? 0);
   let was = 0;
   return scenes.flatMap((s, i) => {
     const [from, to] = [Math.max(was, s.from - MORE[0]), Math.min(scenes[i + 1]?.from ?? Math.max(end, s.to), s.to + MORE[1])];
