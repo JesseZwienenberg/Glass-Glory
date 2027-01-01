@@ -184,7 +184,7 @@ export const Rules = {
    * Somebody who sees that a ball is just too far for a last long step throws themselves at it now and then, and whoever has flair hits a low one between their legs with their face to the net:
    * see `DIVES` and `FRONT` in `contact.ts`.
    */
-  Thrown: 75,
+  Thrown: 79,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Thrown;
