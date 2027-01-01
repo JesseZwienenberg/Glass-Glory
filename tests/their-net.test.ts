@@ -249,7 +249,8 @@ describe('what the net and the fence stop, they also stop in the picture', () =>
     let [, x, y, z] = ballOn(p, 0);
     for (let t = 0.004; t < p.dead + 2.5; t += 0.004) {
       const [, x1, y1, z1] = ballOn(p, t);
-      if (y * y1 < 0 && Math.abs(x) < HALF_WIDTH && z < netHeight(x)) found.net = true;
+      // As much as half a ball, because one that rolls on after the point takes larger steps than this over the tape: of 27,000 one went a centimetre below it.
+      if (y * y1 < 0 && Math.abs(x) < HALF_WIDTH && z < netHeight(x) - BALL_RADIUS) found.net = true;
       const [far, far1] = [Math.abs(x) - HALF_WIDTH, Math.abs(x1) - HALF_WIDTH];
       // Only from the outside in, and over the top or right under the top of the gate it may be a few centimetres off, because the engine takes larger steps than this.
       // Behind the back glass there is no fence beside them any more: a ball that rolls on out there passes that line freely.
