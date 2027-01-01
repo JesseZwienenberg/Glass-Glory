@@ -141,6 +141,9 @@ export const shotsAt = (ways: readonly Way[]): Shot[] => [...new Set([...ways].s
 /** With this shot I get the ball from right in front of my own net. */
 export const fromFoot = (ways: readonly Way[], shot: Shot): boolean => ways.some((w) => w.shots.includes(shot) && atFoot(w.contact));
 
+/** Whether I only get to it with a dive: that is all there is to choose then. */
+export const diveOnly = (ways: readonly Way[]): boolean => ways.length > 0 && ways.every((w) => w.contact.dive > 0);
+
 /** The ball has gone so far past the gate that a lob is the only way back in. */
 export const onlyLob = (ways: readonly Way[], contact: ContactKind): boolean => contact === Kind.Outside && shotsAt(ways).length === 1;
 

@@ -43,6 +43,8 @@ export const shotText = (shot: Shot, contact: ContactKind, foot = false): { name
   (contact === Kind.Outside && OUTSIDE_TEXT[shot]) || (foot && FOOT_TEXT[shot]) || SHOT_TEXT[shot];
 /** What the lob is for when the ball has come so far past the net that no other shot gets it back in. */
 export const ONLY_LOB = 'Past the gate: a lob is the only way back in';
+/** What a ball is for that I only get to with a dive, low or as a lob. */
+export const DIVE_NOTE = { low: 'Only with a dive: soft and high', lob: 'Only with a dive: wins you time' };
 /** What a drive is for from close enough to the net: whoever wants a drop shot has to find it here. */
 export const HARD_OR_DROP = 'Hard, or soft as a drop shot';
 /** When one of them stands ready for a ball into their net. */

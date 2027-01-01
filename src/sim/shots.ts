@@ -98,7 +98,7 @@ const DATA: Record<Shot, ShotData> = {
   hook: { pace: [5, 5.5], top: 0, side: 0, margin: 0, spread: 1, skill: [['touch', 1]], recovery: 0.3, read: 2, disguise: 0,
     targets: [[0, 0.06]], rough: [3, 30, 5] },
   // Between the legs with the face to the net: from behind the knees, so it goes up before it goes anywhere, and nobody sees which way.
-  front: { pace: [10.5, 14], top: 0, side: 0, margin: 0.35, spread: 1.15, skill: [['touch', 1]], recovery: 0.34, read: 2, disguise: 0.6,
+  front: { pace: [10.5, 14], top: 0, side: 0, margin: 0.35, spread: 1.15, skill: [['touch', 1]], recovery: 0.34, read: 1.2, disguise: 0.2,
     targets: [[-3.2, 6.6], [3.2, 6.6], [0, 6.4]] },
 };
 
@@ -164,6 +164,8 @@ const WILD: Partial<Record<Shot, number>> = { lob: 1.4, boast: 1.4, bandeja: 1.5
 export const BANDEJA = { spread: [0.84, 0.89, 1, 1.25, 1.7], pace: [0.74, 0.86, 1, 1.09, 1.16], read: 0.8 };
 /** The same for a víbora since `Rules.Viper`. */
 export const VIBORA = { spread: [0.84, 0.89, 1, 1.25, 1.7], pace: [0.72, 0.84, 1, 1.1, 1.18], read: 1 };
+/** What the others saw of a front tweener before `Rules.Seen`. */
+const FRONT_WAS = { read: 2, disguise: 0.6 };
 type Dials = Readonly<Record<Shot, readonly RiskSpec[]>>;
 const DIALS_BEFORE = Object.fromEntries(SHOTS.map((s) => [s, [...DIAL.slice(0, 4), { ...FULL, spread: WILD[s] ?? FULL.spread }]])) as unknown as Dials;
 /** The same dials with other prices, from soft to full. */
@@ -690,12 +692,13 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
   };
   for (const name of SHOTS) {
     const spec = SHOT_SPECS[name];
+    const seen = name === 'front' && rules < Rules.Seen ? FRONT_WAS : spec;
     const skill = skillFor(a, spec);
     let gain = 0;
     for (const [attribute, share] of spec.skill) gain += SLOPES[attribute] * share * (a[attribute] - 50 - (rules >= Rules.Craft ? (1 - dials.steady) * (averageOf(a) - 50) : 0));
     out.spread[spec.id] = spec.spread * Math.exp(-gain);
     out.spin[spec.id] = 0.7 + 0.006 * skill;
-    out.read[spec.id] = (name === 'bandeja' && rules >= Rules.Pinned ? BANDEJA.read : name === 'vibora' && rules >= Rules.Viper ? VIBORA.read : spec.read) * (1 + (spec.disguise * (skill - 50)) / 100);
+    out.read[spec.id] = (name === 'bandeja' && rules >= Rules.Pinned ? BANDEJA.read : name === 'vibora' && rules >= Rules.Viper ? VIBORA.read : seen.read) * (1 + (seen.disguise * (skill - 50)) / 100);
     out.pace[spec.id] = spec.pace[0] + ((spec.pace[1] - spec.pace[0]) * skill) / 100;
     out.recovery[spec.id] = spec.recovery;
     out.nerve[spec.id] = nerveOf(skill);
