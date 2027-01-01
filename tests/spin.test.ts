@@ -7,7 +7,7 @@ import type { Launch } from '../src/sim/physics.ts';
 import { decide } from '../src/sim/policy.ts';
 import { perfectFlight, previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
-import { SHOT_SPECS, SPINS, flightTime, gauge, legalShots, skillsOf, solveLaunch, spreadFactor, strokeOf } from '../src/sim/shots.ts';
+import { BULLET, SHOT_SPECS, SPINS, flightTime, gauge, legalShots, skillsOf, solveLaunch, spreadFactor, strokeOf } from '../src/sim/shots.ts';
 import { ATTRIBUTES, SHOTS, type Attributes, type Shot, type SimPlayer, type Style } from '../src/sim/types.ts';
 import { riseOf, type Rise } from '../src/match/film.ts';
 import { asPlayedNow, dialsOn, plainChoice, plainTarget, withPower, withSpin } from '../src/match/options.ts';
@@ -118,7 +118,9 @@ describe('everything I have', () => {
         const c = r.contacts[Kind.Overhead]!;
         if (c.ok && Math.abs(c.y) < 6) {
           const [tx, ty] = plainTarget(r, c.kind, shot);
-          sum += previewShot(r, { contact: c.kind, shot, risk: 'normal', power, spin, tx, ty, px: NaN, py: NaN }).chanceIn;
+          const p = previewShot(r, { contact: c.kind, shot, risk: 'normal', power, spin, tx, ty, px: NaN, py: NaN });
+          // One that only just comes back didn't go well either.
+          sum += p.chanceIn - p.weak;
           n++;
         }
         r.play(decide(r, newChoice()));
@@ -154,6 +156,8 @@ describe('spin', () => {
     for (const shot of dials) {
       if (shot === 'volley') continue;
       const before = strokeOf(averageHands, { shot, risk: 'normal' });
+      // A flat smash is a lot faster than it was.
+      if (shot === 'smash') before.pace *= BULLET.faster;
       const now = strokeOf(averageHands, { shot, risk: 'normal', power: 0, spin: SPINS[shot].usual });
       for (const k of ['pace', 'spread', 'absorb', 'margin', 'apex', 'read', 'recovery', 'heavy'] as const) expect(now[k], `${shot} ${k}`).toBeCloseTo(before[k], 6);
       // The serve's sidespin and topspin share one dial, so they are close and not equal. A kick smash has less of it

@@ -90,7 +90,7 @@ describe.each([['the right hand', false], ['the left hand', true]])('whoever let
 });
 
 /** How many points are looked at for a ball that is still on its way when they are over. */
-const OVER = 150;
+const OVER = 300;
 test('a ball that flies on after the point goes past everybody too', () => {
   const troupe = new Troupe();
   troupe.loose = false;
@@ -116,8 +116,8 @@ test('a ball that flies on after the point goes past everybody too', () => {
     }
     if (least < -GRAZES) through++;
   }
-  // It was 5: a smash that comes back over the net to whoever hit it, and balls that bounce on through somebody's back.
-  expect(through).toBeLessThan(3);
+  // It was 5 in 150: a smash that comes back over the net to whoever hit it, and balls that bounce on through somebody's back. Now it is 9 in 2,700, mostly a lob that flies out, and up to 3 of those can come close together.
+  expect(through).toBeLessThan(5);
 });
 
 /** A ball that flies along z at this height, right through somebody who stands at 0, `aside` metres from their middle. It is there after a second. */

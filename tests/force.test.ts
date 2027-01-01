@@ -184,8 +184,8 @@ describe('a ball that comes high off the glass, back to the net', () => {
         expect(teamOf(i)).toBe(ours);
         expect(Math.abs(b.ty)).toBeGreaterThan(5);
         expect(Math.sign(b.ty)).toBe(-facing(ours));
-        // Not before they can see it, and long enough before it is hit.
-        expect(b.since).toBeGreaterThan(0.45);
+        // Not before they can see it, and long enough before it is hit. The fastest flat smash is at the glass in a quarter of a second.
+        expect(b.since).toBeGreaterThan(0.38);
         expect(Math.max(...r.contacts.flatMap((c) => (c.ok ? [c.t] : [])))).toBeGreaterThan(b.since);
       });
     }
@@ -214,7 +214,8 @@ describe('a ball that comes high off the glass, back to the net', () => {
     // It is a rare ball: one is enough when the others take too long to find.
     for (let seed = 1; ran < (seed < 12 ? 3 : 1); seed++) {
       const s = new Session(newSave(setupFor(seed, 0, true), 0));
-      for (s.skip(); !s.over && ran < 3; s.finish(), s.skip()) {
+      // Every point, and not only the key points: it is rare by now, and working out the others takes most of the time.
+      for (; !s.over && ran < 3; s.finish()) {
         s.begin();
         while (stepOn(s)) {
           const then = s.rally!.later[s.me];
