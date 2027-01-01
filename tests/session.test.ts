@@ -400,7 +400,7 @@ describe('running along', () => {
 
   test('partners who change sides go around each other', () => {
     const passes: number[] = [];
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
       let side = 0;
       let nearest = Infinity;
       whole(seed, 0, once('swap'), undefined, () => (side = 0), 0, (s, t) => {

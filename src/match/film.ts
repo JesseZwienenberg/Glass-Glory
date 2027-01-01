@@ -17,7 +17,7 @@ import { Rng } from '../sim/rng.ts';
 import { currentServer, endsSwapped, type Score } from '../sim/score.ts';
 import type { Risk, Shot } from '../sim/types.ts';
 import { ROLLS, TAIL } from './loose.ts';
-import { clearlyGone, clearlyOut } from './obvious.ts';
+import { clearlyGone, clearlyLeft, clearlyOut } from './obvious.ts';
 import { realTrick, trickFor, type Trick } from './tricks.ts';
 import { tryFor, type Try } from './tries.ts';
 
@@ -139,9 +139,9 @@ export interface Film {
   pending: Pending | null;
   /**
    * `at` is when everybody can see it, and until then `chaser` runs for a ball that nobody will get. `early` is there when it is obvious long before that, and
-   * from then on whoever wins the point is glad: see `obvious.ts`.
+   * from then on whoever wins the point is glad: see `obvious.ts`. `gone` is there when a ball leaves the court and nobody goes after it: from then on `chaser` doesn't run any more.
    */
-  over: { winner: Team; reason: Reason; at: number; chaser: number; early?: number } | null;
+  over: { winner: Team; reason: Reason; at: number; chaser: number; early?: number; gone?: number } | null;
   /** They play at the other end than at the start of the match. We always stay on the near side: the place around the court turns. */
   swapped: boolean;
   /** What comes after this point, as soon as that is known. Null when it was the last one, or a point by itself. */
@@ -367,7 +367,7 @@ function finish(film: Film, r: Rally, s: Stroke): void {
   if (s.end === End.Out) knows(film, clearlyOut((u) => ballOn(s.path, u), s.path.marks.findLast((m) => m.t < dead - 0.01)?.t ?? 0, dead));
   chase(film, r, s, seats);
   for (const seat of seats) throws(film, s, seat);
-  if (s.end !== End.Out && SMASHES.has(s.shot)) smashedHome(film, s, seats);
+  if (s.end !== End.Out) wonEarly(film, s, [other * 2, other * 2 + 1]);
 }
 
 /** Film time from which somebody knows that the point is over: whoever wins it may see that before the ball is dead. */
@@ -378,15 +378,27 @@ function knows(film: Film, after: number | null): void {
   if (after !== null) film.over!.early = film.strokes.at(-1)!.at + after;
 }
 
-/** A smash that nobody gets to: from the moment that this is obvious, whoever hit it stops where they are, and so does their partner. */
-function smashedHome(film: Film, s: Stroke, foes: readonly number[]): void {
+/** Whether somebody is on their way out of the court for the last ball when it is dead, also when they haven't got to the gate by then. */
+function runsAfter(film: Film, s: Stroke, seat: number): boolean {
+  const b = s.turns.findLast((q) => q.seat === seat && q.body.since < s.path.dead)?.body ?? s.after[seat]!;
+  return b.out === true || isOutside(b.tx) || place(film, seat, s.at + s.path.dead, { x: 0, y: 0, vx: 0, vy: 0 }).out === true;
+}
+
+/**
+ * A smash that nobody gets to, or any ball that leaves the court while nobody goes after it: from the moment that this is obvious, whoever hit it stops where they
+ * are, and so does their partner. As long as somebody does run out for it, they wait until it is dead (Jesse: "only when no opponent is gonna make an attempt").
+ */
+function wonEarly(film: Film, s: Stroke, foes: readonly number[]): void {
   const { path } = s;
+  const { out, dead } = path;
   const bounce = path.marks.find((m) => m.on === 'turf')?.t;
-  if (bounce === undefined) return;
+  if (bounce === undefined || (out && foes.some((seat) => runsAfter(film, s, seat)))) return;
   const at: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
   // Whoever still jumps for it thinks that they have a chance.
-  const tries = foes.map((seat) => tryOf(film, film.strokes.length - 1, seat)).filter((q) => q && q.how !== 'tap').map((q) => q!.u + MISSED);
-  knows(film, clearlyGone((u) => ballOn(path, u), bounce, path.dead, facing(film.over!.winner), foes.map((seat) => ({ at: (u) => place(film, seat, s.at + u, at), speed: film.legs[seat]!.topSpeed })), Math.max(0, ...tries)));
+  const tries = Math.max(0, ...foes.map((seat) => tryOf(film, film.strokes.length - 1, seat)).filter((q) => q && q.how !== 'tap').map((q) => q!.u + MISSED));
+  const home = SMASHES.has(s.shot) ? clearlyGone((u) => ballOn(path, u), bounce, dead, facing(film.over!.winner), foes.map((seat) => ({ at: (u) => place(film, seat, s.at + u, at), speed: film.legs[seat]!.topSpeed })), tries) : null;
+  const left = out && clearlyLeft(out.t, dead, tries);
+  knows(film, home === null || left === null ? (home ?? left) : Math.min(home, left));
   if (film.over!.early === undefined) return;
   for (const seat of [film.over!.winner * 2, film.over!.winner * 2 + 1]) runOut(film, s, seat, s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!);
 }
@@ -428,7 +440,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
   const goesBack = s.end === End.CameBack && bounce !== undefined;
   const leaves = !goesBack && out !== null && Math.abs(out.y) < HALF_LENGTH;
   /** The fence or the tape threw it off: until they see that, whoever wanted it goes for where it should have come. */
-  const thrown = out ? undefined : swerves(s.path.marks, dead - 1e-6);
+  const thrown = waitedFor(s.path, goesBack);
   /** "Yours or mine?" By the time that one of them goes it is too late. */
   const doubt = r.reason === 'confusion' ? r.doubt : 0;
   /** Until it is back over the net, whoever sees it in time runs to where that happens. After that it is gone. */
@@ -460,6 +472,8 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const sees = Math.max(thrown === undefined ? 0 : thrown + legs.reaction, comes);
     if (!b.steered && (sees > 0 || doubt > 0)) offs[seat] = setOff(b, legs, Math.max(ready, sees), { ...b });
   }
+  /** When nobody goes out for it they give it up as soon as they have seen it leave. */
+  const lost = (seat: number): number | undefined => (leaves && follower === undefined ? out.t + film.legs[seat]!.reaction : undefined);
   const runs = seats.map((seat) => {
     const b = bodyOf(seat);
     const homeX = homeOf(r.ctx, seat, r.called[other].crossed);
@@ -486,14 +500,18 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     return;
   }
   film.over!.chaser = first.seat;
+  const until = lost(first.seat);
+  if (until !== undefined) film.over!.gone = s.at + until;
   for (const { seat, b: now, off } of runs) {
     const b = off && !leaves ? off : now;
     if (b !== now) s.turns.push({ seat, body: b });
     else if (seat === first.seat && off) {
       if (!awaits(kick, b)) alongWith(b, wallOf(s).x, b);
-      Object.assign(off, { tx: x, ty: y });
-      s.turns.push({ seat, body: off });
-      runOut(film, s, seat, off);
+      if (until === undefined || off.since < until) {
+        Object.assign(off, { tx: x, ty: y });
+        s.turns.push({ seat, body: off });
+      }
+      runOut(film, s, seat, s.turns.at(-1)?.body === off ? off : b, until);
       continue;
     }
     b.over = 0;
@@ -505,7 +523,7 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       // Whoever comes across leaves half a court empty.
       [b.tx, b.ty] = [first.across ? first.homeX : cover.x, cover.y];
     }
-    runOut(film, s, seat, b);
+    runOut(film, s, seat, b, lost(seat));
   }
 }
 const cover = { x: 0, y: 0 };
@@ -1044,6 +1062,11 @@ function swerves(marks: readonly Mark[], until = Infinity): number | undefined {
   const m = marks.findLast((q) => q.t <= until && (q.tape !== undefined || (q.strays ?? 0) > THROWN));
   return m && m.t + (m.tape?.hangs ?? 0);
 }
+/**
+ * When the last ball of a point is thrown off its way, for whoever runs after it, in seconds after the hit. But a smash that flies `home` often takes the fence right beside the net on its way, two seconds after it was hit, and nobody waits at the back for that:
+ * they run to the net for it, wherever it is there.
+ */
+export const waitedFor = (p: Path, home: boolean): number | undefined => (p.out || (home && p.eager) ? undefined : swerves(p.marks, p.dead - 1e-6));
 /** When this ball clipped the tape of the net, in seconds after the hit, or undefined. */
 export const clipOf = (p: Path): number | undefined => p.marks.find((m) => m.tape && m.t < p.dead)?.t;
 /** Whether the wire of the fence threw this ball off, and didn't hold it. */

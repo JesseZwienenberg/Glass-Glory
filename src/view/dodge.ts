@@ -207,20 +207,21 @@ const RATHER = { up: 1, down: 1.15, aside: 1.25, same: 0.8 } as const;
 /** Seconds before the hit from which on the racket is on its way to the ball, and nothing is in the way any more. */
 const TO_BALL = 0.045;
 
-/** Up, down, and to both sides of the way of a ball. */
-function waysOf(flies: THREE.Vector3): [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3] {
+/** Up, down, and to both sides of the way of a ball. Those two stay where they are when it turns around at the back glass: it is `home` when it flies to the far end of the court. */
+function waysOf(flies: THREE.Vector3, home: boolean): [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3] {
   const side = new THREE.Vector3(flies.z, 0, -flies.x);
   if (side.lengthSq() < 0.01) side.set(1, 0, 0);
   side.normalize();
   const up = new THREE.Vector3().crossVectors(flies, side).normalize();
-  return [up, up.clone().negate(), side, side.clone().negate()];
+  const other = side.clone().negate();
+  return home ? [up, up.clone().negate(), other, side] : [up, up.clone().negate(), side, other];
 }
 
 const line = new THREE.Line3();
 const near = new THREE.Vector3();
-/** How far a body has to go aside so that a ball that is at `balls` in these moments goes past it. `left`: seconds until they hit it. */
-export function givesWay({ r, l, racket, back }: Parts, balls: readonly THREE.Vector3[], s: number, left: number): Gives {
-  const ways = waysOf(balls.at(-1)!.clone().sub(balls[0]!).normalize());
+/** How far a body has to go aside so that a ball that is at `balls` in these moments goes past it. `left`: seconds until they hit it. `home`: see `waysOf`. */
+export function givesWay({ r, l, racket, back }: Parts, balls: readonly THREE.Vector3[], s: number, left: number, home = false): Gives {
+  const ways = waysOf(balls.at(-1)!.clone().sub(balls[0]!).normalize(), home);
   /** How far the ball is from being clear of a line when that goes aside: `first` and `last` say how much its ends do. */
   const short = (a: THREE.Vector3, b: THREE.Vector3, thick: number, by: THREE.Vector3, first: number, last: number, from = 0): number => {
     line.start.copy(a).addScaledVector(by, first);
@@ -318,7 +319,7 @@ export class Aways {
   of(part: Part, t: number, every: number, flies: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
     out.set(0, 0, 0);
     if (this.way[part].which < 0) return out;
-    waysOf(flies).forEach((way, i) => {
+    waysOf(flies, this.flies.z < 0).forEach((way, i) => {
       const k = this.way[part].is[i]!;
       if (k < 1e-3) return;
       let most = 0;

@@ -1,0 +1,81 @@
+/** One of the pair always runs in for a smash that they see coming (`Rules.Rushes`): also for one from further back, and as soon as they see it. */
+import { describe, expect, test } from 'vitest';
+import { newFilm, place, shoot } from '../src/match/film.ts';
+import { awaits } from '../src/sim/contact.ts';
+import { contextOf, playBy } from '../src/sim/context.ts';
+import { teamOf } from '../src/sim/court.ts';
+import { NOW, Rules } from '../src/sim/craft.ts';
+import { makePlayer, mindOf } from '../src/sim/players.ts';
+import { decide } from '../src/sim/policy.ts';
+import { Rally, newChoice } from '../src/sim/rally.ts';
+
+interface Smash {
+  /** Seconds that the ball was in the air before it, and metres from the net at which it was hit. */
+  slow: number;
+  from: number;
+  /** How many of the others ran in for it. */
+  ran: number;
+  /** Metres from the net of whoever is closest to it, when it is hit and 0.4 seconds before that. */
+  there: number;
+  before: number;
+  won: boolean;
+}
+function smashes(rating: number, points: number, rules: Rules = NOW): Smash[] {
+  const out: Smash[] = [];
+  const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+  for (let seed = 1; seed <= points; seed++) {
+    const p = (k: number) => makePlayer({ id: `r${seed >> 2}-${k}`, rating });
+    const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+    playBy(ctx, rules);
+    const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+    r.history = [];
+    const film = newFilm(r);
+    const ran: number[] = [];
+    while (!r.over) {
+      const them = teamOf(r.hitter) === 0 ? [2, 3] : [0, 1];
+      ran.push(them.filter((k) => r.later[k] && awaits(true, r.later[k]!)).length);
+      shoot(film, r, { ...decide(r, newChoice()) });
+    }
+    film.strokes.forEach((s, k) => {
+      if (k === 0 || (s.shot !== 'kick' && s.shot !== 'smash')) return;
+      const them = teamOf(s.hitter) === 0 ? [2, 3] : [0, 1];
+      const nearest = (t: number): number => Math.min(...them.map((seat) => Math.abs((place(film, seat, t, spot), spot.y))));
+      out.push({ slow: s.contact.t, from: Math.abs(s.contact.y), ran: ran[k]!, there: nearest(s.at), before: nearest(s.at - 0.4), won: teamOf(s.hitter) === r.winner });
+    });
+  }
+  return out;
+}
+const share = <T>(all: T[], is: (one: T) => boolean): number => all.filter(is).length / all.length;
+const slow = (all: Smash[]): Smash[] => all.filter((s) => s.slow >= 1.3);
+
+describe('a smash off a slow ball at level 0', () => {
+  const [now, before] = [slow(smashes(0, 900)), slow(smashes(0, 900, Rules.Fakes))];
+
+  test('always finds somebody at the net or well on the way there', () => {
+    expect(now.length).toBeGreaterThan(300);
+    expect(share(now, (s) => s.there < 5.5)).toBeGreaterThan(0.93);
+    expect(share(before, (s) => s.there < 5.5)).toBeLessThan(0.9);
+  });
+
+  test('has them on their way while somebody still lines up for it', () => {
+    expect(share(now, (s) => s.before < 5.5)).toBeGreaterThan(0.68);
+    expect(share(before, (s) => s.before < 5.5)).toBeLessThan(0.55);
+  });
+
+  test('brings only one of them, also when it comes from behind the service line', () => {
+    expect(share(now, (s) => s.ran === 2)).toBeLessThan(0.02);
+    const far = (all: Smash[]): Smash[] => all.filter((s) => s.from > 6.8);
+    expect(far(now).length).toBeGreaterThan(25);
+    expect(share(far(now), (s) => s.ran === 1)).toBeGreaterThan(share(far(before), (s) => s.ran === 1) + 0.15);
+  });
+
+  test('wins as much as it did', () => {
+    expect(Math.abs(share(now, (s) => s.won) - share(before, (s) => s.won))).toBeLessThan(0.07);
+  });
+});
+
+test('beginners still hardly ever run in, because there is nothing to catch', () => {
+  const few = slow(smashes(7, 500));
+  expect(few.length).toBeGreaterThan(60);
+  expect(share(few, (s) => s.ran > 0)).toBeLessThan(0.1);
+});
