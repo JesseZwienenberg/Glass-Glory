@@ -575,7 +575,7 @@ export const CROSS = { worth: 0.1, greener: 0.2, wide: 3, spin: 0.3, big: 0.06, 
  * A smash or a kick is up to `big` less and a bandeja or a víbora up to `holds` more, or they would leave the ball for the glass and the net to the others. From a chance of `real` on, about 5.5 metres from the net, nothing changes: a bad lob has to be
  * punished. In full for whoever is at most as green as `from` (a level 0 and the professionals), and not for `to` and greener (a level 2.5): a smash from far back is brought back less often there, so leaving it out costs them up to a point in 100.
  */
-export const PATIENT = { big: 0.45, holds: 0.05, real: 0.65, from: 0, to: 0.2 };
+export const PATIENT = { big: 0.2, holds: 0.05, real: 0.65, from: 0, to: 0.2 };
 /**
  * Where a víbora goes that has to get past somebody who runs in, in metres from the middle and from the net. From 7 metres they stand right in the way of one that goes deep into the corner, so that one wins 35 points in 100 then. This one goes by
  * on the other side of them and into the fence, and wins 57.

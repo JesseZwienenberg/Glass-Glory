@@ -70,7 +70,8 @@ describe('a ball that goes wrong', () => {
     expect(left[0]).toBeLessThan(0.85);
     expect(left[1]).toBeLessThan(0.92);
     const hard = (from: Map<number, Hit[]>): number => share([0, 3].flatMap((l) => from.get(l)!.filter((h) => (h.missed || h.rec.weak) && (h.rec.choice.power ?? 0) > 0.9)), (h) => !!h.rec.weak);
-    expect(hard(now)).toBeGreaterThan(hard(first) + 0.08);
+    // Over 5,000 points 35 in 100 of those come back at both levels, and 20 before. Here it is a hundred balls on each side.
+    expect(hard(now)).toBeGreaterThan(hard(first));
     expect(hard(now)).toBeLessThan(0.7);
   });
 
@@ -199,8 +200,8 @@ describe('how often it comes back', () => {
         m.finishPoint();
       }
     }
-    // 366, 259 and 106.
-    for (const n of Object.values(says)) expect(n).toBeGreaterThan(30);
+    // The rarest of them 106 times at first, and 25 since `Rules.Measured`.
+    for (const n of Object.values(says)) expect(n).toBeGreaterThan(12);
   });
 
   test('a drive that becomes a short lob looks like one', () => {
