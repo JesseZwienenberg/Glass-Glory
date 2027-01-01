@@ -73,8 +73,8 @@ function steady(was: N3 | null, to: THREE.Vector3, axis: THREE.Vector3, most: nu
 
 /** How far a racket is turned from the way back to the wrist, in radians: the fingers go around the handle at 122 degrees (`tools/bodies/grip.py`), and it hardly moves in them. */
 const HELD = [2.01, 2.25] as const;
-/** How far a wrist bends without any trouble, and how far at the most, in radians. */
-const WRIST = { easy: 0.7, most: 1.05 } as const;
+/** How far a wrist bends without any trouble, and how far at the most, in radians. Only so many seconds from the ball it is free to go further, bit by bit (`frees`). */
+const WRIST = { easy: 0.7, most: 1.05, ball: 0.12, frees: 0.09 } as const;
 /** Metres along the racket, from the hand, where its face is; and how much room the back and both legs need for it, to both sides and to the front or `up`. */
 const FACE = [0.16, 0.24, 0.32, 0.4] as const;
 /** How far a racket points down before it turns flat beside the leg, and how much further until it is. */
@@ -215,6 +215,12 @@ const STOOP = 0.4;
 const FURTHER = 0.35;
 /** How low the hips get at most, as a part of how high they are for somebody who stands. For a ball that is lower still the back bends. */
 const LOWEST = 0.56;
+/**
+ * And how far they still come down after a bounce for a ball that is so many metres high (`from`: as deep as for any ball, `to`: this far). Measured from the
+ * professionals: nobody sits down for a ball at the chest. There is not a film of every height, and without this they sat as deep as on the film of a lower one.
+ */
+const HIGHER_BALL = { lowest: 0.78, from: 0.5, to: 1.15 } as const;
+const BOUNCED = new Set<SwingKind>(['fh', 'bh', 'lob', 'bhlob', 'dig', 'bhdig']);
 /** How far the hips come down at most for feet that stand far apart, in metres. */
 const SINKS = 0.12;
 /** How much somebody minds between two points that their feet don't stand like in the recording: nobody waits with their feet as far apart as in their last step. */
@@ -689,6 +695,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const missed = { much: 0, x: 0, z: 0 };
   /** How much further back the hand is because the ball is hit hard: the arm does that alone, the body doesn't go along. */
   const whips = V();
+  /** How much the ball is too high to sit down for. */
+  let tooHigh = 0;
   /** The hit before this one. */
   let earlier = -Infinity;
   for (const s of a.swings) {
@@ -873,6 +881,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     // Without a ball nothing has to be exact.
     if (s.from === undefined) near = Math.max(near, Math.min(1, Math.max(0, 1.4 - Math.abs(u + 0.04) / 0.13)));
     if (above) overhead = busier;
+    if (BOUNCED.has(s.kind) && !lunge) tooHigh = Math.max(tooHigh, skill * busier * smooth((s.at.y / hs - HIGHER_BALL.from) / (HIGHER_BALL.to - HIGHER_BALL.from)));
     inSwing = Math.max(inSwing, busier);
     trained = skill;
     flows ||= heading !== '' && heading === p.heading;
@@ -1000,8 +1009,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     - (g.hips[1]! * legs + idle[1]! * wait + mix(0.011, 0.02, a.skill) * lively * Math.abs(Math.sin(beat))) * D.s
     + (a.astride ? STRADDLES * D.s * astride(a.astride.u) : 0);
   const deepest = (1 - LOWEST) * D.hipY;
+  const sits = deepest * mix(1, (1 - HIGHER_BALL.lowest) / (1 - LOWEST), tooHigh);
   // Not suddenly: the last bit goes slower and slower.
-  const wished = wish < 0.7 * deepest ? wish : deepest * (0.7 + 0.3 * Math.tanh((wish / deepest - 0.7) / 0.3));
+  const wished = wish < 0.7 * sits ? wish : sits * (0.7 + 0.3 * Math.tanh((wish / sits - 0.7) / 0.3));
   /** Between two points people walk and stand with their legs nearly straight: how high the hips are only depends on their feet. */
   const strolls = smooth((carry - 0.3) / 0.7) * (1 - inSwing);
   const low = mix(wished, (STROLL.low + STROLL.tired * p.tired) * D.s, strolls) + stoops.low * stoop * D.s;
@@ -1454,8 +1464,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const bends = Math.acos(clamp(fore.dot(hand), -1, 1));
     const much = bends - WRIST.easy;
     const axis = tmp.d.crossVectors(hand, fore);
+    const hit = a.swings.reduce((least, s) => (s.from === undefined ? Math.min(least, Math.abs(t - s.t)) : least), 9);
+    const onBall = smooth((WRIST.ball - hit) / WRIST.frees);
     if (much > 0 && axis.lengthSq() > 1e-8) {
-      const back = (much - (WRIST.most - WRIST.easy) * Math.tanh(much / (WRIST.most - WRIST.easy))) * (1 - near);
+      const back = (much - (WRIST.most - WRIST.easy) * Math.tanh(much / (WRIST.most - WRIST.easy))) * (1 - onBall);
       for (const v of [wanted, j.dir]) v.applyAxisAngle(axis.normalize(), back);
     }
   }
