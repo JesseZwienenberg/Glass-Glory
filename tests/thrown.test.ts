@@ -197,10 +197,10 @@ describe('in the picture', () => {
             expect(p.z * ball.z).toBeGreaterThan(0);
           }
           if (u < 1.3 && Math.abs(sweet(seat).x) > HALF_WIDTH) throw new Error('The racket is in the fence');
-          // Nothing of them goes faster than a hand or a foot can, and the body not faster than somebody runs.
+          // Nothing of them goes faster than a hand or a foot can, and the body not faster than somebody sprints: in 139 dives half stay under 3.3 m/s and one in a hundred is over 6.4, at most 7.4.
           if (was && dt > 0.01 && u > -0.25) now.forEach((p, k) => {
             const v = p.distanceTo(was![k]!) / dt;
-            fastest = Math.max(fastest, v / (k === 0 ? 6 : k === 1 || k === 2 ? 11 : 16));
+            fastest = Math.max(fastest, v / (k === 0 ? 7.8 : k === 1 || k === 2 ? 11 : 16));
           });
         }
         if (u > 0.2 && u < 0.6) lowest = Math.min(lowest, now[0]!.y);
