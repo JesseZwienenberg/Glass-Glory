@@ -402,6 +402,8 @@ export class Flight {
   skips = false;
   /** It was hit from outside the court, in a point with `Physics.guards`. */
   guarded = false;
+  /** How much somebody has to feel like it to dive for this ball, 0 to 1. Only the rally knows: whoever looks ahead sees nobody dive. */
+  dare = 1;
   /** It came off the hitter's own back glass, in a point with `Physics.lends`. */
   boasted = false;
 }
@@ -1043,6 +1045,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.skips = ph.skips;
   out.clip = 0;
   out.guarded = ph.guards && flags.outside;
+  out.dare = 1;
   out.boasted = false;
   B[3] = wx;
   B[4] = wy;

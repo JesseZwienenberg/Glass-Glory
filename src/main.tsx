@@ -14,7 +14,7 @@ import { callLet } from './app/let.ts';
 import { LAYER, watchBack } from './app/back.ts';
 import { guardTaps } from './app/taps.ts';
 import { stayFresh } from './app/update.ts';
-import { clap, crowd, knock, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
+import { clap, crowd, fall, knock, mood, racket, scene, setSound, sleep, step, touch, wake } from './audio/sound.ts';
 import { call, callOut, comment, exclaim, hush, invite, onward, remark } from './audio/talk.ts';
 import { warmUp } from './audio/voice.ts';
 import { callFor } from './match/call.ts';
@@ -146,6 +146,7 @@ async function boot(): Promise<void> {
     },
     trick: () => onCourt.peek() && crowd(true, 0.6),
     step: (x: number, y: number, speed: number, slow: boolean) => onCourt.peek() && step(x, y, speed, slow),
+    fall: (x: number, y: number, slow: boolean) => onCourt.peek() && fall(x, y, slow),
     clap: (x: number, y: number) => onCourt.peek() && clap(x, y),
     feed: (seat: number, x: number, y: number, speed: number) => onCourt.peek() && knock(seat, x, y, speed),
     quality: (level: number) => change({ found: level }),

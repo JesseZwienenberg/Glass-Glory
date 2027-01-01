@@ -69,7 +69,7 @@ export function forecastText(f: Finding, names: Names): string | null {
 
 const SHOT_WORDS: Record<PointFact['shot'], string> = {
   serve: 'serve', return: 'return', ground: 'drive', chiquita: 'chiquita', lob: 'lob', bajada: 'bajada', boast: 'shot off the glass',
-  volley: 'volley', block: 'block', bandeja: 'bandeja', vibora: 'víbora', smash: 'smash', kick: 'kick smash', drop: 'drop shot', rulo: 'rulo', tweener: 'shot between the legs', sidewall: 'shot off the side glass', tapout: 'tap out', touch: 'touch at the net', hook: 'ball into the net from above',
+  volley: 'volley', block: 'block', bandeja: 'bandeja', vibora: 'víbora', smash: 'smash', kick: 'kick smash', drop: 'drop shot', rulo: 'rulo', tweener: 'shot between the legs', sidewall: 'shot off the side glass', tapout: 'tap out', touch: 'touch at the net', hook: 'ball into the net from above', front: 'shot between the legs',
 };
 
 /** One line for a point in the montage or the replay. */

@@ -6,7 +6,7 @@
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import type { Film } from './film.ts';
-import { TRICK_TEXT } from './tricks.ts';
+import { TRICK_TEXT, realTrick } from './tricks.ts';
 
 export interface Moment {
   /** Which stroke of the film. */
@@ -17,13 +17,16 @@ export interface Moment {
   plain?: true;
 }
 
-/** The moments of a point that is over, in the order in which they happened. Two at the most: of all balls from outside only the best one. `tricks`: whether a trick is going to be seen. A ball between the legs always is. */
+/** The moments of a point that is over, in the order in which they happened. Two at the most: of all balls from outside only the best one. `tricks`: whether a trick is going to be seen. A dive and a ball between the legs always are. */
 export function momentsOf(film: Film, tricks = true): Moment[] {
   const { strokes, over } = film;
   const outside = strokes.flatMap((s, i) => (s.contact.kind === Kind.Outside ? [i] : []));
+  /** Whether the ball came back from it. */
+  const back = (i: number): boolean => i < strokes.length - 1 || over?.winner === teamOf(strokes[i]!.hitter);
   // One that came back rather than one that did not, and the last one of those.
-  const best = outside.findLast((i) => i < strokes.length - 1 || over?.winner === teamOf(strokes[i]!.hitter)) ?? outside.at(-1);
-  const trick = strokes.findLastIndex((s) => s.trick !== null && (tricks || s.shot === 'tweener'));
+  const best = outside.findLast(back) ?? outside.at(-1);
+  // A dive is only worth it when the ball did.
+  const trick = strokes.findLastIndex((s, i) => s.trick !== null && (tricks || realTrick(s.shot, s.contact) !== null) && (s.trick !== 'dive' || back(i)));
   // There can only be one of those: after it the point is over, or goes on as any other. A tap that they got back was not worth much, and one after a step in is not that rare a sight.
   const caught = strokes.findLastIndex((s, i) => {
     const won = i === strokes.length - 1 && over?.winner === teamOf(s.hitter);

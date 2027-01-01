@@ -104,6 +104,18 @@ export function footstep(rate: number, seed: number): Sample {
   return finish(out);
 }
 
+/** Somebody who threw themselves at a ball lands on their chest and slides on over the sand. */
+export function bodyFall(rate: number, seed: number): Sample {
+  const d = dice(seed);
+  const out = blank(0.55, rate);
+  const k = between(d, 0.92, 1.08);
+  strike(out, rate, [[88 * k, 0.9, 34], [156 * k, 1, 24], [243 * k, 0.7, 16], [395 * k, 0.35, 9]], { attack: 5, bend: 0.06 });
+  // The free hand comes down a moment after that.
+  strike(out, rate, [[210 * k, 0.5, 9], [365 * k, 0.5, 6], [610 * k, 0.25, 4]], { at: between(d, 0.035, 0.055), gain: 0.4, attack: 3 });
+  brush(out, rate, d, { at: 0.02, freq: between(d, 950, 1250), q: 0.6, gain: 0.55, rise: 45, ms: 85 });
+  return finish(out);
+}
+
 /** Two hands that meet: one short, hollow clap. */
 export function highFive(rate: number, seed: number): Sample {
   const d = dice(seed);

@@ -11,6 +11,7 @@ import { Rally, newChoice, type Choice, type Reason } from '../sim/rally.ts';
 import { addPoint, cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Shot } from '../sim/types.ts';
 import { call, claim, clipOf, comingUp, expect, headed, newFilm, overFor, shoot, shootAgain, steer, turn, waits, wander, type Film, type Stroke } from './film.ts';
+import { realTrick } from './tricks.ts';
 import { WHENS, chancesOf, easiestOf, usualLine, whenOf, worthWaiting, type Chance, type When } from './options.ts';
 
 /** Somebody steered me: when, in seconds after the hit, the place I went to from then on, and the share of my speed if I didn't run. */
@@ -473,7 +474,7 @@ export class Session {
     this.foresee(choice, true, same ? null : was.at - SURE);
     const s = film.strokes.at(-1)!;
     if (same) s.thaw = was.thaw;
-    if (s.shot !== 'tweener') s.trick = same ? was.trick : null;
+    if (!realTrick(s.shot, s.contact)) s.trick = same ? was.trick : null;
   }
 
   // --- Me ------------------------------------------------------------------------------------------

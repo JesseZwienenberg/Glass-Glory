@@ -1104,3 +1104,16 @@ One line each: what was chosen, and why.
 - **Three to five traits for a professional** (Jesse: "I want to allow more than 2 trades for the professional players"), the most telling first, because lists only show the two that stand out.
 - **Their own head is fetched when they come on court**: in the file with all bodies it would cost everybody 1.6 MB before the first match.
 - **Until a head is in, somebody who looks like them stands there**: better than an empty face, and it is over in a moment.
+
+## The dive and the front tweener (1 January)
+
+- **Only the two that Jesse picked** (1 January: "You can add front tweener and div"): a shot between the legs with the face to the net, and a dive. The other ideas of that list stay ideas.
+- **A dive is a last resort and not a choice**: it is there when nothing else reaches the ball, for one such ball in four at level 0. With every one of them there would be more than ten in a match, and then it is nothing special any more.
+- **Anybody can dive, and only who has flair hits a ball between the legs**: a dive says how much somebody wants the ball, and a front tweener is for the show.
+- **A front tweener only for a ball that nobody can play at ease anyway** (`FRONT.enough`): otherwise Flair costs points, and a trait is worth as much as any other.
+- **Nobody counts on a dive**: the light, the second look and the others see it as a ball out of reach, because whether somebody goes for it can't be known beforehand.
+- **Whoever dives lies there for a while, and the partner covers** (`CRAFT.dive.down`): in the picture it takes a second and a half to get up, and a player who is back at once would glide over the floor.
+- **A dive only gets a replay when the ball came back**: one that ends in the net is a lost point, and Jesse wants to see cool moments.
+- **The older points and the puzzles are decided as they were**: the front tweener is the last in the list of shots, and the chance that computer players draw for every shot leaves it out (`MISJUDGED`).
+- **A dive that goes wrong seldom comes back weakly** (`KEPT.dives`): with the chance of any other miss 90 of 100 came back at level 0, more than after a long step, and then it is the easiest ball there is.
+- **No dive for a ball that is too far away to get to at the speed of a sprint** (`DIVES.runs`): one dive in ten was, and in the picture that player shot across the court at up to 10 metres per second. Now 8 is the most.

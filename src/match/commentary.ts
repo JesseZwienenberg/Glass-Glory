@@ -66,7 +66,7 @@ type Moment = keyof typeof AROUND;
 export const COMMENTATOR: readonly string[] = [RALLY, END, AROUND].flatMap((part) => Object.values(part).flat());
 
 const WORDS: Partial<Record<Shot, Word>> = {
-  smash: 'smash', kick: 'smash', vibora: 'vibora', bandeja: 'bandeja', rulo: 'rulo', lob: 'lob', bajada: 'bajada', drop: 'drop', chiquita: 'chiquita', tweener: 'legs', boast: 'boast',
+  smash: 'smash', kick: 'smash', vibora: 'vibora', bandeja: 'bandeja', rulo: 'rulo', lob: 'lob', bajada: 'bajada', drop: 'drop', chiquita: 'chiquita', tweener: 'legs', front: 'legs', boast: 'boast',
 };
 /** Out of a hundred balls like this, so many get a word. What happens all the time would only be noise. */
 const OFTEN: Record<Word, number> = { smash: 50, vibora: 50, bandeja: 30, rulo: 90, lob: 30, bajada: 50, drop: 80, chiquita: 30, boast: 70, outside: 100, legs: 100, long: 60 };
@@ -102,6 +102,8 @@ export class Commentator {
   /** Film time before which there is nothing more to say about this rally. */
   private quiet = -Infinity;
   private before = -Infinity;
+  /** What the last point ended with. */
+  private ended: Close | null = null;
 
   /** `chance` gives a number from 0 to 1, as `Math.random` does. */
   constructor(chance: () => number = Math.random) {
@@ -135,7 +137,10 @@ export class Commentator {
 
   /** The ball is dead. */
   end(film: Film): string {
-    const close = closeOf(film);
+    const is = closeOf(film);
+    // There is only one line for a bandeja, and nobody says the same twice in a row.
+    const close = is === this.ended && END[is].length < 2 ? 'winner' : is;
+    this.ended = close;
     // A long rally and a long ball are not the same thing to talk about.
     return this.pick(`end ${close}`, END[close]);
   }

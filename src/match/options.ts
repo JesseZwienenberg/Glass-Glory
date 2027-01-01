@@ -30,6 +30,7 @@ const WAY_NAMES: Record<ContactKind, string> = {
   [Kind.Leap]: 'Jump for it',
   [Kind.Over]: 'Over the net',
   [Kind.Tap]: 'Step in',
+  [Kind.Front]: 'At your feet',
 };
 
 /** The ways to take a ball that has gone by: off the own glass, or between the legs. */
@@ -56,7 +57,7 @@ export function waysOf(r: Rally): Way[] {
     .map((c) => {
       // A kick is a smash with a lot of topspin, so it is on the bar of the smash: see `smash.ts`.
       const shots = listed(c, r.isReturn).filter((s) => s !== 'kick');
-      return { kind: c.kind, name: WAY_NAMES[c.kind === Kind.High && c.walls > 0 ? Kind.Glass : c.kind], contact: c, shots };
+      return { kind: c.kind, name: c.dive > 0 ? 'Dive' : WAY_NAMES[c.kind === Kind.High && c.walls > 0 ? Kind.Glass : c.kind], contact: c, shots };
     });
 }
 
@@ -65,7 +66,7 @@ export type When = 'air' | 'bounce' | 'glass' | 'outside';
 /** In the order in which they come by. */
 export const WHENS: readonly When[] = ['air', 'bounce', 'glass', 'outside'];
 export const whenOf = (c: Contact): When =>
-  c.kind === Kind.Outside ? 'outside' : c.kind === Kind.Overhead || c.kind === Kind.Volley || c.kind === Kind.Tap ? 'air' : c.walls > 0 ? 'glass' : 'bounce';
+  c.kind === Kind.Outside ? 'outside' : c.kind === Kind.Overhead || c.kind === Kind.Volley || c.kind === Kind.Tap || (c.kind === Kind.Front && !c.bounced) ? 'air' : c.walls > 0 ? 'glass' : 'bounce';
 
 /** Metres per second down: this fast, a ball has come from high above. */
 const FALLING = -3.5;
@@ -78,7 +79,7 @@ const AT_ONCE = 20;
 /** How much less a ball comes to mind that leaves no time to do anything with it. */
 const HASTE = 0.4;
 /** Under a lob nobody waits until it is low enough for a volley, unless that is a lot easier. */
-const eased = (c: Contact): number => c.comfort * (1 - HASTE * c.reflex) * (c.kind === Kind.Legs ? NEVER : c.kind === Kind.Behind ? LAST : c.kind === Kind.Over ? FIRST : c.kind === Kind.Tap ? AT_ONCE : c.kind === Kind.Overhead && c.vz < FALLING ? 1.2 : 1);
+const eased = (c: Contact): number => c.comfort * (1 - HASTE * c.reflex) * (c.kind === Kind.Legs || c.kind === Kind.Front ? NEVER : c.kind === Kind.Behind ? LAST : c.kind === Kind.Over ? FIRST : c.kind === Kind.Tap ? AT_ONCE : c.kind === Kind.Overhead && c.vz < FALLING ? 1.2 : 1);
 
 /** One moment to take the ball, with everything I can do at that moment. */
 export interface Chance {
@@ -118,9 +119,9 @@ const CLEARLY = 0.15;
 
 /** A weak ball that I can tap out: there is little time for it, so it never looks easy, and still nothing that comes later is as good. */
 export const isTap = (c: Chance): boolean => c.best.kind === Kind.Tap;
-/** Without the moments that nobody would stop for: a racket that just gets to it, while the same ball is a lot easier a little later. */
+/** Without the moments that nobody would stop for: a racket that just gets to it, while the same ball is a lot easier a little later, or one where there is nothing but showing off. */
 export const worthWaiting = (all: readonly Chance[]): Chance[] =>
-  all.filter((c, i) => c.best.comfort >= HARDLY || isTap(c) || !all.slice(i + 1).some((x) => x.best.comfort > c.best.comfort + CLEARLY));
+  all.filter((c) => c.best.kind !== Kind.Front || all.length === 1).filter((c, i, all) => c.best.comfort >= HARDLY || isTap(c) || !all.slice(i + 1).some((x) => x.best.comfort > c.best.comfort + CLEARLY));
 /** The one of these for somebody who only stops once. */
 export const easiestOf = (all: readonly Chance[]): Chance => all.find(isTap) ?? all.reduce((a, b) => (b.best.comfort > a.best.comfort ? b : a));
 
@@ -345,7 +346,8 @@ const FAST = 0.5;
 const SPUN = 0.7;
 
 /** How the ball feels, from the time to spare and everything else that makes it hard. */
-export function feelOf(c: Contact): 'Comfortable' | 'At full stretch' | 'No time to swing' | 'Hurried' | 'Stretched' | 'Very fast' | 'Full of spin' | 'Hard at your feet' | 'Hard at your body' {
+export function feelOf(c: Contact): 'Comfortable' | 'In a dive' | 'At full stretch' | 'No time to swing' | 'Hurried' | 'Stretched' | 'Very fast' | 'Full of spin' | 'Hard at your feet' | 'Hard at your body' {
+  if (c.dive > 0) return 'In a dive';
   if (c.lunge > 0) return 'At full stretch';
   if (noTime(c)) return 'No time to swing';
   if (c.jam >= JAMMED) return c.z < 0.8 || c.kind === Kind.Ground ? 'Hard at your feet' : 'Hard at your body';
@@ -358,7 +360,7 @@ export function feelOf(c: Contact): 'Comfortable' | 'At full stretch' | 'No time
 export function describeContact(c: Contact): string {
   if (c.kind === Kind.Serve) return '';
   if (c.kind === Kind.Over) return `Just past the net, ${feelOf(c).toLowerCase()}`;
-  const side = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : passed(c.kind) ? 'Behind you' : c.kind === Kind.Leap ? 'With a jump' : c.kind === Kind.Tap ? 'Above the net' : c.forehand ? 'Forehand' : 'Backhand';
+  const side = c.kind === Kind.Front ? 'Over the ball' : c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : passed(c.kind) ? 'Behind you' : c.kind === Kind.Leap ? 'With a jump' : c.kind === Kind.Tap ? 'Above the net' : c.forehand ? 'Forehand' : 'Backhand';
   const where = c.kind === Kind.Volley && c.z > OVERHEAD_FROM ? 'above your head' : c.z < 0.5 ? 'very low' : c.z < 0.85 ? 'low' : c.z > 1.5 && c.z <= OVERHEAD_FROM ? 'shoulder high' : height(c.z);
   return `${side}, ${where}, ${feelOf(c).toLowerCase()}`;
 }

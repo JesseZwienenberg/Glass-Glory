@@ -170,12 +170,14 @@ export const STRADDLES = 0.06;
 /** From 0 to 1: how much somebody stands like that. */
 export const astride = (u: number): number => smooth((u - ASTRIDE.first[0]) / 0.3) * (1 - smooth((u - ASTRIDE.ends) / 0.3));
 
+/** The same for somebody who hits a ball between their legs with the face to the net: wider, because a racket has to go through there, and until that is out again. */
+export const OVER_IT = { wide: 0.47, ends: 0.3 };
 /** Where both feet go for that, or nothing when it isn't the time. `yaw` is how the body is turned, `left` the way to the side of the free hand: the foot on that side comes first. */
-export function straddles({ at, way }: Legs, u: number, s: number, yaw: number, left: P2): [Dancing, Dancing] | null {
-  if (u < ASTRIDE.first[0] || u > ASTRIDE.ends) return null;
+export function straddles({ at, way }: Legs, u: number, s: number, yaw: number, left: P2, { wide, ends }: { wide: number; ends: number } = ASTRIDE): [Dancing, Dancing] | null {
+  if (u < ASTRIDE.first[0] || u > ends) return null;
   const side = Math.sign(way.z * left.x - way.x * left.z) || 1;
   const foot = (own: 1 | -1, [from, to]: readonly [number, number]): Dancing => {
-    const by = own * side * ASTRIDE.wide * s;
+    const by = own * side * wide * s;
     const place = { x: at.x + way.z * by, z: at.z - way.x * by };
     const k = u < from ? 0.01 : u < to ? clamp((u - from) / (to - from), 0.01, 0.99) : -1;
     const out = Math.sign(Math.sin(Math.atan2(left.x * own, left.z * own) - yaw));

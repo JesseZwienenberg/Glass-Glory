@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
-import { ballAt, finishOf, place, type Film } from '../src/match/film.ts';
+import { ballAt, finishOf, place, standsAgain, type Film } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { teamOf } from '../src/sim/court.ts';
 import { B } from '../src/view/figure.ts';
@@ -249,9 +249,11 @@ describe('a body on court', () => {
     const [along, runs, crossed]: [boolean[], boolean[], boolean[]] = [[], [], []];
     let lowest = 1;
     const speeds: number[] = [];
-    watch((seat, t) => {
+    watch((seat, t, f) => {
       const { cue, figure: { bones, dims }, puppet } = troupe.actors[seat]!;
       const v = Math.hypot(cue.vx, cue.vz);
+      // Somebody in a dive has other things to do with them: see `thrown.test.ts`.
+      if (standsAgain(f, seat, t + 0.5) > t) return;
       lowest = Math.min(lowest, (at(seat, B.thighL).y + at(seat, B.thighR).y) / 2 / dims.hipY);
       const left = new THREE.Vector3().setFromMatrixColumn(bones[B.pelvis]!.matrixWorld, 0).setY(0).normalize();
       const way = Math.atan2(cue.vx, cue.vz);
@@ -316,8 +318,8 @@ describe('a body on court', () => {
       const wins = over!.winner === teamOf(seat);
       const mate = troupe.actors[seat + 1]!;
       if (wins) {
-        // Also not when the walk to the next point begins: 3.6 at the most.
-        expect(Math.hypot(cue.vx, cue.vz)).toBeLessThan(4);
+        // Also not when the walk to the next point begins: 3.6 at the most, and 5 for somebody who goes to fetch the ball and has to step aside for it while it rolls on.
+        expect(Math.hypot(cue.vx, cue.vz)).toBeLessThan(5.2);
         // Nobody jumps. On the toes of a jog the hips come up a little: 4 centimetres in nearly every film, and 9 in 1 of 330.
         const hips = new THREE.Vector3().setFromMatrixPosition(figure.bones[B.pelvis]!.matrixWorld).y;
         expect(hips).toBeLessThan(figure.dims.hipY + 0.1);

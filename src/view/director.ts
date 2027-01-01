@@ -17,13 +17,14 @@ import { Chaser, FAR, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, look
 import { closes, outOf, pauseAfter, pauseTo } from './between.ts';
 import { knocks, shifted } from './bring.ts';
 import { SLOW, paceOf, partAfter, rerun, scenesOf, widened, type Plain, type Scene } from './cinema.ts';
+import { landsAt } from './dive.ts';
 import { LONG, doesFinger, overNet, pointed, swiped, tapped, type Spot, type Track } from './finger.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
 import { glowTexture, Ribbon, shared } from './fx.ts';
 import { Guide, type Marks } from './guide.ts';
 import { buildHall, type Hall } from './hall.ts';
-import { STILL, offNet, type Dent } from './netting.ts';
+import { STILL, TAPPED, offNet, type Dent } from './netting.ts';
 import { follow } from './follow.ts';
 import { Hands } from './hands.ts';
 import { Orbit, type Scenery } from './orbit.ts';
@@ -79,6 +80,8 @@ export interface Events {
   next?: (seat: number) => void;
   /** A running foot lands, with the speed of its owner. */
   step?: (x: number, y: number, speed: number, slow: boolean) => void;
+  /** Somebody who dived lands on the floor, in court coordinates. */
+  fall?: (x: number, y: number, slow: boolean) => void;
   /** The hands of two partners meet, in court coordinates. */
   clap?: (x: number, y: number) => void;
   /** Between two points somebody hits the ball to the server, from here and this fast. */
@@ -197,8 +200,6 @@ const ownSide = (path: Path): Path['marks'][number] | null => {
 };
 /** Metres inside the gate in which somebody who comes back in still counts as outside. */
 const IN_THE_GATE = 0.6;
-/** How fast a ball would go that hits the net as hard as a racket that is tapped into it, in metres per second. */
-const TAPS = 8;
 /** Below this speed, in metres per second, a bounce leaves a fainter ring on the floor. */
 const RINGS = 4;
 /** From when on the ball of this film lies still because somebody stops it: then it touches nothing any more. */
@@ -226,7 +227,7 @@ function dentOf(s: Stroke, age: number): Dent | null {
 /** And where a racket was tapped into it. */
 function tapDent(f: Film, t: number): Dent | null {
   const tap = tapOf(f);
-  return tap && t >= tap.t && t - tap.t <= STILL ? { x: tap.at.x, y: tap.at.y, speed: TAPS, side: Math.sign(tap.at.z), age: t - tap.t } : null;
+  return tap && t >= tap.t && t - tap.t <= STILL ? { x: tap.at.x, y: tap.at.y, speed: TAPPED, side: Math.sign(tap.at.z), age: t - tap.t } : null;
 }
 
 export class Director {
@@ -982,6 +983,11 @@ export class Director {
         if (s.trick && this.play.drama) this.on.trick?.(s);
         this.on.next?.(f.strokes[i + 1]?.hitter ?? f.pending?.hitter ?? -1);
       }
+      const lands = s.contact.dive > 0 ? s.at + landsAt(s.contact.z) : Infinity;
+      if (a < lands && b >= lands) {
+        const { x, z } = this.troupe.at(s.hitter);
+        this.on.fall?.(x, -z, slow);
+      }
       const until = f.strokes[i + 1]?.at ?? stopped(f);
       for (const m of touchesOf(s.path)) {
         const t = s.at + m.t;
@@ -992,7 +998,7 @@ export class Director {
     });
     // Whoever taps a racket into the net for a ball that was too good is heard as well.
     const tap = tapOf(f);
-    if (tap && a < tap.t && b >= tap.t) this.on.mark?.({ t: tap.t, x: tap.at.x, y: -tap.at.z, z: tap.at.y, on: 'net', speed: TAPS }, slow);
+    if (tap && a < tap.t && b >= tap.t) this.on.mark?.({ t: tap.t, x: tap.at.x, y: -tap.at.z, z: tap.at.y, on: 'net', speed: TAPPED }, slow);
     const five = fiveOf(f);
     if (five && a < five.at && b >= five.at) this.on.clap?.(five.hands.x, -five.hands.z);
     const bring = this.troupe.bringing(f, b);
