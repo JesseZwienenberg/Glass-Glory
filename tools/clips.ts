@@ -3,6 +3,7 @@
  *
  *   npm run clips -- find found.json [seconds] [seed]
  *   npm run clips -- keep found.json 3 17 21 ...    adds these, by their place in that file
+ *   npm run clips -- swap found.json 28:3 34:17 ... puts the one at place 3 of that file where number 28 of the front page was, so that the others keep their number
  *   npm run clips -- drop 4 9 ...                   takes these out, by the number that they have on the front page
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -89,7 +90,12 @@ if (what === 'find') {
 } else if (what === 'keep') {
   const from = read(rest[0]!);
   write(LIST, [...read(LIST), ...rest.slice(1).map((i) => from[Number(i)]!)]);
+} else if (what === 'swap') {
+  const from = read(rest[0]!);
+  const list = read(LIST);
+  for (const [number, place] of rest.slice(1).map((s) => s.split(':').map(Number) as [number, number])) list[number - 1] = from[place]!;
+  write(LIST, list);
 } else if (what === 'drop') {
   const out = new Set(rest.map(Number));
   write(LIST, read(LIST).filter((_, i) => !out.has(i + 1)));
-} else console.log('find, keep or drop: see the top of tools/clips.ts');
+} else console.log('find, keep, swap or drop: see the top of tools/clips.ts');
