@@ -837,6 +837,7 @@ export function gauge(p: SimPlayer, c: Contact, rules: Rules = NOW): Contact {
   if (rules >= Rules.Hammer && c.kind === Kind.Overhead) c.loaded = (rules >= Rules.Returns ? LOADED.more : LOADED.before) * (Math.max(0, 1 - green / LOADED.green) * (1 - c.unready));
   if (rules >= Rules.Unaided && (c.kind === Kind.Ground || c.kind === Kind.Glass || c.kind === Kind.High)) {
     c.dead = deadOf(c);
+    c.limp = rules >= Rules.Wears ? UNAIDED.backhand[1] : UNAIDED.before;
     c.weak = c.forehand ? 0 : Math.min(UNAIDED.weak[1], Math.max(UNAIDED.weak[0], 1 + UNAIDED.gap * (gapOf(p, qualitiesOf(p, rules)) - UNAIDED.usual)));
   }
   if (c.flair) m *= signed(c, c.flair);
@@ -1049,7 +1050,7 @@ const HIGH_BACKHAND = 0.78;
  * less gives nothing, and one that comes at `to` gives back the share `gives` of the loss. Off the back glass it goes the same way as the stroke, so there it never gives anything.
  *
  * Every pair is what goes off the usual pace, and what goes off everything that they hit it harder than that. On the forehand there is a full swing in any ball, `forehand`, and for a bajada from `above` on, where it is hit down from
- * over the shoulder; `level` is what goes off that further down. On the backhand it depends on the height: `backhand` up to the first height of `hip`, `chest` from the second one up, where a one-handed arm has the least. There a
+ * over the shoulder; `level` is what goes off that further down. On the backhand it depends on the height: `backhand` up to the first height of `hip` (of a harder swing only `before` in points from before `Rules.Wears`), `chest` from the second one up, where a one-handed arm has the least. There a
  * bajada is a high drive with hardly more behind it, so `flat` of what it is faster than a drive is gone as well. A ball of `push` m/s takes no arm at all, so nothing goes off that, and the first of a pair counts in full from `swung`.
  *
  * Whoever has a bigger gap between the two sides than `usual` loses more, `gap` times as much for every point of it, and a player with a good backhand less, but never less or more than the two of `weak`. And a bit of what a harder
@@ -1058,7 +1059,7 @@ const HIGH_BACKHAND = 0.78;
 export const UNAIDED = {
   from: 5, to: 12, gives: 0.7,
   forehand: [0, 0.12], level: [0.08, 0.3], above: 1.9,
-  backhand: [0.05, 0.5], chest: [0.18, 0.75], hip: [0.85, 1.2], flat: 0.8, push: 9, swung: 18,
+  backhand: [0.05, 0.7], before: 0.5, chest: [0.18, 0.75], hip: [0.85, 1.2], flat: 0.8, push: 9, swung: 18,
   gap: 1.2, usual: 0.2, weak: [0.6, 1.3], most: 0.85,
 } as const;
 
@@ -1079,7 +1080,7 @@ export function lacking(c: Contact, shot: Shot, i: 0 | 1): number {
   if (c.dead === 0 || !swings(shot)) return 0;
   const { forehand, level, above, backhand, chest, hip, most } = UNAIDED;
   if (c.forehand) return c.dead * mix(forehand[i], level[i], shot === 'bajada' ? Math.min(1, Math.max(0, (above - c.z) / (above - BAJADA_FROM))) : 0);
-  return Math.min(most, c.dead * c.weak * mix(backhand[i], chest[i], Math.min(1, Math.max(0, (c.z - hip[0]) / (hip[1] - hip[0])))));
+  return Math.min(most, c.dead * c.weak * mix(i ? c.limp : backhand[0], chest[i], Math.min(1, Math.max(0, (c.z - hip[0]) / (hip[1] - hip[0])))));
 }
 /** Outside they come running, and hit it as they pass it. */
 const ON_THE_RUN = 0.75;

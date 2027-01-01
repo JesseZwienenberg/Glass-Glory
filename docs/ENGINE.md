@@ -267,7 +267,7 @@ At the levels below that a kick is worth what it was as well (59 to 60 at 2 to 4
 **A slow ball gives a backhand little to hit with** (Jesse, 31 December, with a film of a level 0: "players should not be able to generate so much power out of nothing with a backhand bajada"; `UNAIDED` and `lacking` in `shots.ts`, `Contact.dead` and `weak`, `Rules.Unaided`). A ball that hung in the air off the back glass went back at 80 to 95 km/h from the height of the chest, whatever it was called: a bajada was already a fifth slower on the backhand, but a drive on the same ball was as hard as on the forehand, and nothing depended on how fast the ball came. Now the pace of a drive, a return and a bajada is what the arm can make, and what the ball brings:
 
 - **What the ball brings.** One that comes at them at 12 m/s gives back most of what a slow one costs, and one under 5 m/s nothing. Off the back glass it goes the same way as the stroke, so there it never helps.
-- **The side.** A forehand has a full swing in any ball and hardly loses anything. A backhand loses half of what full power has more than the usual swing at the height of the hip, and three quarters of it from the chest up, where the usual swing is slower as well. The less there is in somebody's usual swing, the less of it is lost: a push takes no arm (`push` and `swung`). Whoever has a good backhand loses less, and whoever has a poor one more.
+- **The side.** A forehand has a full swing in any ball and hardly loses anything. A backhand loses 70% of what full power has more than the usual swing at the height of the hip, and three quarters of it from the chest up, where the usual swing is slower as well. (At the hip it was half until `Rules.Wears`, `before`: whoever tested it still counted 3.5 backhands of 80 km/h or more off the glass in a match of level 0, all with full power on a ball that came at 4 or 5 m/s. Now that is 1.5.) The less there is in somebody's usual swing, the less of it is lost: a push takes no arm (`push` and `swung`). Whoever has a good backhand loses less, and whoever has a poor one more.
 - **The height, for a bajada on the forehand.** Hit down from above the shoulder it is as hard as it was. At 1.4 metres it is about a tenth slower.
 - **A bajada on the backhand** is hardly harder than a drive there (`flat`). It still comes steeper over the net, but it is no weapon: that is why professionals turn around it, and hit nine of ten with the forehand.
 
@@ -277,7 +277,7 @@ A chiquita, a lob, volleys and overheads don't change. A volley is as hard on bo
 | --- | --- | --- | --- |
 | Backhand off the glass, from 1.25 m up | 62 / 54 km/h | 83 / 60 | 89 / 65 |
 | Backhand off the glass, 0.95 to 1.25 m | 63 / 57 | 84 / 66 | 88 / 71 |
-| Backhand off the glass, 0.5 to 0.95 m | 64 / 61 | 86 / 73 | 87 / 74 |
+| Backhand off the glass, 0.5 to 0.95 m | 64 / 61 | 86 / 70 | 87 / 72 |
 | Backhand after the bounce, 0.5 to 0.95 m | 61 / 59 | 82 / 72 | 81 / 75 |
 | Forehand off the glass, 0.5 to 0.95 m | 65 / 65 | 87 / 84 | 91 / 89 |
 | Forehand bajada from above the shoulder | 77 / 77 | 103 / 100 | 105 / 104 |

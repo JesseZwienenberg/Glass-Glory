@@ -353,6 +353,8 @@ export class Contact {
   /** How little pace it brings that a stroke can use, 0 to 1, and how much weaker the side is that they hit it on, 0 on the forehand: see `UNAIDED` in `shots.ts`; filled in by `gauge`. */
   dead = 0;
   weak = 0;
+  /** What goes off everything that they hit it harder than usual on the backhand, at the height of the hip: see `UNAIDED.backhand`. */
+  limp = 0;
   /** The chance that this ball never came: it has been to the wire of the fence, and that could have held it. */
   gamble = 0;
   /** Outside the court: when they set off for it, in seconds after the hit, and where across the court they expected it off the glass until then. */
@@ -460,6 +462,7 @@ export class Contact {
     this.loaded = o.loaded;
     this.dead = o.dead;
     this.weak = o.weak;
+    this.limp = o.limp;
     this.gamble = o.gamble;
     this.off = o.off;
     this.alongX = o.alongX;
