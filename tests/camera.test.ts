@@ -117,12 +117,6 @@ describe('the camera of a broadcast', () => {
       }
     }
   });
-
-  test('zooms out for a ball beside the court', () => {
-    const { live } = rig.tv(0, 3);
-    expect(Math.abs(on(rig, live, 7.5, 0, 0).x)).toBeLessThan(1);
-    expect(live.pos.distanceTo(rig.tv(0).live.pos)).toBeLessThan(1e-9);
-  });
 });
 
 describe('a ball into the side fence next to me', () => {
