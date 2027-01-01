@@ -5,7 +5,7 @@ import { awaits } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { DASH } from '../src/sim/formation.ts';
+import { DASH, RUSH } from '../src/sim/formation.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
@@ -26,9 +26,9 @@ interface High {
   won: boolean;
 }
 /** Every overhead from close to the net that somebody has some time for. With `both` they always run in with two when they can. */
-function overheads(rating: number, points: number, rules: Rules, both = DASH.both): High[] {
-  const usual = DASH.both;
-  DASH.both = both;
+function overheads(rating: number, points: number, rules: Rules, both = RUSH.both): High[] {
+  const usual = [DASH.both, RUSH.both] as const;
+  [DASH.both, RUSH.both] = [both, both];
   const out: High[] = [];
   for (let seed = 1; seed <= points; seed++) {
     const r = pointOf(seed, rating, rules);
@@ -44,7 +44,7 @@ function overheads(rating: number, points: number, rules: Rules, both = DASH.bot
     }
     for (const [one, team] of mine) out.push({ ...one, won: team === r.winner });
   }
-  DASH.both = usual;
+  [DASH.both, RUSH.both] = usual;
   return out;
 }
 const share = <T>(all: T[], is: (one: T) => boolean): number => all.filter(is).length / all.length;

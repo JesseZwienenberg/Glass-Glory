@@ -5,7 +5,7 @@ import { Kind, awaits } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { DASH, NET, SOONER, spotX } from '../src/sim/formation.ts';
+import { DASH, NET, RUSH, SOONER, spotX } from '../src/sim/formation.ts';
 import { bodyAt, type Body } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -44,7 +44,8 @@ function balls(rating: number, n: number, ran: boolean, rules: Rules = NOW): Ral
 const smash = (r: Rally): number => {
   const [air, bounced] = [r.contacts[Kind.Overhead]!, r.contacts[Kind.High]!];
   const easy = r.ctx.rules >= Rules.Eager && Math.abs(air.y) < SOONER.near ? SOONER.comfort : DASH.comfort;
-  return (air.ok && (air.comfort >= easy || !bounced.ok) ? air : bounced).t;
+  const sees = r.ctx.rules >= Rules.Rushes && air.t >= RUSH.slow ? Math.min(easy, RUSH.comfort) : easy;
+  return (air.ok && (air.comfort >= sees || !bounced.ok) ? air : bounced).t;
 };
 
 describe('a smash that somebody ran in for and that does not come', () => {
@@ -107,7 +108,9 @@ describe('a smash that somebody ran in for and that does not come', () => {
       const [a, b] = waiting(r).map((i) => r.later[i]) as [Body, Body];
       return Math.abs(a.ty) < 2 && Math.abs(b.ty) < 2 ? [Math.abs(a.tx - b.tx)] : [];
     });
-    const [both, was] = [apart(now), apart(before)];
+    // Since `Rules.Rushes` only one of them goes.
+    expect(apart(now).length).toBeLessThan(5);
+    const [both, was] = [apart(balls(0, 500, true, Rules.Fakes)), apart(before)];
     expect(both.length).toBeGreaterThan(10);
     for (const m of was) expect(m).toBeCloseTo(2 * DASH.runs.x, 6);
     for (const m of both) expect(m).toBeGreaterThan(3);

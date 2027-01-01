@@ -163,9 +163,11 @@ export const Rules = {
   Tape: 65,
   /** Whoever is about to smash hardly ever overlooks it when both of the others run to the net, and then plays the ball behind them more often: see `EYES` and `FAKE`. */
   Fakes: 66,
+  /** One of the pair always runs in for a smash that they see coming, also for one from further back, and as soon as they see it. Hardly ever both. See `RUSH`. */
+  Rushes: 67,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Fakes;
+export const NOW: Rules = Rules.Rushes;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

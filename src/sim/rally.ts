@@ -2,7 +2,7 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { AS_USUAL, BACK, COVER, DASH, SOONER, dashedAt, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
+import { AS_USUAL, BACK, COVER, DASH, RUSH, SOONER, dashedAt, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
 import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, lightOf, sprint, FOOTWORK, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -1539,8 +1539,15 @@ export class Rally {
 
   /** The smash that somebody of the pair that waits runs in for, if there is one: see `DASH`. */
   private smashFor(): Contact | undefined {
-    const near = dashedAt(this.ctx.rules, this.ctx.seats[this.hitter]!.green);
-    return [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && c.comfort >= (this.ctx.rules >= Rules.Eager && Math.abs(c.y) < SOONER.near ? SOONER.comfort : DASH.comfort) && Math.abs(c.y) <= near);
+    const { green } = this.ctx.seats[this.hitter]!;
+    const near = dashedAt(this.ctx.rules, green);
+    return [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).find((c) => c.ok && (
+      (c.comfort >= (this.ctx.rules >= Rules.Eager && Math.abs(c.y) < SOONER.near ? SOONER.comfort : DASH.comfort) && Math.abs(c.y) <= near) ||
+      (this.linesUp(c) && c.comfort >= RUSH.comfort && Math.abs(c.y) <= RUSH.further - RUSH.fewer * green)));
+  }
+  /** Whether this is a smash that everybody sees coming for so long that one of them always runs in for it: see `RUSH`. */
+  private linesUp(c: Contact): boolean {
+    return this.ctx.rules >= Rules.Rushes && c.t >= RUSH.slow;
   }
   /** Whether one of this pair does that now. */
   private dashes(team: Team): boolean {
@@ -1555,9 +1562,12 @@ export class Rally {
     const { line } = this.called[team];
     if (line === BACK) return;
     const dir = facing(team);
+    const rushes = this.linesUp(o);
+    // One from that far back is nothing to go back for, when somebody is at the net already or on their way.
+    if (rushes && Math.abs(o.y) > dashedAt(ctx.rules, ctx.seats[this.hitter]!.green) && [team * 2, team * 2 + 1].some((i) => Math.abs(bodies[i]!.ty) < RUSH.up)) return;
     // Off the glass nobody knows where it goes before it has been there.
     const sees = o.walls ? Math.max(DASH.sees, flight.wallT + COMES_UP.sees) : DASH.sees;
-    const both = line === NET || (hash(this.seed, this.strokes, 12) >>> 0) / 2 ** 32 < DASH.both;
+    const both = line === NET || (hash(this.seed, this.strokes, 12) >>> 0) / 2 ** 32 < (ctx.rules >= Rules.Rushes ? RUSH.both : DASH.both);
     const on = [team * 2, team * 2 + 1].map((i) => {
       const { legs } = ctx.seats[i]!;
       const b = bodies[i]!;
@@ -1565,7 +1575,13 @@ export class Rally {
       const [x, y] = [side * DASH.runs.x, -dir * DASH.runs.y];
       const soon = Math.max(b.since + b.delay, sees);
       const long = (at: number): number => timeToReach(setOff(b, legs, at, trial), legs, x, y);
-      const since = Math.max(soon, o.t + (ctx.rules >= Rules.Eager ? SOONER : DASH).lands - long(soon));
+      const lands = o.t + (rushes ? RUSH : ctx.rules >= Rules.Eager ? SOONER : DASH).lands;
+      if (rushes) {
+        const then = setOff(b, legs, soon, newBody());
+        [then.tx, then.ty] = [x, y];
+        if (calmly(then, legs, lands - soon)) return { i, then, side, at: soon + then.over! };
+      }
+      const since = Math.max(soon, lands - long(soon));
       const then = setOff(b, legs, since, newBody());
       then.tx = x;
       then.ty = y;
@@ -1574,8 +1590,9 @@ export class Rally {
     const across = on[0].side * o.x < on[1].side * o.x ? 0 : 1;
     const first = on[1 - across]!.at < on[across]!.at - DASH.sooner ? 1 - across : across;
     const obvious = ctx.rules >= Rules.Fakes && Math.abs(o.y) < SOONER.short && isLob(SHOT_SPECS[this.incoming]) ? SOONER.obvious : 0;
+    const plain = rushes ? RUSH.obvious : obvious;
     const goes = ({ i, then, at }: Dasher): boolean =>
-      at <= o.t + DASH.before && then.since <= o.t - DASH.ahead && (ctx.rules < Rules.Prompt || Math.abs(bodyAt(then, ctx.seats[i]!.legs, o.t, spot).y) <= (ctx.rules >= Rules.Eager ? SOONER : DASH).past) && (i === this.steerable || (hash(this.seed, this.strokes, 13 + i) >>> 0) / 2 ** 32 < ctx.seats[i]!.alert + obvious * (1 - ctx.seats[i]!.alert));
+      at <= o.t + DASH.before && then.since <= o.t - DASH.ahead && (ctx.rules < Rules.Prompt || Math.abs(bodyAt(then, ctx.seats[i]!.legs, o.t, spot).y) <= (ctx.rules >= Rules.Eager ? SOONER : DASH).past) && (i === this.steerable || (hash(this.seed, this.strokes, 13 + i) >>> 0) / 2 ** 32 < ctx.seats[i]!.alert + plain * (1 - ctx.seats[i]!.alert));
     const runs = on.map((d, k) => (k === first || both) && goes(d));
     if (!runs.some(Boolean)) return;
     on.forEach(({ i, then, side }, k) => {
