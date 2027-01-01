@@ -1190,6 +1190,9 @@ One line each: what was chosen, and why.
 - **A front tweener by hand is as good as the best other shot, not better** (`Rules.Seen`, from the test): it is for the show, and a button that is always right isn't a choice. The others read it sooner now, instead of it going out more often: a trick that fails is no fun.
 - **In a dive every shot says so on the list, none is "Safe" and no lesson comes first** (from the test): "Hard and deep" is not what comes of it, and what it costs is the news.
 - **Every arena of the tour gets the big clip before a match, not only Milano** (1 January, Jesse: "When the match is played on the Milano P1 court make sure it says that like you see in the clip"): all 28 are tournaments of the same tour, and each says its own name.
+- **The clip before a match has music of our own, not that of Premier Padel** (1 January, Jesse: "Can you add the Premiere Pedal intro music to the intro video?"): that recording and its melody belong to somebody else, and this page and repository are public. Ours is in the same style, after measuring Jesse's recording of a broadcast (Jesse: "make it sound a bit similar"): its tempo, its kinds of sounds, how full it is and how it builds up. Notes, chords and rhythms are drawn by the game itself, and nothing of the recording is in here.
+- **Whoever wants other music picks a file of their own** (1 January, Jesse: "Can you not just use the original Premiere Padel music?"): this page is public, so a recording of somebody else can't be in it, but what somebody has on their own phone they may play there. It stays in that browser.
+- **The music is written by the game for every clip**, not one file: no clip is the same as the one before, the cuts stay on the beat however long a take lasts, and there is nothing to download.
 - **At a club the clip is shorter and has no crowd, tunnel or sign** (Jesse: "make it a bit more casual as there are not a lot of fans").
 - **The photo of the four at the net comes in about half of the clips** (Jesse: "sometimes"): often enough to see it, and seldom enough to be glad of it.
 - **The round on the board is drawn** ("Quarter final"): a friendly has none, and the board of the example has one. A match of a career shows its own title.
@@ -1234,8 +1237,6 @@ Jesse asked for a menu like the team selection of FIFA, with a search, suggested
 - **Chances show after 50 matches of the computer** (from the test): before that the number jumped up to 20 points and looked as certain as the last one.
 - **My own pair is complete after one choice** (from the test): two taps on the same big button put somebody else in my place.
 - **A last name is found although only its letter is shown** (from the test): in a list of hundreds with the same first name there is no other way, and it gives nothing away to whoever doesn't know the name.
-- **The clip before a match has music of our own, not that of Premier Padel** (1 January, Jesse: "Can you add the Premiere Pedal intro music to the intro video?"): that recording and its melody belong to somebody else, and this page and repository are public. Ours has the same kind of energy: deep hits on the cuts, slow heavy drums under fast strings.
-- **The music is written by the game for every clip**, not one file: no clip is the same as the one before, the cuts stay on the beat however long a take lasts, and there is nothing to download.
 
 ## A smash keeps its speed off the glass (1 January)
 
