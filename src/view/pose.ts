@@ -13,7 +13,7 @@ import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPIN, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, springs, stanceFor, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, springs, stanceFor, tapOn, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt } from './five.ts';
 import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { TAPPED, giveAt } from './netting.ts';
@@ -670,8 +670,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const { t, five } = a;
   const hand = p.left ? -1 : 1;
   const speed = Math.hypot(a.vx, a.vz);
-  const spin = a.swings.reduce((sum, s) => sum + (s.trick === 'spin' ? smooth(clamp((t - s.t + SPIN.from) / SPIN.time, 0, 1)) : 0), 0);
-  const yaw = baseYaw(p.seat) + p.turn - spin * Math.PI * 2 * hand;
+  const yaw = baseYaw(p.seat) + p.turn;
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
   // World to body: x = left, z = forward.
@@ -1000,7 +999,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   key.pitch += CLAP.leans * slap.strike;
 
   // Somebody who is not swinging turns the shoulders along with the head.
-  const looks = p.gaze * hand + spin * Math.PI * 2;
+  const looks = p.gaze * hand;
   const opened = p.open * hand * (1 - inSwing) * (1 - slump);
   key.twist += opened;
   // And the arms with the shoulders, or the one with the racket ends up in the belly.

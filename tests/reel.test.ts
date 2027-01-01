@@ -3,19 +3,20 @@ import './page.ts';
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { COURTS } from '../src/data/courts.ts';
+import list from '../src/data/clips.json' with { type: 'json' };
 import { PROFESSIONALS } from '../src/data/professionals.ts';
-import { ballAt, finishOf } from '../src/match/film.ts';
-import { Scout, filmOf, saysOf, type Clip } from '../src/match/reel.ts';
+import { ballAt } from '../src/match/film.ts';
+import { PICKS, featsOf, filmOf, pickOf, saysOf, type Clip } from '../src/match/reel.ts';
 import { HALF_LENGTH, HALF_WIDTH, teamOf } from '../src/sim/court.ts';
 import type { Shot } from '../src/view/camera.ts';
 import { takesOf } from '../src/view/trailer.ts';
 import { standsAt } from '../src/view/troupe.ts';
 
-const scout = new Scout(PROFESSIONALS, 11);
-/** As they come out of the helper in the background. */
-const clips = Array.from({ length: 36 }, () => structuredClone(scout.next()));
+const clips = list as unknown as readonly Clip[];
 const shown = clips.map((clip) => ({ clip, film: filmOf(clip) }));
 const known = new Map(PROFESSIONALS.map((k) => [k.id, k]));
+/** A jump and a run show the whole body, so the camera stands further away. */
+const FAR: Partial<Record<Clip['feat'], number>> = { tap: 6.5, outside: 6.5 };
 const womanIn = (c: Clip, seat: number): boolean => known.get(c.setup.pairs[teamOf(seat)].players[seat % 2]!.id)!.woman === true;
 
 describe('what there is to see', () => {
@@ -32,29 +33,44 @@ describe('what there is to see', () => {
 
   test('is the moment that was promised, also when the point is played again', () => {
     for (const { clip, film } of shown) {
+      expect(film.strokes.length).toBe(clip.log.steps.length);
       const s = film.strokes[clip.stroke]!;
-      if (clip.feat === 'smash') {
-        expect(finishOf(film)).toBe('porTres');
-        expect(clip.stroke).toBe(film.strokes.length - 1);
-      } else expect(s.trick).toBe(clip.feat);
+      if (clip.feat === 'under' || clip.feat === 'back') expect(s.trick).toBe(clip.feat);
+      else expect(featsOf(film)).toContainEqual({ stroke: clip.stroke, feat: clip.feat });
       // Nobody is shown with a mistake.
       expect(clip.stroke < film.strokes.length - 1 || film.over!.winner === teamOf(s.hitter)).toBe(true);
+      // And nobody else shows off in the same film.
+      expect(film.strokes.filter((q, i) => i !== clip.stroke && (q.trick === 'under' || q.trick === 'back' || q.trick === 'blind'))).toEqual([]);
     }
   });
 
-  test('is never the same thing twice in one match, and there is a lot of it', () => {
-    clips.forEach((c, i) => {
-      const before = clips[i - 1];
-      if (before?.setup.seed === c.setup.seed) expect(saysOf(before.feat, 0)).not.toBe(saysOf(c.feat, 0));
-      else if (before) expect(before.court).not.toBe(c.court);
+  test('has a bit of everything, and never the same kind or the same arena twice in a row', () => {
+    clips.slice(1).forEach((c, i) => {
+      expect(c.feat).not.toBe(clips[i]!.feat);
+      expect(c.court).not.toBe(clips[i]!.court);
     });
-    expect(new Set(clips.map((c) => c.feat)).size).toBeGreaterThan(3);
-    expect(new Set(clips.map((c) => c.court)).size).toBeGreaterThan(8);
+    expect(new Set(clips.map((c) => c.feat)).size).toBeGreaterThan(6);
+    expect(new Set(clips.map((c) => c.court)).size).toBeGreaterThan(15);
+    for (const women of [false, true]) expect(clips.filter((c) => womanIn(c, 0) === women).length).toBeGreaterThan(8);
+  });
+
+  test('is another three every time, and never one of them twice', () => {
+    let seed = 0;
+    const random = (): number => (seed = (seed * 16807 + 11) % 2147483647) / 2147483647;
+    const seen = new Set<number>();
+    for (let i = 0; i < 400; i++) {
+      const three = pickOf(clips.length, random);
+      expect(new Set(three).size).toBe(PICKS);
+      three.forEach((n) => seen.add(n));
+    }
+    expect([...seen].sort((a, b) => a - b)).toEqual(clips.map((_, n) => n));
+    expect(pickOf(2, random).sort()).toEqual([0, 1]);
   });
 
   test('has words that fit next to a name', () => {
     expect(saysOf('smash', 58.6)).toBe('smash, 211 km/h');
     expect(saysOf('back', 20)).toBe('behind the back');
+    expect(saysOf('tap', 20)).toBe('backhand tap out');
   });
 });
 
@@ -75,7 +91,7 @@ describe.each([['a phone', 1], ['a wide window', 16 / 9]] as const)('the cameras
   const all = shown.map(({ clip, film }) => ({ clip, film, s: film.strokes[clip.stroke]!, takes: takesOf(film, clip.stroke, clip.feat, aspect, womanIn(clip, film.strokes[clip.stroke]!.hitter)) }));
 
   test('have whoever does it in the picture, from close by and from inside the court', () => {
-    for (const { s, film, takes } of all) {
+    for (const { clip, s, film, takes } of all) {
       const first = takes[0]!;
       const q = shot();
       for (const t of [first.from + 0.1, s.at, s.at + 0.1]) {
@@ -85,7 +101,7 @@ describe.each([['a phone', 1], ['a wide window', 16 / 9]] as const)('the cameras
         expect(Math.abs(chest.x)).toBeLessThan(0.75);
         expect(Math.abs(chest.y)).toBeLessThan(1);
         expect(chest.z).toBeLessThan(1);
-        expect(Math.hypot(q.pos.x - p.x, q.pos.z - p.z)).toBeLessThan(4.6);
+        expect(Math.hypot(q.pos.x - p.x, q.pos.z - p.z)).toBeLessThan(FAR[clip.feat] ?? 4.6);
         if (Math.abs(p.x) < HALF_WIDTH) expect(Math.abs(q.pos.x)).toBeLessThan(HALF_WIDTH);
         expect(Math.abs(q.pos.z)).toBeLessThan(HALF_LENGTH);
       }
@@ -113,8 +129,27 @@ describe.each([['a phone', 1], ['a wide window', 16 / 9]] as const)('the cameras
     }
   });
 
-  test('see a smash come out of the court', () => {
-    const smashes = all.filter((q) => q.clip.feat === 'smash' && q.takes.length > 1);
+  test('see where a drop shot dies, with whoever played it behind it', () => {
+    const drops = all.filter((q) => q.clip.feat === 'drop' && q.takes.length > 1);
+    expect(drops.length).toBeGreaterThan(4);
+    for (const { s, film, takes } of drops) {
+      const last = takes[1]!;
+      const q = shot();
+      const dead = s.at + s.path.dead;
+      last.shoot(dead, q);
+      const { roll } = last.style(dead);
+      const [, x, y] = ballAt(film, dead);
+      const p = standsAt(film, s.hitter, dead);
+      for (const place of [seen(q, roll, x, 0.1, -y), seen(q, roll, p.x, 1.25, p.z)]) {
+        expect(Math.abs(place.x)).toBeLessThan(1);
+        expect(Math.abs(place.y)).toBeLessThan(1);
+        expect(place.z).toBeLessThan(1);
+      }
+    }
+  });
+
+  test('see a smash and a tap out leave the court', () => {
+    const smashes = all.filter((q) => (q.clip.feat === 'smash' || q.clip.feat === 'tap') && q.takes.length > 1);
     expect(smashes.length).toBeGreaterThan(5);
     for (const { film, takes } of smashes) {
       const last = takes[1]!;

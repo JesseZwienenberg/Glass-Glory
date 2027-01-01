@@ -10,7 +10,6 @@ import type { Moment } from '../match/replay.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Shot } from './camera.ts';
 import { fiveOf } from './five.ts';
-import { SPIN } from './motion.ts';
 import { BENCH, clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
 import { diveOf, standsAt } from './troupe.ts';
 
@@ -68,8 +67,6 @@ function hides(people: readonly P2[], except: number, eye: P3, p: P3): number {
 /** What to show of something that was played to show off: seconds of film before and after the hit, metres across the picture at the start and at the end (it comes closer all the time), and how high what it looks at is, before and after the hit. */
 interface Act { before: number; after: number; across: readonly [number, number]; look: readonly [number, number] }
 const USUAL: Act = { before: 0.95, after: 0.85, across: [3, 2.4], look: [1, 1] };
-/** Somebody who spins around starts that long before the hit. */
-const SPINS: Act = { ...USUAL, before: SPIN.from + 0.5 };
 /** In a dive they are long and low, and it is only over when they begin to get up. */
 const LONG: Act = { before: 0.95, after: 1.3, across: [3.9, 3.1], look: [0.9, 0.5] };
 
@@ -78,7 +75,7 @@ const LONG: Act = { before: 0.95, after: 1.3, across: [3.9, 3.1], look: [0.9, 0.
  * the free hand. Between the legs the ball comes out on the side of the net. Behind a back there is only something to see from behind,
  * and eyes that look the other way are only seen from the front. Halfway to the side, because that is where the camera stands. In a dive 0 is where they throw themselves to, and both sides are as good.
  */
-const ANGLES: Record<Trick, number> = { under: 45, tweener: 50, front: 55, back: 215, blind: 30, spin: 45, dive: 70 };
+const ANGLES: Record<Trick, number> = { under: 45, tweener: 50, front: 55, back: 215, blind: 30, dive: 70 };
 
 // --- A camera that follows -----------------------------------------------------------------------
 
@@ -164,7 +161,7 @@ function follow(film: Film, s: Stroke, aspect: number, { outside, plain }: Momen
   const { hitter, at, contact: c, trick } = s;
   const side = outside ? (Math.sign(c.x) as 1 | -1) : 0;
   const beside = !outside && !plain;
-  const act = !beside || !trick ? null : trick === 'dive' ? LONG : trick === 'spin' ? SPINS : USUAL;
+  const act = !beside || !trick ? null : trick === 'dive' ? LONG : USUAL;
   const i = film.strokes.indexOf(s);
   const next = (film.strokes[i + 1]?.at ?? Infinity) - at;
   const down = s.path.marks.find((m) => m.on !== 'mesh' || m.held)?.t ?? s.path.dead;
