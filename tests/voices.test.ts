@@ -154,7 +154,7 @@ test('a chiquita only gets a word once it has won that pair the net', () => {
       expect(farthest(s, team)).toBeLessThan(4.5);
       expect(farthest(s, 1 - team)).toBeGreaterThanOrEqual(4.5);
     });
-    if (++points === 400) break;
+    if (++points === 1200) break;
   }
   expect(words).toBeGreaterThan(3);
   expect(words).toBeLessThan(chiquitas / 5);

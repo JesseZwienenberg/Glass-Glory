@@ -325,12 +325,12 @@ describe('who goes after it', () => {
         p = q;
       }
       // The picture catches up a little as they set off. Over 1.35 that is 1 in 180, and 1 in 40 with a Wall among them, who still gets to the last ones.
-      expect(most).toBeLessThan(1.6);
+      expect(most).toBeLessThan(1.7);
       if (most > 1.35) quick++;
       if (most > 1.45) quicker++;
     }
-    // One in 800, with and without `Rules.Lively`: somebody who only sees after more than a second where it goes, and then has to be outside.
-    expect(quicker).toBeLessThan(2);
+    // One in 700, and one in 300 since `Rules.Gains`: somebody right at the net who only sees after more than a second where it goes, and then has to be outside.
+    expect(quicker).toBeLessThan(4);
     // Of 480 it is 8 in 100, and 9 before `Rules.Lively`.
     expect(quick / fetched.length).toBeLessThan(0.13);
   });

@@ -163,7 +163,8 @@ describe('power', () => {
 
 describe('a ball that comes high off the glass, back to the net', () => {
   /** Not for a smash that is coming on their own short lob: then one of them runs to the net. That is in `home.test.ts`. And not for a pair that goes up from the back, see `opened.test.ts`. */
-  const waits = (r: Rally): boolean => r.line === NET && r.later.some((b) => b && Math.abs(b.ty) !== DASH.runs.y && Math.abs(b.ty) !== DASH.stays.y);
+  // Who runs in for a smash is something else, and since `Rules.Gains` whoever stays behind then can be anywhere.
+  const waits = (r: Rally): boolean => r.line === NET && r.later.some(Boolean) && !r.later.some((b) => b && Math.abs(b.ty) === DASH.runs.y);
   /** Rallies at every moment at which a pair at the net sees its own ball come back like that. `up` is what they have called. */
   const backs = (rating: number, up = false, rules: Rules = NOW, points = 1200): Rally[] => {
     const all: Rally[] = [];

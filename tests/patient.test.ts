@@ -158,7 +158,7 @@ describe('a ball that keeps coming', () => {
 interface Played {
   /** What a pair at the back does behind its own ball while the others hold the net. */
   walks: { shot: Shot; line: Line; from: number; pressed: number }[];
-  /** How often such a pair gets to the net, per point. */
+  /** How often such a pair gets to the net, per stroke: later rules made the points longer. */
   taken: number;
   /** How much the volleys of a pair at the net press the others, on average. */
   presses: number;
@@ -168,12 +168,13 @@ function played(rules: Rules, rating: number, points: number): Played {
   const walks: Played['walks'] = [];
   const spot = { x: 0, y: 0, vx: 0, vy: 0 };
   const ch = newChoice();
-  let [taken, press, volleys, served] = [0, 0, 0, 0];
+  let [taken, strokes, press, volleys, served] = [0, 0, 0, 0, 0];
   for (let g = 0; g < points; g++) {
     const ctx = context(rating, g, rules);
     const r = new Rally(ctx).start(hash(g, 7), g % 4, g % 2 === 0);
     const was = [false, false];
     while (!r.over) {
+      strokes++;
       decide(r, ch);
       const c = r.contacts[ch.contact]!;
       const me = teamOf(r.hitter);
@@ -194,7 +195,7 @@ function played(rules: Rules, rating: number, points: number): Played {
     }
     if (r.winner === teamOf(r.server)) served++;
   }
-  return { walks, taken: taken / points, presses: press / volleys, served: served / points };
+  return { walks, taken: taken / strokes, presses: press / volleys, served: served / points };
 }
 
 describe('taking the net', () => {
@@ -206,7 +207,7 @@ describe('taking the net', () => {
   });
 
   test('takes a quarter less often at the top, and whoever serves gets only a little more out of it', () => {
-    // Since `Rules.Gains` whoever is up the court already goes on behind a good lob instead of back, which makes it a few more.
+    // It was four in ten until `Rules.Gains`: whoever is up the court already goes on behind a good lob now, instead of back.
     expect(now.taken).toBeLessThan(0.83 * then.taken);
     expect(now.served).toBeGreaterThan(0.58);
     // Since `Rules.Moved` it is 0.69 to 0.7: whoever has to run at the back wins less.
@@ -216,8 +217,8 @@ describe('taking the net', () => {
   test('has to wait after a ball that kept coming, and from far back it goes in two steps', () => {
     const drives = now.walks.filter((w) => (['ground', 'return', 'chiquita', 'volley'] as Shot[]).includes(w.shot));
     // From outside the court it only says something about a lob, see `OUT_OF_BREATH`.
-    // And who is at the net already stays there behind a low one, see `HOLDS`. They can hit it a step behind them.
-    const hard = drives.filter((w) => w.pressed > PATIENT.pressed && w.pressed <= 1 && w.from > HOLDS.near + 1);
+    // And who is at the net already stays there behind a low one, see `HOLDS`. They can hit it more than a metre behind them.
+    const hard = drives.filter((w) => w.pressed > PATIENT.pressed && w.pressed <= 1 && w.from > HOLDS.near + 1.5);
     expect(hard.length).toBeGreaterThan(100);
     expect(hard.filter((w) => w.line === NET)).toEqual([]);
     const far = drives.filter((w) => w.shot === 'chiquita' && w.pressed <= PATIENT.pressed && w.from > PATIENT.near);
