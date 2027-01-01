@@ -137,6 +137,8 @@ export function tune(takes: readonly Take[], tour: boolean, seed: number, own: s
 /** A song from a file: from its start, and it fades when the clip is over. */
 function played(c: AudioContext, to: AudioNode, url: string, fails: () => void): Tune {
   const a = new Audio(url);
+  // A short one starts over.
+  a.loop = true;
   const bus = c.createGain();
   bus.gain.value = SONG;
   c.createMediaElementSource(a).connect(bus).connect(to);

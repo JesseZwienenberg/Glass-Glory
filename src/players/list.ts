@@ -23,10 +23,10 @@ const flag = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : 
 
 /** What a body may be made of, and within which bounds it still looks like somebody. */
 const SIZES = { height: [1.6, 2.2], girth: [0.75, 1.4], shoulders: [0.8, 1.25], belly: [0, 1], stoop: [0, 0.12], stance: [0.9, 1.35] } as const satisfies Partial<Record<keyof Body, readonly [number, number]>>;
-const COLORS = ['hairColor', 'facialColor', 'skin', 'headband', 'cap', 'shoes', 'racketFace'] as const satisfies readonly (keyof Body)[];
+const COLORS = ['hairColor', 'facialColor', 'skin', 'headband', 'cap', 'sleeve', 'shoes', 'racketFace'] as const satisfies readonly (keyof Body)[];
 const FLAGS = ['beard', 'skirt'] as const satisfies readonly (keyof Body)[];
 /** Each of these is one of a few words. */
-const WORDS = { facial: ['moustache', 'goatee', 'beard'], glasses: ['clear', 'sport'], tattoo: ['neck'] } as const satisfies Partial<Record<keyof Body, readonly string[]>>;
+const WORDS = { facial: ['moustache', 'goatee', 'beard'], glasses: ['clear', 'sport'], tattoo: ['neck', 'whole neck'] } as const satisfies Partial<Record<keyof Body, readonly string[]>>;
 const MANNERS: readonly NonNullable<Body['manner']>[] = ['easy', 'proud', 'swagger', 'heavy', 'cool', 'lively', 'stiff'];
 
 function bodyIn(v: unknown): Partial<Body> | undefined {
