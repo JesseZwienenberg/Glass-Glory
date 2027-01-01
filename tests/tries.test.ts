@@ -12,9 +12,11 @@ import { STRETCH, isOutside } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
+import { pauseAfter } from '../src/view/between.ts';
 import { B } from '../src/view/figure.ts';
-import { SECOND } from '../src/view/motion.ts';
-import { Troupe, passing } from '../src/view/troupe.ts';
+import { giveAt } from '../src/view/netting.ts';
+import { headOutline } from '../src/view/racket.ts';
+import { Troupe, passing, tapOf } from '../src/view/troupe.ts';
 import './on-disk.ts';
 
 const LEVELS = [0, 1, 4, 7] as const;
@@ -158,9 +160,9 @@ describe('in the picture', () => {
   const looks = ['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2));
   const actors = (left: boolean): void => troupe.cast(looks, [left, left, left, left], () => ({ group: new THREE.Group(), leave: () => {} }));
   /** Goes through the moments around a try as the screen does. */
-  function watch({ film, seat, at }: Tried, left: boolean, each: (u: number, racket: THREE.Vector3, ball: THREE.Vector3, low: number, hips: number, tip: THREE.Vector3) => void): void {
+  function watch({ film, seat, at }: Tried, left: boolean, each: (u: number, racket: THREE.Vector3, ball: THREE.Vector3, low: number, hips: number, tip: THREE.Vector3) => void, until = 0.9): void {
     film.left = [left, left, left, left];
-    for (let t = Math.max(0, at - 1.2); t < at + 0.9; t += 1 / 60) {
+    for (let t = Math.max(0, at - 1.2); t < at + until; t += 1 / 60) {
       const [, x, y, z] = ballAt(film, t);
       troupe.update(film, t, 1 / 60, { x, y: z, z: -y });
       const { figure: { bones, dims } } = troupe.actors[seat]!;
@@ -227,24 +229,66 @@ describe('in the picture', () => {
     }
   });
 
-  test('whoever taps the net has the racket on the tape twice, and up in between', () => {
-    actors(false);
-    const taps = some('tap', 6);
+  test.each([false, true])('whoever taps the net has the racket in it once, under the tape, and the net gives for it (left-handed: %s)', (left) => {
+    actors(left);
+    const taps = some('tap', 8);
     expect(taps.length).toBeGreaterThan(2);
+    const head = headOutline('control', 16).map(([x, y]) => [x * 1.1, y * 1.1] as const);
     for (const t of taps) {
-      const over: [u: number, high: number][] = [];
-      watch(t, false, (u, racket) => {
-        over.push([u, racket.y - netHeight(racket.x)]);
-        if (u > -0.01 && u < 0.5) expect(Math.abs(racket.z)).toBeLessThan(0.3);
+      t.film.left = [left, left, left, left];
+      const tap = tapOf(t.film)!;
+      expect(tap.seat).toBe(t.seat);
+      expect(tap.t).toBeCloseTo(t.at, 5);
+      const side = t.seat < 2 ? 1 : -1;
+      let [touches, was] = [0, false];
+      watch(t, left, (u) => {
+        const { matrixWorld } = troupe.actors[t.seat]!.figure.bones[B.racket]!;
+        const dent = u >= 0 ? { x: tap.at.x, y: tap.at.y, speed: 8, side, age: u } : null;
+        let [near, top] = [Infinity, -Infinity];
+        for (const [x, y] of head) {
+          for (const thick of [-0.021, 0.021]) {
+            const p = new THREE.Vector3(x, y, thick).applyMatrix4(matrixWorld);
+            top = Math.max(top, p.y - netHeight(p.x));
+            if (p.y < netHeight(p.x) + 0.03) near = Math.min(near, (p.z - giveAt(dent, p.x, p.y)) * side);
+          }
+        }
+        // Never through it, and in it with all of the head under the tape.
+        expect(near).toBeGreaterThan(-0.03);
+        if (near < 0.02 && Math.abs(u) < 0.1) expect(top).toBeLessThan(-0.04);
+        if (near < 0.02 && !was) touches++;
+        was = near < 0.02 || (was && near < 0.08);
       });
-      const at = (when: number): number => over.reduce((best, o) => (Math.abs(o[0] - when) < Math.abs(best[0] - when) ? o : best))[1];
-      for (const when of [0, SECOND]) {
-        expect(at(when)).toBeGreaterThan(0);
-        expect(at(when)).toBeLessThan(0.06);
-      }
-      // Less than this and nobody sees it from behind the court.
-      expect(at(SECOND / 2)).toBeGreaterThan(0.25);
-      expect(at(-0.2)).toBeGreaterThan(0.15);
+      expect(touches).toBe(1);
+    }
+  });
+
+  test('and the body lets go of it without a jolt', () => {
+    actors(false);
+    for (const t of some('tap', 6)) {
+      const [now, was] = [new THREE.Quaternion(), new THREE.Quaternion()];
+      let [most, n, turned] = [0, 0, 0];
+      watch(t, false, (u) => {
+        if (u < 0.5) return;
+        now.setFromRotationMatrix(troupe.actors[t.seat]!.figure.bones[B.chest]!.matrixWorld);
+        const by = now.angleTo(was);
+        if (n++ > 1) most = Math.max(most, Math.abs(by - turned));
+        turned = by;
+        was.copy(now);
+      }, 1.8);
+      // In degrees from one picture to the next: it was 5 to 12 when the end of it was cut off.
+      expect(THREE.MathUtils.radToDeg(most)).toBeLessThan(2);
+    }
+  });
+
+  test('and then they walk back at once, without waiting until the ball is dead', () => {
+    for (const { film, seat, at } of tried.get(0)!.filter((t) => t.it.how === 'tap')) {
+      const places = [[-2.5, -7], [2.5, -7], [2.5, 7], [-2.5, 7]].map(([x, y]) => ({ x: x!, y: y! }));
+      const { walk } = pauseAfter({ ...film, next: { places, server: 0, change: false } })!;
+      expect(walk.begins(seat) - at).toBeLessThan(0.5);
+      expect(walk.begins(seat)).toBeLessThan(walk.begins(seat ^ 1) - 0.5);
+      const now = { x: 0, z: 0, vx: 0, vz: 0 };
+      const far = (t: number): number => Math.abs(walk.at(seat, t, now).z);
+      expect(far(film.over!.at + 0.75)).toBeGreaterThan(far(at) + 0.4);
     }
   });
 });

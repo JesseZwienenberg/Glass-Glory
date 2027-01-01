@@ -18,7 +18,7 @@ import { mySteps, type Judgement } from '../match/review.ts';
 import { Session, newSave, unpackChoice, type SessionSave } from '../match/session.ts';
 import { Director } from '../view/director.ts';
 import type { Look } from '../view/figure.ts';
-import { callThem, looksBy, matePerson, rivalsBy } from './people.ts';
+import { callThem, joins, looksBy, matePerson, rivalsBy, titleToKeep } from './people.ts';
 import { Play } from './play.ts';
 import { remember } from './book.ts';
 import { lab } from './lab.ts';
@@ -99,6 +99,13 @@ export const setDirector = (d: Director): void => {
 export const rivalsOf = (id: string): Rivals => rivalsBy(id) ?? RIVALS[0]!;
 export const mateOf = (id: string): Person => matePerson(id) ?? PARTNER;
 
+/** Whoever was chosen from a group that has been switched off since then makes place for somebody of the club. */
+export function onlyWhoJoins(): void {
+  const { rivals, mate } = pick.value;
+  const stays = rivalsOf(rivals).players.every((p) => joins(p.id));
+  if (!stays || !joins(mate)) pick.value = { ...pick.value, rivals: stays ? rivals : RIVALS[0]!.id, mate: joins(mate) ? mate : PARTNER.id };
+}
+
 export function showRivals(): void {
   const r = rivalsOf(pick.value.rivals);
   castFor(friendly(r, myTraits(), pick.value.tactic, 0, friendlyLevel(), {}, mateOf(pick.value.mate)), ME);
@@ -106,12 +113,12 @@ export function showRivals(): void {
   theDirector().setTags(r.players.map((p, i) => ({ seat: 2 + i, text: p.name, tone: 'them' })));
 }
 
-const seats = (s: MatchSetup): SimPlayer[] => s.pairs.flatMap((p) => p.players);
+export const seatsOf = (s: MatchSetup): SimPlayer[] => s.pairs.flatMap((p) => p.players);
 
 /** First names by seat, with a letter when two of them are the same; I am always "You". */
 export const namesOf = (s: MatchSetup, me: number): string[] => {
-  const names = callThem(seats(s).filter((_, i) => i !== me));
-  return seats(s).map((p, i) => (i === me ? 'You' : names[p.id]!));
+  const names = callThem(seatsOf(s).filter((_, i) => i !== me));
+  return seatsOf(s).map((p, i) => (i === me ? 'You' : names[p.id]!));
 };
 
 /** Somebody of a match, seen by me. */
@@ -123,7 +130,7 @@ export interface OnCourt {
 /** Everybody of a match by seat, as a page shows them. */
 export function peopleOf(s: MatchSetup, me: number): OnCourt[] {
   const names = namesOf(s, me);
-  return seats(s).map((player, i) => ({ player, name: names[i]!, role: i === me ? 'me' : teamOf(i) === teamOf(me) ? 'us' : 'them' }));
+  return seatsOf(s).map((player, i) => ({ player, name: names[i]!, role: i === me ? 'me' : teamOf(i) === teamOf(me) ? 'us' : 'them' }));
 }
 /** The four of the friendly on the sheet. */
 export const onSheet = (): OnCourt[] =>
@@ -134,7 +141,7 @@ export function askOdds(): void {
   const { rivals, mate, changed } = pick.value;
   const level = friendlyLevel();
   const setup = friendly(rivalsOf(rivals), myTraits(), 'balanced', hashText(rivals), level, changed, mateOf(mate));
-  void workOut([rivals, mate, level, ...seats(setup).map((p) => p.traits)].join(' '), setup);
+  void workOut([rivals, mate, level, ...seatsOf(setup).map((p) => p.traits)].join(' '), setup);
 }
 
 /** Me, in what I chose or in the kit of my team. My name is on the shirt, if I have one. */
@@ -165,7 +172,7 @@ export function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}, kit
 const MIRROR = 'rival-mirror';
 
 function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | null): void {
-  const people = seats(s);
+  const people = seatsOf(s);
   const theirs = me >= 0 && outfitOf(kit ?? settings.value.outfit).light ? THEIRS_DARK : THEIRS;
   const names = namesOf(s, me);
   const looks = people.map((p, i) => {
@@ -177,8 +184,8 @@ function enter(s: MatchSetup, me: number, look: Partial<Body>, kit?: OutfitId | 
     const twin = p.id === MIRROR ? { ...meAs(look), racketFace: body.racketFace, headband: body.headband, cap: undefined } : {};
     return dress(names[i]!, { ...body, ...twin, ...racket }, i < 2, i < 2 ? outfitOf(kit ?? 'club') : theirs);
   });
-  // I keep my own face, and my partner's comes next. Whoever comes after them gets another one when it is taken.
-  const far = (i: number): number => (i === me ? 0 : i < 2 === me < 2 ? 1 : 2);
+  // I keep my own face. A face that was given to somebody comes next, and then my partner's. Whoever comes after them gets another one when it is taken.
+  const far = (i: number): number => (i === me ? 0 : looksBy(people[i]!.id).face ? 0.5 : i < 2 === me < 2 ? 1 : 2);
   const order = people.map((_, i) => i).filter((i) => people[i]!.id !== MIRROR).sort((x, y) => far(x) - far(y));
   const own = apart(looks, order);
   theDirector().cast(own.map((x, i) => (people[i]!.id === MIRROR && own[me] ? { ...x, face: own[me].face } : x)), people.map((p) => p.leftHanded));
@@ -301,7 +308,7 @@ export function begin(f: MatchFile, owner: Host | null = null): void {
 }
 
 export const fresh = (rivals: string, mine: readonly Trait[], tactic: Tactic, seed: number, level = USUAL, changed: Changes = {}, mate: Person = PARTNER): MatchFile => ({
-  title: rivalsOf(rivals).title + (level === USUAL ? '' : `, level ${level}`), ...(level === USUAL ? {} : { level }),
+  title: (titleToKeep(rivals) ?? RIVALS[0]!.title) + (level === USUAL ? '' : `, level ${level}`), ...(level === USUAL ? {} : { level }),
   save: newSave(friendly(rivalsOf(rivals), mine, tactic, seed, level, changed, mate), ME), judgements: [],
 });
 
@@ -387,6 +394,7 @@ export function goSheet(): void {
   play.value = null;
   theDirector().on.end = undefined;
   theDirector().covered = false;
+  onlyWhoJoins();
   showRivals();
   screen.value = 'sheet';
 }
