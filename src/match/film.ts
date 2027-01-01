@@ -407,6 +407,9 @@ const MISSED = 0.06;
 /** Seconds in which somebody who threw themselves at a ball stops, and metres that they still go on at the most. */
 const STOPS = 0.5;
 const SLIDES = 0.7;
+/** Metres from the middle and from the net where they stop sliding: any further and the racket in front of them goes through the glass. */
+const TIGHT = { x: 4.2, y: 9.2 } as const;
+const slides = (from: number, by: number, most: number): number => (Math.abs(from) > HALF_WIDTH ? from + by : Math.max(Math.min(-most, from), Math.min(Math.max(most, from), from + by)));
 /** Whoever throws themselves at a ball doesn't run on after it as if nothing had happened. */
 function throws(film: Film, s: Stroke, seat: number): void {
   const tried = tryOf(film, film.strokes.length - 1, seat);
@@ -417,7 +420,7 @@ function throws(film: Film, s: Stroke, seat: number): void {
   const on = place(film, seat, s.at + u, { x: 0, y: 0, vx: 0, vy: 0 });
   const speed = Math.hypot(on.vx, on.vy);
   const slide = Math.min(1, SLIDES / Math.max(0.01, speed * STOPS * 0.4)) * STOPS * 0.4;
-  forget(s, seat, u).push({ seat, rest: true, thrown: true, body: { ...on, delay: 0, tx: on.x + on.vx * slide, ty: on.y + on.vy * slide, since: u } });
+  forget(s, seat, u).push({ seat, rest: true, thrown: true, body: { ...on, delay: 0, tx: slides(on.x, on.vx * slide, TIGHT.x), ty: slides(on.y, on.vy * slide, TIGHT.y), since: u } });
 }
 
 /** Whoever of these gets there first runs for it in vain, and the other one covers. When the ball is dead they both run out. */
