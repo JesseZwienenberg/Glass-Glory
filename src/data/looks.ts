@@ -1,6 +1,6 @@
 /** What you can choose about how you look. A career keeps the ids, so never change or reuse them. */
 import type { Body } from './cast.ts';
-import { facesOf } from './faces.ts';
+import { choiceOf } from './faces.ts';
 
 /** What is `past` can't be chosen any more, but careers from before still have it. For an option it says what came in its place. */
 export interface LookOption { id: string; name: string; body: Partial<Body>; past?: string }
@@ -9,6 +9,8 @@ export interface LookPart {
   label: string;
   options: readonly LookOption[];
   past?: boolean;
+  /** Only for men. */
+  men?: boolean;
 }
 
 const plain = { cap: undefined, headband: undefined };
@@ -36,7 +38,7 @@ export const LOOKS: readonly LookPart[] = [
   {
     // The hair and the beard belong to the face.
     key: 'face', label: 'Face',
-    options: [false, true].flatMap((woman) => facesOf(woman).map((f, i, all) => ({ id: f.id, name: `${i + 1} of ${all.length}`, body: { face: f.id, hair: f.hair } }))),
+    options: [false, true].flatMap((woman) => choiceOf(woman).map((f, i, all) => ({ id: f.id, name: `${i + 1} of ${all.length}`, body: { face: f.id, hair: f.hair } }))),
   },
   {
     key: 'hair', label: 'Hair', past: true,
@@ -58,6 +60,7 @@ export const LOOKS: readonly LookPart[] = [
       { id: 'blond', name: 'Blond', body: { hairColor: '#c4a06a' } },
       { id: 'red', name: 'Red', body: { hairColor: '#8a4526' } },
       { id: 'grey', name: 'Grey', body: { hairColor: '#8f8d8a' } },
+      { id: 'white', name: 'White', body: { hairColor: '#cfccc6' } },
     ],
   },
   {
@@ -65,6 +68,31 @@ export const LOOKS: readonly LookPart[] = [
     options: [
       { id: 'own', name: 'Natural', body: { skin: undefined } },
       ...['#f0c7a8', '#e3b291', '#d99f78', '#c98d66', '#a86f49', '#8a5638', '#6b4230'].map((skin, i) => ({ id: `${i + 1}`, name: `${i + 1} of 7`, body: { skin } })),
+    ],
+  },
+  {
+    // On top of the face. Some faces have a full beard of their own.
+    key: 'facial', label: 'Facial hair', men: true,
+    options: [
+      { id: 'none', name: 'Natural', body: { facial: undefined } },
+      { id: 'moustache', name: 'Moustache', body: { facial: 'moustache' } },
+      { id: 'goatee', name: 'Goatee', body: { facial: 'goatee' } },
+      { id: 'beard', name: 'Short beard', body: { facial: 'beard' } },
+    ],
+  },
+  {
+    key: 'glasses', label: 'Glasses',
+    options: [
+      { id: 'none', name: 'None', body: { glasses: undefined } },
+      { id: 'clear', name: 'Glasses', body: { glasses: 'clear' } },
+      { id: 'sport', name: 'Sports glasses', body: { glasses: 'sport' } },
+    ],
+  },
+  {
+    key: 'tattoo', label: 'Tattoo',
+    options: [
+      { id: 'none', name: 'None', body: { tattoo: undefined } },
+      { id: 'neck', name: 'In the neck', body: { tattoo: 'neck' } },
     ],
   },
   {
@@ -84,16 +112,30 @@ export const LOOKS: readonly LookPart[] = [
       { id: 'skirt', name: 'Skirt', body: { skirt: true } },
     ],
   },
+  {
+    // Nothing of it shows until they play: see `twoHanded`.
+    key: 'backhand', label: 'Backhand',
+    options: [
+      { id: 'one', name: 'One hand', body: {} },
+      { id: 'two', name: 'Two hands', body: {} },
+    ],
+  },
 ];
 
 export type Looks = Record<string, string | number>;
 
 /** What can be chosen of a part, for a man or for a woman. */
 export const optionsOf = (p: LookPart, look: Looks): readonly LookOption[] =>
-  p.options.filter((o) => !o.past && (p.key !== 'face' || (o.id[0] === 'w') === (look.figure === 'woman')));
+  p.men && look.figure === 'woman' ? p.options.slice(0, 1) : p.options.filter((o) => !o.past && (p.key !== 'face' || (o.id[0] === 'w') === (look.figure === 'woman')));
 
 /** The choices that are on the screen. */
 export const PARTS: readonly LookPart[] = LOOKS.filter((p) => !p.past);
+
+/** The parts that there is something to choose of. */
+export const partsFor = (look: Looks): readonly LookPart[] => PARTS.filter((p) => optionsOf(p, look).length > 1);
+
+/** Whether they play their backhand with two hands: that is only how it looks. */
+export const twoHanded = (look: Looks): boolean => look.backhand === 'two';
 
 /** Another choice for one part. With another body comes another face, as far down the list as the one before. */
 export function choose(look: Looks, key: string, id: string): Looks {
@@ -102,7 +144,7 @@ export function choose(look: Looks, key: string, id: string): Looks {
   const face = PARTS.find((p) => p.key === 'face')!;
   const [from, to] = [optionsOf(face, look), optionsOf(face, next)];
   const at = Math.max(0, from.findIndex((o) => o.id === look.face));
-  return { ...next, face: to[at % to.length]!.id };
+  return complete({ ...next, face: to[at % to.length]!.id });
 }
 
 /** Completes a look, also one from before: what is missing gets the first choice. */

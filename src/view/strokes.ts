@@ -43,8 +43,8 @@ export const SERVER: typeof READY = { r: [-0.42, 1, 0.12], d: [-0.12, 0.6, 0.8],
 
 /** Where the elbow of the racket arm points in a forehand. */
 const LOWER: N3 = [-0.25, -0.9, -0.5];
-/** For a low ball the head of the racket goes down before the knees do: all the way at 0.2 metres, and from 0.7 on not at all. */
-export const dip = (d: N3, y: number): N3 => [d[0], mix(d[1], Math.min(d[1], -0.55), clamp((0.7 - y) / 0.5, 0, 1)), d[2]];
+/** For a low ball the head of the racket goes down before the knees do: all the way at 0.2 metres, and from 0.7 on not at all. With both hands on it sooner: neither arm reaches far down. */
+export const dip = (d: N3, y: number, both = false): N3 => [d[0], mix(d[1], Math.min(d[1], both ? -0.75 : -0.55), clamp(((both ? 1.05 : 0.7) - y) / (both ? 0.8 : 0.5), 0, 1)), d[2]];
 
 /** A place that is the same for every height. */
 const always = (x: number, z: number): readonly [P2, P2] => [{ x, z }, { x, z }];
@@ -195,5 +195,43 @@ export const PRO: Partial<Record<SwingKind, Stroke>> = {
       { u: 0.11, r: [-0.36, 1.84, 0.12], d: [-0.4, 0.7, 0.58], l: [0.26, 1.22, 0.24], twist: -0.45, pitch: 0.04, low: 0.02, side: 0.8, arch: 0.12, tilt: 0.24 },
       { u: 0.34, r: [-0.44, 1.32, 0.42], d: [-0.5, -0.05, 0.86], l: [0.24, 1.1, 0.24], twist: 0.05, pitch: 0.12, low: 0.12, side: 0.5 },
     ],
+  },
+};
+
+/**
+ * A backhand with both hands on the racket, for whoever plays it like that. Nobody in the measured match does, so these are made by hand. The other arm has to get to the
+ * handle as well: the ball is closer to them and further in front, the chest is turned open further at the hit, and it goes on turning with the racket, which ends over the
+ * other shoulder. Both hands stay on it until then.
+ */
+export const BOTH: Partial<Record<SwingKind, Stroke>> = {
+  bh: {
+    at: always(0.46, 0.57),
+    prep: [
+      { u: -0.62, r: [0.2, 1.14, 0.16], d: [0.34, 0.88, -0.2], l: [0.3, 1.2, 0.14], twist: 0.95, pitch: 0.12, low: 0.16, hold: 1, grips: 0.6, side: 0.7 },
+      { u: -0.24, r: [0.4, 1.02, -0.14], d: [0.5, 0.3, -0.8], l: [0.42, 1, -0.2], twist: 1.4, pitch: 0.16, low: 0.22, hold: 1, grips: 1, side: 0.9 },
+    ],
+    hit: { d: [0.9, -0.02, 0.36], l: [0.3, 1, 0.4], twist: 0.5, pitch: 0.28, low: 0.14, hold: 1, grips: 1, side: 0.7 },
+    after: [
+      { u: 0.16, r: [-0.12, 1.16, 0.5], d: [-0.1, 0.4, 0.9], l: [0, 1.16, 0.5], twist: -0.1, pitch: 0.14, low: 0.16, hold: 1, grips: 1, side: 0.5 },
+      { u: 0.36, r: [-0.24, 1.4, 0.3], d: [-0.6, 0.5, -0.5], l: [-0.16, 1.4, 0.34], twist: -0.55, pitch: 0.08, low: 0.12, hold: 1, grips: 1, side: 0.4 },
+    ],
+  },
+  bhlob: {
+    at: always(0.46, 0.57),
+    prep: [
+      { u: -0.6, r: [0.22, 1.08, 0.14], d: [0.34, 0.85, -0.3], l: [0.32, 1.16, 0.12], twist: 0.95, pitch: 0.16, low: 0.2, hold: 1, grips: 0.6, side: 0.6 },
+      { u: -0.24, r: [0.38, 0.88, -0.1], d: [0.5, -0.3, -0.8], l: [0.4, 0.88, -0.2], twist: 1.25, pitch: 0.22, low: 0.28, hold: 1, grips: 1, side: 0.8 },
+    ],
+    hit: { d: [0.86, -0.32, 0.38], l: [0.3, 1, 0.4], twist: 0.5, pitch: 0.32, low: 0.16, hold: 1, grips: 1, side: 0.6 },
+    after: [
+      { u: 0.22, r: [-0.06, 1.46, 0.46], d: [0, 0.9, 0.42], l: [0.02, 1.5, 0.46], twist: 0.05, pitch: 0.06, low: 0.08, hold: 1, grips: 1, side: 0.4 },
+      { u: 0.42, r: [-0.16, 1.56, 0.34], d: [-0.3, 0.95, 0], l: [-0.08, 1.56, 0.36], twist: -0.25, pitch: 0.02, low: 0.05, hold: 1, grips: 1, side: 0.3 },
+    ],
+  },
+  bhdig: {
+    at: always(0.5, 0.56),
+    prep: [{ u: -0.38, r: [0.36, 0.94, 0], d: [0.5, 0.3, -0.75], l: [0.4, 0.94, -0.06], twist: 1.1, pitch: 0.3, low: 0.28, hold: 1, grips: 1, side: 0.8, wide: 0.08 }],
+    hit: { d: [0.86, -0.34, 0.36], l: [0.3, 1, 0.4], twist: 0.5, pitch: 0.5, low: 0.34, hold: 1, grips: 1, side: 0.6, wide: 0.12 },
+    after: [{ u: 0.2, r: [-0.1, 1.14, 0.5], d: [-0.05, 0.65, 0.75], l: [-0.02, 1.16, 0.5], twist: 0, pitch: 0.24, low: 0.24, hold: 1, grips: 1, side: 0.5, wide: 0.08 }],
   },
 };
