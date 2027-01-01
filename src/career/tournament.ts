@@ -405,7 +405,7 @@ function cupDay(c: Career, t: Tournament, seed: number, us: Squad, ours: PairPla
   // A line-up has three matches. Here all three are the same one, and only the first is played.
   const three = (p: PairPlan): LineUp => [p, p, p];
   return {
-    day: { seed, me: ours.left, us, them, theirLineUp: three(theirs), conditions: tournamentOf(c)!.conditions, knowledge, absent: [], requests: [], fatigue: t.legs },
+    day: { seed, me: ours.left, us, them, theirLineUp: three(theirs), conditions: tournamentOf(c)!.conditions, knowledge, absent: [], requests: [], fatigue: t.legs, ...(c.format && { format: c.format }) },
     lineUp: three(ours),
     match: 0,
   };

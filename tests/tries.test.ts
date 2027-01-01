@@ -240,7 +240,7 @@ describe('in the picture', () => {
       expect(tap.seat).toBe(t.seat);
       expect(tap.t).toBeCloseTo(t.at, 5);
       const side = t.seat < 2 ? 1 : -1;
-      let [touches, was] = [0, false];
+      let [touches, was, long] = [0, false, 0];
       watch(t, left, (u) => {
         const { matrixWorld } = troupe.actors[t.seat]!.figure.bones[B.racket]!;
         const dent = u >= 0 ? { x: tap.at.x, y: tap.at.y, speed: 8, side, age: u } : null;
@@ -256,9 +256,12 @@ describe('in the picture', () => {
         expect(near).toBeGreaterThan(-0.03);
         if (near < 0.02 && Math.abs(u) < 0.1) expect(top).toBeLessThan(-0.04);
         if (near < 0.02 && !was) touches++;
+        if (near < 0.05) long += 1 / 60;
         was = near < 0.02 || (was && near < 0.08);
       });
       expect(touches).toBe(1);
+      // A tap and not a jab: it stays in there for a moment.
+      expect(long).toBeGreaterThan(0.1);
     }
   });
 
@@ -284,11 +287,11 @@ describe('in the picture', () => {
     for (const { film, seat, at } of tried.get(0)!.filter((t) => t.it.how === 'tap')) {
       const places = [[-2.5, -7], [2.5, -7], [2.5, 7], [-2.5, 7]].map(([x, y]) => ({ x: x!, y: y! }));
       const { walk } = pauseAfter({ ...film, next: { places, server: 0, change: false } })!;
-      expect(walk.begins(seat) - at).toBeLessThan(0.5);
-      expect(walk.begins(seat)).toBeLessThan(walk.begins(seat ^ 1) - 0.5);
+      expect(walk.begins(seat) - at).toBeLessThan(0.6);
+      expect(walk.begins(seat)).toBeLessThan(walk.begins(seat ^ 1) - 0.4);
       const now = { x: 0, z: 0, vx: 0, vz: 0 };
       const far = (t: number): number => Math.abs(walk.at(seat, t, now).z);
-      expect(far(film.over!.at + 0.75)).toBeGreaterThan(far(at) + 0.4);
+      expect(far(film.over!.at + 0.9)).toBeGreaterThan(far(at) + 0.4);
     }
   });
 });
