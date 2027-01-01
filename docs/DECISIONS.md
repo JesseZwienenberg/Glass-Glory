@@ -947,6 +947,8 @@ One line each: what was chosen, and why.
 
 - **A wide window shows a match in all of it** (Jesse: simulated matches on a PC should look "a bit more like it does on TV"; "Yes, build that"): the score stays in the corner with both pairs and the games, also during a rally, because there is room for it.
 - **The shape of the window decides, and not the device**: whoever makes the window small and upright gets the phone layout at once. A phone on its side is too low to count, and is asked to turn upright as before.
+- **With a mouse a window may be lower** (400 pixels and not 480): a laptop with the page at 150 % was asked to turn its phone upright. A phone on its side still is.
+- **Escape goes back, like the back button of a phone**: everybody tries that first on a computer. In a match it opens the menu, and on the front page it does nothing.
 - **What I choose from stands beside the court and not under it**: a wide window has no height to spare. The picture only moves aside as far as it has to.
 - **Menus are a column on the left, with the court next to them**: one rule for every screen, so a new one fits by itself. Text that runs across a whole monitor is hard to read.
 - **Watching a match starts from the low camera of a broadcast in a wide window, and playing does not**: that is what Jesse asked it for, and aiming is easier from higher up. Another view that is picked there is kept apart from the one on a phone.

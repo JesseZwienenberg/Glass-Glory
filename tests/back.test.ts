@@ -45,6 +45,20 @@ describe('the back button of the phone', () => {
     expect(p.said).toEqual(['page']);
   });
 
+  test('Escape on a computer leaves the same thing, but never the page', () => {
+    const p = phone();
+    const escape = () => { p.pile.leave(); p.pile.settle(); };
+    p.open('career', LAYER.screen);
+    p.open('slip', LAYER.slip);
+    escape();
+    expect(p.at()).toBe(1);
+    escape();
+    escape();
+    expect(p.said).toEqual(['slip', 'career']);
+    expect(p.at()).toBe(0);
+    expect(p.left()).toBe(false);
+  });
+
   test('what was closed by hand is not in the way any more', () => {
     const p = phone();
     p.open('career', LAYER.screen);

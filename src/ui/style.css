@@ -647,11 +647,11 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
   .home h1 { margin-bottom: 14px; }
 }
 
-/* A phone on its side is too low for either layout. */
-@media (max-height: 480px) and (orientation: landscape) {
-  #frame { visibility: hidden; }
-  #turn { display: grid; }
-}
+/* A phone on its side is too low for either layout, and so is a very low window on a computer. */
+.flat #frame { visibility: hidden; }
+.flat #turn { display: grid; }
+@media (pointer: fine) { #turn span:first-child { display: none; } }
+@media not (pointer: fine) { #turn span:last-child { display: none; } }
 
 /* --- A wide window ------------------------------------------------------------------------------ */
 
