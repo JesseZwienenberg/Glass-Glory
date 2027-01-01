@@ -71,8 +71,8 @@ export interface Wanted {
 export function peopleIn(tab: Tab, { query = '', not, beside, level }: Wanted): { list: string[]; all: number } {
   const words = plain(query).split(/\s+/).filter(Boolean);
   const fits = (find: string): boolean => words.every((w) => find.includes(w));
-  /** A name that starts with what was typed comes first, then a last name that does, and then whoever has it somewhere. */
-  const starts = (find: string): number => (!words.length || find.startsWith(words[0]!) ? 0 : find.includes(` ${words[0]!}`) ? 200 : 400);
+  /** Names that start with every word that was typed come first, and of those a first name before a last name. Then whoever has one of them somewhere in the middle. */
+  const starts = (find: string): number => (words.length && !find.startsWith(words[0]!) ? 200 : 0) + 400 * words.filter((w) => !` ${find}`.includes(` ${w}`)).length;
   if (tab === 'club') {
     const list = [{ id: YOU, name: 'You' }, ...CLUB].filter((p) => p.id !== not && fits(plain(p.name)));
     return { list: list.map((p) => p.id), all: list.length };

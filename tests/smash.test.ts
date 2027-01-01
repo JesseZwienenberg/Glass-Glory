@@ -9,7 +9,7 @@ import { teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
-import { previewShot } from '../src/sim/preview.ts';
+import { perfectFlight, previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { BULLET, SPINS, allIdeasFor, SHOT_SPECS, legalShots, skillsOf, strokeOf, type Stroke } from '../src/sim/shots.ts';
 import type { Shot } from '../src/sim/types.ts';
@@ -172,9 +172,10 @@ describe('the list', () => {
       for (const climb of [0, 0.3, 1]) {
         expect(smashNote(v, climb).length).toBeLessThan(50);
         expect(smashSays(v, 1, climb).length).toBeLessThan(75);
-        for (const home of ['does', 'out', 'could'] as const) expect(smashSays(v, 1, climb, home).length).toBeLessThan(75);
+        for (const home of ['does', 'low', 'out', 'could'] as const) expect(smashSays(v, 1, climb, home).length).toBeLessThan(75);
         // One that comes home doesn't jump for the side as well.
         expect(smashNote(v, climb, 'does')).toBe('Hard enough to come back to your side');
+        expect(smashNote(v, climb, 'low')).toBe('It comes back to your side, but low');
       }
   });
 
@@ -228,6 +229,28 @@ test('says that a kick can also come home, to strong players close to the net wh
   expect(smashSays(KICK, 1, 0.2, 'could')).toContain('too little spin yet');
   expect(smashSays(KICK, 1, 1, 'does')).toContain('it flies home');
   expect(smashSays(KICK, 1, 1, 'out')).toContain('over the side fence');
+});
+
+test('warns about a hard one that comes home low enough for whoever runs in', () => {
+  const seen = { low: 0, does: 0, alone: 0 };
+  for (const { r, at } of smashes(0, 150, true))
+    for (const bar of [FLAT, KICK]) {
+      const [tx, ty] = smashTarget(r, at, FLAT);
+      const c = { ...withBar({ ...newChoice(), contact: at, shot: 'smash', risk: 'normal' }, bar), power: 1, tx, ty };
+      const home = homeOf(r, c);
+      const { backT, t, z, n } = perfectFlight(r, c);
+      if (backT === Infinity) {
+        expect(home === 'does' || home === 'low').toBe(false);
+        continue;
+      }
+      const low = z[t.subarray(0, n).findIndex((v) => v >= backT)]! < FINISH.over;
+      const runs = runnersOf(r).length > 0;
+      expect(home).toBe(low && runs ? 'low' : 'does');
+      seen[runs ? (low ? 'low' : 'does') : 'alone']++;
+    }
+  for (const n of Object.values(seen)) expect(n).toBeGreaterThan(3);
+  expect(smashSays(FLAT, 1, 0, 'low')).toContain('whoever runs in can reach it');
+  expect(smashSays(FLAT, 1, 0, 'low', true)).toContain('whoever runs in can reach it');
 });
 
 test('stands ready as the one that wins the point: home, out over the side where nobody runs in, or hard and flat', () => {
