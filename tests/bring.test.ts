@@ -60,7 +60,8 @@ describe('who brings the ball', () => {
       const b = pauseAfter(f)!.bring;
       const isOut = ({ x, z }: P3): boolean => Math.abs(x) > HALF_WIDTH || Math.abs(z) > HALF_LENGTH;
       if (isOut(ballOf(f, 1e6))) expect(liesAt(f)).toBe(null);
-      if (isOut(ballOf(f, f.over!.at + 1))) {
+      // One that is still out there by then can come back, when it has something to bounce back from.
+      if (isOut(ballOf(f, f.over!.at + 1)) && !f.strokes.at(-1)!.path.then) {
         expect(b).toBe(null);
         left++;
       }
