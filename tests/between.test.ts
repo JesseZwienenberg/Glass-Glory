@@ -87,6 +87,26 @@ describe('the walk after a point', () => {
     }
   });
 
+  test('takes two partners apart after their high five, and not through each other', () => {
+    const [a, b] = [step(), step()];
+    let [close, all] = [0, 0];
+    for (const { f, walk, five } of walks) {
+      if (f.next!.change) continue;
+      const pair = f.over!.winner * 2;
+      let least = Infinity;
+      for (let t = five.at + 0.3; t < five.at + 2; t += 1 / 30) {
+        walk.at(pair, t, a);
+        walk.at(pair + 1, t, b);
+        least = Math.min(least, Math.hypot(a.x - b.x, a.z - b.z));
+      }
+      all++;
+      // Nearer than this a racket touches the other one.
+      if (least < 0.78) close++;
+    }
+    expect(all).toBeGreaterThan(150);
+    expect(close / all).toBeLessThan(0.02);
+  });
+
   test('never goes through the fence, also when somebody was still running towards it', () => {
     const p = step();
     for (const { walk } of walks) for (const seat of SEATS) {
@@ -157,6 +177,22 @@ describe('from one point to the next', () => {
         place(g, seat, serve.at, spot);
         expect(Math.hypot(p.x - spot.x, p.z + spot.y)).toBeLessThan(0.1);
       });
+    }
+  });
+
+  test('whoever runs into the opening beside the net after the ball comes back in through it, and not through the fence', () => {
+    const [f, g] = pairs.find(([a]) => !a.next!.change)!;
+    const places = troupe.places(g);
+    const p = step();
+    for (const seat of SEATS) for (const side of [-1, 1]) for (const [x, z, vx] of [[3.8, 1.2, 2.6], [4.4, 0.8, 2], [4.2, 0.6, 3.5]] as const) {
+      const was = f.next!.places.map((q, i) => (i === seat ? { x: side * x, z: -z * looks(seat), vx: side * vx, vz: 0.8 * looks(seat) } : { x: q.x, z: -q.y, vx: 0, vz: 0 }));
+      const walk = walkTo(places, was, g);
+      const starts = walk.begins(seat);
+      for (let t = starts; t < walk.ends(seat); t += dt) {
+        walk.at(seat, t, p);
+        if (Math.abs(p.z) > 0.95) expect(Math.abs(p.x), `seat ${seat}, ${t - starts} s after they were at ${side * x}`).toBeLessThan(HALF_WIDTH - 0.3);
+        expect(Math.hypot(p.vx, p.vz)).toBeLessThan(FETCHES + 0.3);
+      }
     }
   });
 

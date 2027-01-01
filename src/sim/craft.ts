@@ -161,6 +161,11 @@ export const Rules = {
   Eager: 64,
   /** A ball that is very low over the net clips the tape: it hops on another way than it was hit, or it drops down on either side, and nobody knows that before it does. See `TAPE`. */
   Tape: 65,
+  /**
+   * A ball that has lost its pace gives nothing back, so a hard drive or bajada is only as hard as the arm makes it: a lot less on the backhand, and least of all on a backhand at the height of the chest.
+   * See `UNAIDED`.
+   */
+  Unaided: 66,
   /** A fast ball that clips the tape goes on nearly as fast and hardly hops up, and whoever has to hit any ball that went another way soon after that is not set for it yet. See `TAPE.fast` and `Contact.shaken`. */
   Skips: 70,
 } as const;
