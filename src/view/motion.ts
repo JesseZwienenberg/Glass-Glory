@@ -78,6 +78,8 @@ export const CARRIED: Record<Exclude<Carries, 'hangs'>, readonly [typeof READY, 
 };
 /** The racket goes up to the people. */
 export const RAISED: typeof READY = { r: [-0.36, 1.78, 0.14], d: [-0.12, 1, 0.12], l: [0.28, 0.9, 0.1], twist: 0, pitch: -0.05, low: 0.01 };
+/** Sorry, that was luck: both hands up beside the head, for the other pair to see, and the racket straight up. */
+export const SORRY: typeof READY = { r: [-0.4, 1.36, 0.26], d: [-0.2, 0.97, 0.08], l: [0.38, 1.47, 0.27], twist: 0, pitch: 0.03, low: 0.02, elbow: [-0.55, -0.8, -0.2], bow: [0.55, -0.8, -0.2] };
 /** Beaten. */
 export const SLUMP: typeof READY = { r: [-0.26, 0.82, 0.16], d: [-0.1, -0.9, 0.35], l: [0.2, 0.95, 0.06], twist: 0, pitch: 0.34, low: 0.03 };
 
@@ -501,9 +503,9 @@ export interface Cue {
   them: P2;
   /**
    * The high five after a point that they won: from when, when and where the hands meet, which way they turn for it, and the eyes of their partner. `glad` is there
-   * when they know it before that, with how much of a fist they make then. `first` holds up a hand and the other one slaps it, and `same`: both use their left hand, or both their right.
+   * when they know it before that, with how much of a fist they make then. `sorry`: first they hold up their hands to the other pair, between these moments. `first` holds up a hand and the other one slaps it, and `same`: both use their left hand, or both their right.
    */
-  five?: { from: number; at: number; hands: P3; turn: number; mate: P3; first?: boolean; same?: boolean; glad?: number; fist?: number } | null;
+  five?: { from: number; at: number; hands: P3; turn: number; mate: P3; first?: boolean; same?: boolean; glad?: number; fist?: number; sorry?: { from: number; to: number } | null } | null;
   /** A ball that comes by and that somebody else will play, or nobody: where it is nearest, and from 0 to 1 how much they try for it. */
   grab?: { at: P3; much: number } | null;
   /** They walk from one place to another between two points: then they look where they go. */
@@ -1028,6 +1030,8 @@ export class Puppet {
     const ball = to(c.ball);
     this.ahead = far > CLOSE && Math.abs(ball) < (this.ahead ? 1.4 : 1.1);
     const five = c.five && c.t > (c.five.glad ?? c.five.from) && c.t < c.five.at + TOGETHER ? c.five : null;
+    /** They face whoever they say sorry to. */
+    const sorry = five?.sorry && c.t < five.sorry.to - TO_MATE ? five.sorry : null;
     /** Which way they run, and how fast. In a recording somebody turns before they are up to speed. */
     const soonTo = this.flowing > 0.5 && c.path ? c.path(SETS_OFF) : null;
     const [toX, toZ] = soonTo ? [(c.vx + soonTo.x / SETS_OFF) / 2, (c.vz + soonTo.z / SETS_OFF) / 2] : [c.vx, c.vz];
@@ -1062,6 +1066,7 @@ export class Puppet {
     else if (high !== null) this.want = high;
     else if (along !== null) this.want = along + serving;
     else if (swing) this.want = swing.yaw ?? 0;
+    else if (sorry) this.want = clamp(to(c.them), -OPEN, OPEN);
     else if (five) {
       const way = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
       // Whoever still runs the other way when they know that they have won turns to their partner at once, and not all the way around.
@@ -1153,7 +1158,7 @@ export class Puppet {
     this.round += (v * dt) / this.stride;
     const gap = this.phase - this.round;
     this.round += (gap - Math.round(gap)) * (this.fresh ? 1 : 1 - Math.exp(-10 * dt));
-    const eyes = five ? five.mate : c.does?.eyes ? c.does.eyes : c.strolls ? { x: c.x + c.vx * 9, y: 1.2, z: c.z + c.vz * 9 } : swing || c.keen || this.ahead ? c.ball : { ...c.them, y: 1.3 };
+    const eyes = sorry ? { ...c.them, y: 1.6 } : five ? five.mate : c.does?.eyes ? c.does.eyes : c.strolls ? { x: c.x + c.vx * 9, y: 1.2, z: c.z + c.vz * 9 } : swing || c.keen || this.ahead ? c.ball : { ...c.them, y: 1.3 };
     const off = Math.hypot(eyes.x - c.x, eyes.z - c.z);
     const look = wrap(to(eyes) - this.turn);
     // A neck turns from where the shoulders are.
@@ -1290,6 +1295,8 @@ const CLOSE = 0.8;
 const OPEN = 0.5;
 /** Seconds that two partners stay with each other after their hands have met. */
 export const TOGETHER = 0.4;
+/** Seconds before their hands are down in which whoever said sorry turns to their partner. */
+const TO_MATE = 0.3;
 /** From how far aside, in radians, a way doesn't lead to their partner. */
 const ELSEWHERE = 1.2;
 /** How much less than that they turn for a few small steps. */

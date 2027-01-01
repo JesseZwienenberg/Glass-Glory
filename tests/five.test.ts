@@ -111,7 +111,8 @@ describe('a high five', () => {
   });
 
   test('is in front of the face after a ball they won, and at the chest after a gift', () => {
-    const [won, gifts] = [films.filter((f) => !given(f)), films.filter(given)];
+    // After a ball off the tape that they say sorry for it is the short slap too: see `sorry.test.ts`.
+    const [won, gifts] = [films.filter((f) => !given(f) && !fiveOf(f)!.sorry), films.filter(given)];
     expect(won.length).toBeGreaterThan(1);
     // Only one point in four ends with a miss since `Rules.Kept`.
     expect(gifts.length).toBeGreaterThan(0);
