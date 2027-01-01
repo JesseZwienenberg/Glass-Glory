@@ -761,17 +761,18 @@ So it is luck now and then, and no way to play. In `Rules.Tape` alone a fast one
 - **The computer players know it beforehand** (`reply.ts`): `over` is the chance that a ball leaves and that nobody fetches it. A sloppy swing makes it smaller (`HAZE`, `SLOPPY`), and in `policy.ts` it counts twice, once more from a half up, because a sure por tres is worth more than two doubtful ones. `estimateIn` counts with the fence and the gate.
 - Points from before `Rules.Outside` end when the ball leaves the court, as they did (`Physics.outside`), and in those from before `Rules.Guard` nobody waits at the net (`Physics.guards`).
 
-What that does, in 100 (22,000 points at level 0 and 9,000 at the others, the same points with and without it):
+What that does, in 100 (18,000 points at level 0 and 9,000 at the others, by `Rules.Everywhere` and with this):
 
 | | Level 0, before | Now | Level 1, before | Now | Level 3, before | Now |
 | --- | --- | --- | --- | --- | --- | --- |
-| Smashes that leave the court, in 100 points | 21.0 | 17.6 | 21.0 | 18.5 | 10.6 | 9.8 |
-| Of those: fetched | 34 | 44 | 31 | 42 | 36 | 43 |
-| Of those: the smasher wins the point | 85 | 80 | 86 | 82 | 91 | 86 |
-| All smashes: the smasher wins the point | 74.7 | 73.2 | 71.8 | 70.4 | 64.9 | 63.9 |
-| Strokes in a rally | 8.31 | 8.40 | 8.37 | 8.46 | 8.14 | 8.14 |
+| Smashes that leave the court, in 100 points | 28.2 | 24.9 | 26.2 | 24.1 | 13.9 | 13.2 |
+| Of those: fetched | 30 | 36 | 26 | 34 | 31 | 38 |
+| Of those: the smasher wins the point | 87 | 83 | 90 | 85 | 90 | 85 |
+| Balls hit from outside, in 100 points | 5.8 | 6.9 | 4.1 | 5.9 | 2.3 | 3.2 |
+| All smashes: the smasher wins the point | 76.1 | 74.9 | 75.8 | 74.3 | 66.8 | 66.4 |
+| Strokes in a rally | 9.3 | 9.4 | 9.3 | 9.4 | 9.4 | 9.5 |
 
-Fewer smashes leave the court because the computer players know that more of them come back (`reply.ts` counts with the same legs). With 8 in 100 faster it was 38 fetched, with 20 in 100 it was 48, and then a smash wins 2 to 3 points in 100 less.
+Fewer smashes leave the court because the computer players know that more of them come back (`reply.ts` counts with the same legs). Before the faster flat smashes it was 34 fetched, 38 with 8 in 100 faster, 44 with this and 48 with 20 in 100, and then a smash won 2 to 3 points in 100 less.
 
 **The volley** is one stroke with a dial from a drop (-1) through a block (-0.5) to full (1), see `PUNCH`. `block` still exists, and so does a `drop` out of the air, for points that were played before; nobody can choose them any more. A choice without `spin` is one from before there was a dial, and `plainStroke` plays it exactly as it went (with side spin that followed the target instead of the arm), so old matches keep their rallies. **Always give `spin`.**
 
@@ -953,7 +954,7 @@ After a change to physics, movement, shots or formation: `npm run train` and `np
 | What one attribute is worth | `SLOPES` in `shots.ts` |
 | What spin is worth | `SPINS` in `shots.ts`: `cost` and `soak` for what it asks, `HEAVY` for what it does to their answer. Best at the usual amount on average, and at the ends of the dial in some positions |
 | What a risky shot costs | `DIALS` and `dear` in `shots.ts`, and `CRAFT.nerve` for how much less a better player pays. Then the last rows of "One-trick players" (`-- --only=habits`): one way of playing a ball that wins by itself shows up there, and nowhere else |
-| How often a ball that left over the side is fetched | How fast they run out there (`OUT_THERE` in `movement.ts`: 4 in 100 faster is about 3 more of 100 fetched). How long after the glass they set off (`DOUBTS` in `physics.ts`: 0.1 second more or less moves 7 of 100 kicks by hand between gone and fetched), how soon they can start (`readDelay`) and the free floor in `court.ts`; `STRANGE` and `ON_THE_RUN` in `shots.ts` for what comes of it. Count with `os.ts` from the outside checks |
+| How often a ball that left over the side is fetched | How fast they run out there (`OUT_THERE` in `movement.ts`: 4 in 100 faster is 2 to 3 more of 100 fetched). How long after the glass they set off (`DOUBTS` in `physics.ts`: 0.1 second more or less moves 7 of 100 kicks by hand between gone and fetched), how soon they can start (`readDelay`) and the free floor in `court.ts`; `STRANGE` and `ON_THE_RUN` in `shots.ts` for what comes of it. Count with `os.ts` from the outside checks |
 | How often somebody shows off with a ball between the legs, and what comes of it | `DARES` in `policy.ts`, `LEGS` in `contact.ts` for which balls it is there, and the line `tweener` in `shots.ts`. Count with `legs.ts`, compare on the same ball with `same.ts` (both in `match/between-legs`) |
 | What the others do with a smash that flies back over the net | `WONDER` in `movement.ts` for how often they get there (0.1 second moves about 10 of 100 such points), `PRACTICE` for how much sooner the best do than the rest, `LEAP` and `HOOK` in `contact.ts` for which balls, the lines `tapout`, `touch` and `hook` in `shots.ts` for what they are worth. Compare on the same ball with `catch.ts` (`net-catch/checks`), and run `f.sh` from the outside checks: other smashes should win what they did |
 | How far the side fence throws a ball off, and what that is worth | `WIRE` in `physics.ts` (`tilt` for all balls, `spun` for the ones with much spin, `keeps` for how far they come off it) and `DEAD` for how often one drops; `STRAY` in `contact.ts` for how hard that is to play. After `spun` or `tilt`: `FROM` in `src/match/wire.ts` for the arrows. `fence.ts` from the levels checks says what the wire does to every shot, `rv.ts` compares a rulo on the same ball |
