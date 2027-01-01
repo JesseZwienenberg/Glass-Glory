@@ -63,6 +63,8 @@ export interface Decision {
   fenced: boolean;
   /** What is wrong with it that the ring doesn't show, or why it is slower than the swing, or an empty string. */
   warning: string;
+  /** That it says that one of them has run out of the court for it already: that goes before what there is to learn. */
+  ranOut: boolean;
   /** What the side fence may do with it, or an empty string. */
   fence: string;
   /** Whether it may come up higher over the net than I mean it, and why, or an empty string. */
@@ -840,7 +842,7 @@ export class Play {
       this.director.marks = { stand: null, going: null };
       this.power.value = powerOf(choice);
       this.spin.value = dialOf(choice);
-      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : buttonOf(choice.shot), later: [], flies: false, choice, chance: 0, fenced: false, warning: '', fence: '', high: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
+      this.decision.value = { ways, picked: false, safe: this.quiz || mine || start !== startChoice || !isSafe(r, choice) ? null : buttonOf(choice.shot), later: [], flies: false, choice, chance: 0, fenced: false, warning: '', ranOut: false, fence: '', high: '', speed: 0, height: 0, up: { at: 'bounce', z: 0 }, foresee: null, signs: [], advice: this.advice };
       this.phase.value = 'shot';
       this.telling = null;
       // Why there is nothing to choose goes before what there is to learn.
@@ -950,7 +952,9 @@ export class Play {
     const { flight } = p;
     // Whatever goes up from there is easy for the others, so that is not the news.
     const stretched = start.lunge > 0 ? hurrySays(r, choice) : '';
-    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, warning: intoNet(start, choice.shot) && take ? waitsText(this.names.names[take.seat]!) : choice.shot === 'tapout' && take && isOutside(r.later[take.seat]?.tx ?? 0) ? outThereText(this.names.names[take.seat]!) : stretched || (danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : hurrySays(r, choice) || slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? weakSays(choice, p))), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p, !this.quiz), high: heightSays(start, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
+    /** One of them is out there for this tap already. */
+    const ranOut = choice.shot === 'tapout' && !!take && isOutside(r.later[take.seat]?.tx ?? 0);
+    this.decision.value = { ...d, choice, chance: p.chanceIn, fenced: p.fence >= UNSEEN, ranOut, warning: intoNet(start, choice.shot) && take ? waitsText(this.names.names[take.seat]!) : ranOut ? outThereText(this.names.names[take!.seat]!) : stretched || (danger ? `${this.names.names[take!.seat]} gets this one out of the air, at ease.` : hurrySays(r, choice) || slowSays(r, choice, p) || (LOW.find(([from]) => p.net >= from)?.[1] ?? weakSays(choice, p))), fence: choice.shot === 'tapout' ? (flight.leftT < Infinity ? TAP_TEXT.out : TAP_TEXT.stays) : fenceSays(r, choice, p, !this.quiz), high: heightSays(start, p), speed: p.speed, height: Math.max(...flight.z.subarray(0, flight.n)), up: riseOf(flight), foresee: light && dialsOn(choice.shot) ? remark(r, choice, take) : null, signs: signsAtWork(r, choice) };
     this.showTags(choice, p);
   }
   private asked = '';

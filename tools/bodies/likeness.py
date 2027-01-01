@@ -256,6 +256,16 @@ def bite(part, eyes, wide=1.0, down=0.0):
     return whole, light, rows
 
 
+def grin(part, eyes, wide, out, up, down):
+    """A smile as on the photos: how much further the corners of the mouth go out, the upper lip up and the lower lip down, for whoever is as happy as can be."""
+    x, y, z = (part.pos - eyes).T
+    col, row = (part.uv * [wide, 1]).T * HEAD
+    skin = (part.fade < 200) & (z > -0.6) & (np.abs(col - 512) < 130) & (row < 520) & (row > 330)
+    middle_ = smooth01((0.3 - np.abs(x)) / 0.16)
+    part.moods[:, 1] += skin * middle_ * np.where(row < SEAM, up * smooth01((row - 366) / 24), -down * smooth01((470 - row) / 32))
+    part.moods[:, 0] += skin * np.sign(x) * out * np.exp(-(((np.abs(x) - 0.28) / 0.13) ** 2) - ((y + 0.74) / 0.17) ** 2)
+
+
 def closed(new, tri, uv, past):
     """Lips that touch along one smooth line, from corner to corner: the edges of both go there, and `past` each other."""
     new = new.copy()
@@ -741,6 +751,8 @@ def main(library, folder, names):
             bump_[:, :HEAD // 2] = (bump_[:, :HEAD // 2] * (1 - k) + np.array([128, 128, 255]) * k).round().astype(np.uint8)
         if one.get('round'):
             part = rounded(part, eyes, one['round'])
+        if one.get('grin'):
+            grin(part, eyes, wide, *one['grin'])
         bitten = None
         if one.get('teeth'):
             part, bitten, rows = bite(part, eyes, wide, one.get('bite', 0))

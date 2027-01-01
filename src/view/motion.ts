@@ -1099,7 +1099,8 @@ export class Puppet {
       const now = wrap(this.turn);
       let by = wrap(ball - now);
       // One that is right behind them they look for on the side where it will come from.
-      if (c.comes && Math.abs(ball) > BEHIND && Math.abs(comes) > BEHIND && Math.abs(now) < TURNED) {
+      // In a sprint they turn to where they run, the short way: the long one took half a second in which they ran backwards.
+      if (c.comes && Math.abs(ball) > BEHIND && Math.abs(comes) > BEHIND && Math.abs(now) < TURNED && !((c.runs ?? 0) > 0.5 && goes > SPRINTS)) {
         by = clamp(comes - now, -AROUND, AROUND);
         around = Math.sign(by);
       }
@@ -1333,6 +1334,8 @@ const SIDES = 2.6;
 /** How far the chest opens up to what somebody looks at, for a head that is turned so far: that is how people look over their shoulder. */
 const opens = (head: number): number => clamp(head * 0.35, -0.45, 0.45) + Math.sign(head) * clamp((Math.abs(head) - NECK) * 0.8, 0, 0.44);
 const SPINS_AT = 11;
+/** From this speed on a run of their own to a ball is a sprint, in metres per second. */
+const SPRINTS = 3.5;
 /** How much of that is left right after a dive. */
 const RISES = 0.35;
 /** Whoever ran out for a ball and is there early turns to it more calmly, for as long as that leaves them so many seconds before the hit. */
