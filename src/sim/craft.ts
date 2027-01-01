@@ -166,8 +166,12 @@ export const Rules = {
    * See `UNAIDED`.
    */
   Unaided: 66,
+  /** Whoever is about to smash hardly ever overlooks it when both of the others run to the net, and then plays the ball behind them more often: see `EYES` and `FAKE`. */
+  Fakes: 67,
+  /** One of the pair always runs in for a smash that they see coming, also for one from further back, and as soon as they see it. Hardly ever both. See `RUSH`. */
+  Rushes: 68,
   /** An overhead that is no real chance to score is one to keep the net with, and most of all a víbora across the court: see `CROSS`. */
-  Crossed: 67,
+  Crossed: 69,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Crossed;
