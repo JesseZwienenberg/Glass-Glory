@@ -1,9 +1,10 @@
 import { useState } from 'preact/hooks';
 import { goCareer, goCreate, goSlots, slots } from '../app/career.ts';
 import { book } from '../app/book.ts';
+import { shownIn } from '../app/people.ts';
 import { watchMatch } from '../app/exhibition.ts';
 import { goPuzzles, today } from '../app/puzzles.ts';
-import { giveUp, goSheet, notice, resume, saved, settingsOpen, stuck } from '../app/state.ts';
+import { giveUp, goSheet, notice, resume, saved, seatsOf, settingsOpen, stuck } from '../app/state.ts';
 import { unsaved } from '../app/store.ts';
 import { canInstall, install } from '../app/update.ts';
 import { scoreText } from '../sim/score.ts';
@@ -60,7 +61,7 @@ export function Home() {
           {m && (
             <button type="button" class="quiet" onClick={resume}>
               {over ? 'Last friendly' : 'Go on with the friendly'}
-              <small>{m.title}, <span class="nowrap">{now}</span></small>
+              <small>{shownIn(m.title, seatsOf(m.save.setup))}, <span class="nowrap">{now}</span></small>
             </button>
           )}
           {/* A running match is only replaced after a second tap. */}

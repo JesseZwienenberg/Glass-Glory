@@ -944,5 +944,6 @@ One line each: what was chosen, and why.
 
 - **Somebody from a group plays at their own level in a friendly**, and the regulars of the club still at the one that was chosen: a person with a rating who adapts to me would not be that person.
 - **Careers and matches only store a first name and a letter of people Jesse knows.** The full name is looked up when it is drawn, so logging out takes it off every screen and no file ever holds it.
-- **The random players also fill up a level when they are switched off**: otherwise a level could have nobody to play against.
+- **The regulars of the club fill up a level that has too few people, and not the random players**: first it was the random ones, also when they were switched off, and then the switch did nothing in a friendly. The regulars play at any level.
+- **Two people with the same first name and letter get their rating behind it**, and not a second letter: one letter is what Jesse chose to show.
 - **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".
