@@ -5,6 +5,7 @@ import { batch, signal } from '@preact/signals';
 import { teamOf } from '../sim/court.ts';
 import { hashText } from '../sim/rng.ts';
 import type { MatchSetup } from '../sim/match.ts';
+import type { Format } from '../sim/score.ts';
 import type { Trait } from '../sim/traits.ts';
 import type { SimPlayer, Tactic } from '../sim/types.ts';
 import { PARTNER, RIVALS, TRIAL_PAIR, bodyOf, dress, meAs, type Body, type Person, type Rivals } from '../data/cast.ts';
@@ -139,8 +140,9 @@ export const onSheet = (): OnCourt[] =>
 export function askOdds(): void {
   const { rivals, mate, changed } = pick.value;
   const level = friendlyLevel();
-  const setup = friendly(rivalsOf(rivals), myTraits(), 'balanced', hashText(rivals), level, changed, mateOf(mate));
-  void workOut([rivals, mate, level, ...seatsOf(setup).map((p) => p.traits)].join(' '), setup);
+  const { scoring } = settings.value;
+  const setup = friendly(rivalsOf(rivals), myTraits(), 'balanced', hashText(rivals), level, changed, mateOf(mate), scoring);
+  void workOut([rivals, mate, level, scoring.deuce, scoring.third, ...seatsOf(setup).map((p) => p.traits)].join(' '), setup);
 }
 
 /** Me, in what I chose or in the kit of my team. My name is on the shirt, if I have one. */
@@ -272,7 +274,7 @@ function study(f: MatchFile, key: number): void {
 
 export function newMatch(): void {
   const { rivals, mate, tactic, changed } = pick.value;
-  const f = fresh(rivals, myTraits(), tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, friendlyLevel(), changed, mateOf(mate));
+  const f = fresh(rivals, myTraits(), tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, friendlyLevel(), changed, mateOf(mate), settings.value.scoring);
   begin(schooled() ? f : { ...f, guided: true });
 }
 
@@ -303,9 +305,9 @@ export function begin(f: MatchFile, owner: Host | null = null): void {
   else lead(f);
 }
 
-export const fresh = (rivals: string, mine: readonly Trait[], tactic: Tactic, seed: number, level = USUAL, changed: Changes = {}, mate: Person = PARTNER): MatchFile => ({
+export const fresh = (rivals: string, mine: readonly Trait[], tactic: Tactic, seed: number, level = USUAL, changed: Changes = {}, mate: Person = PARTNER, format?: Format): MatchFile => ({
   title: (titleToKeep(rivals) ?? RIVALS[0]!.title) + (level === USUAL ? '' : `, level ${level}`), ...(level === USUAL ? {} : { level }),
-  save: newSave(friendly(rivalsOf(rivals), mine, tactic, seed, level, changed, mate), ME), judgements: [],
+  save: newSave(friendly(rivalsOf(rivals), mine, tactic, seed, level, changed, mate, format), ME), judgements: [],
 });
 
 export const saved = signal<MatchFile | null>(null);

@@ -26,8 +26,20 @@ while (!m.over) {
 
 - `m.score`, `m.winChance` (team 0, exact from the score), `m.save()` between points, `new Match(setup, state)` to pick it up again.
 - To leave in the middle of a rally, keep `m.save()` from before the point and the list of choices since. Replaying them gives the same rally.
-- Key points follow the formula in the spec, with two additions: `KEY_POINT_RESERVE` of the 15 are kept for the super tiebreak, and a point in which `me` never hit the ball is given back.
+- Key points follow the formula in the spec, with three additions: `KEY_POINT_RESERVE` of the 15 are kept until one set all, a whole third set brings `THIRD_SET_KEY_POINTS` of its own (`keyPointCap`), and a point in which `me` never hit the ball is given back.
 - `autoMatch(setup)` plays a whole match with the AI.
+
+### Scoring
+
+`MatchSetup.format` says what can be chosen about the scoring (Jesse, 1 January 2027), and the score carries it along (`Score.format`), so everything that reads a score knows it. **A score without one is from before there was a choice** and means a golden point and a super tiebreak (`FIRST_FORMAT`): running matches, puzzles and old match days stay what they were. The game starts every match with what the settings say, `USUAL_FORMAT` unless something else was chosen.
+
+- `deuce`: `golden` is one point at 40-40. `star` is the rule of the FIP since 2026: advantage is played at most twice, and the third deuce is one point that decides. `advantage` goes on until somebody is two points ahead. At a golden point and a star point the receivers choose the side (the better returner takes it), as in the official rules.
+- `third`: `set` is another set with a tiebreak at 6-6, `super` a super tiebreak to 10.
+- **Points keep counting at deuce**: 3-3, 4-4 and 5-5 are all 40-40. Don't compare them with 3 yourself: `deciderOf` (golden or star point), `deuceOf` (which deuce), `advantageOf` and `pointsText` say what it is, and `addPoint` on a copy whether a point wins the game.
+- A set that is kept somewhere says by itself what it was: `wasSuper` (nobody gets to ten games). `gamesOf` counts a super tiebreak as one game and a third set as all of its games, for the rating, the table and the margin.
+- `MatchModel` is exact for every format. The better pair wins more often in a longer match: somebody who wins 53 points in 100 wins 73 matches in 100 with the old scoring and 78 with the new one.
+
+Measured at even strength with points from a die: a match is 158 points long on average (123 with the old scoring), 11 key points when it ends in two sets, as before, and 18 when there is a third (14 with a super tiebreak). Legs are half as tired again after a third set (0.37 at level 0, and 0.25 after a super tiebreak).
 
 ## One rally
 
