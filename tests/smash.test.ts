@@ -226,7 +226,7 @@ test('says that a kick can also come home, to strong players close to the net wh
   expect(share(5, 1.5, 9)).toBeLessThan(0.05);
   expect(smashSays(KICK, 1, 1, 'could')).toContain('home hard through the middle');
   expect(smashSays(KICK, 1, 0.2, 'could')).toContain('too little spin yet');
-  expect(smashSays(KICK, 1, 1, 'does')).toContain('It flies home');
+  expect(smashSays(KICK, 1, 1, 'does')).toContain('it flies home');
   expect(smashSays(KICK, 1, 1, 'out')).toContain('over the side fence');
 });
 
