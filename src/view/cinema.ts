@@ -10,6 +10,7 @@ import { ballAt, place, type Film, type Stroke } from '../match/film.ts';
 import type { Moment } from '../match/replay.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Shot } from './camera.ts';
+import { fiveOf } from './five.ts';
 import { clamp, looks, mix, smooth, toScene, type P2, type P3 } from './space.ts';
 import { standsAt } from './troupe.ts';
 
@@ -296,6 +297,13 @@ export type Plain = Pick<Scene, 'from' | 'to'> & { shoot: null; of?: Moment };
 const LEAD = 0.5;
 const TAIL = 1;
 const SHORT = 0.7;
+/** The same after the hands have met in the high five, or it would stop with both hands up; unless that is longer than this after the ball is dead. */
+const CLAPS = 0.6;
+const WAITS = 2.6;
+const endOf = (film: Film): number => {
+  const [over, clap] = [film.over!.at, fiveOf(film)!.at + CLAPS];
+  return clap > over + WAITS ? over + TAIL : Math.max(over + TAIL, clap);
+};
 
 /** Seconds of film before and after such a moment. From an ordinary camera it takes longer to see what is going on. */
 const MORE = [1.6, 0.6] as const;
@@ -315,7 +323,7 @@ export function widened(film: Film, scenes: readonly Scene[]): (Scene | Plain)[]
 /** A point once more, for whoever asked for it: from this stroke on as it was, and the moments in it from close by. Time only goes on. */
 export function rerun(film: Film, moments: readonly Moment[], from: number, aspect: number, still = false): (Scene | Plain)[] {
   const out: (Scene | Plain)[] = [];
-  const end = film.over!.at + TAIL;
+  const end = endOf(film);
   let t = from ? film.strokes[from]!.at - LEAD : 0;
   for (const s of scenesOf(film, moments, aspect, still)) {
     if (s.from - t > SHORT) out.push({ from: t, to: s.from, shoot: null });

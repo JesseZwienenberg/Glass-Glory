@@ -211,7 +211,7 @@ describe('the list from outside', () => {
   test('only holds what we know how to use', () => {
     const ok = { id: 'own-a', first: ' Testa ', rating: 12, group: 'pros', evil: 1, side: 'up', traits: ['wall', 'aggressive', 'nonsense'], stats: { lob: 400, nothing: 3, smash: 'x' }, body: { height: 40, face: 'nobody', skin: 'url(x)', manner: 'constructor', shirt: '#fff' } };
     expect(readPeople([ok, { ...ok, first: 'Second' }, null, 4, 'x', { id: 'me', first: 'A', rating: 3 }, { id: 'own-a|b', first: 'A', rating: 3 }, { id: 'pro-a', first: 'A', rating: 3 }, { id: 'own-b', first: '', rating: 3 }, { id: 'own-c', first: 'A', rating: NaN }])).toEqual([
-      { id: 'own-a', group: 'own', first: 'Testa', last: '', rating: 9, traits: ['aggressive'], stats: { lob: 100 }, body: { height: 2.2 } },
+      { id: 'own-a', group: 'own', first: 'Testa', last: '', rating: 9, traits: ['wall'], stats: { lob: 100 }, body: { height: 2.2 } },
     ]);
     for (const bad of [null, undefined, {}, 'x', 3]) expect(readPeople(bad)).toEqual([]);
   });

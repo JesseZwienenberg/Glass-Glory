@@ -6,7 +6,7 @@ import { FIRST_NAMES } from '../../career/content/names.ts';
 import type { NewPlayer } from '../../career/types.ts';
 import { bodyFrom, complete, type Looks } from '../../data/looks.ts';
 import { shown } from '../../data/stats.ts';
-import { MY_TRAITS, TRAIT_TEXT, traitNames } from '../../data/traits.ts';
+import { MY_TRAITS, TRAIT_TEXT, traitNames, traitsChosen } from '../../data/traits.ts';
 import { MOST_TRAITS, type Trait } from '../../sim/traits.ts';
 import { ATTRIBUTES, type Attribute, type Attributes, type Side } from '../../sim/types.ts';
 import { TraitChoice } from '../Players.tsx';
@@ -85,7 +85,7 @@ export function Create() {
           <div>
             <span class="label">What are you known for?</span>
             <strong>{traitNames(traits)}</strong>
-            <small>{traits.length ? traits.map((t) => TRAIT_TEXT[t].line).join(' ') : 'A bit of everything.'}</small>
+            <small>{traits.length > 3 ? 'Tap to see what they do.' : traits.length ? traits.map((t) => TRAIT_TEXT[t].line).join(' ') : 'A bit of everything.'}</small>
           </div>
           <Next />
         </button>
@@ -111,7 +111,7 @@ export function Create() {
         </div>
       </div>
       {choosing && (
-        <Slip title="What are you known for?" close={() => setChoosing(false)} base={<button type="button" class="play" onClick={() => setChoosing(false)}>{traitNames(traits)}</button>}>
+        <Slip title="What are you known for?" close={() => setChoosing(false)} base={<button type="button" class="play" onClick={() => setChoosing(false)}>{traitsChosen(traits)}</button>}>
           <p class="note">At most {MOST_TRAITS}, for your whole career. They change your shots and your legs: where you stand and what you play stays up to you.</p>
           <TraitChoice has={traits} from={MY_TRAITS} set={known} />
         </Slip>

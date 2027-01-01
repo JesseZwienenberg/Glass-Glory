@@ -71,6 +71,9 @@ describe('a point that is clearly over before the ball is dead', () => {
     for (const f of out) {
       expect(f.over!.reason).toBe('out');
       expect(past(f)).toBeGreaterThan(1.9);
+      // One that is nearly on the floor at the glass doesn't look out to anybody.
+      const { path } = f.strokes.at(-1)!;
+      expect(ballOn(path, path.dead - 0.02)[3]).toBeGreaterThan(0.95);
     }
     const close = all.filter((f) => f.over!.reason === 'out' && past(f) < 1.9);
     expect(close.length).toBeGreaterThan(50);

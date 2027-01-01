@@ -20,6 +20,7 @@ describe('a high five', () => {
   while (films.length < 14 && !session.over) {
     session.begin();
     while (stepOn(session));
+    session.settle();
     if (session.film) films.push(session.film);
     session.finish();
   }
@@ -118,5 +119,50 @@ describe('a high five', () => {
     }
     // One of them is there a little sooner.
     expect(clapAt(-0.4, true).much).toBeGreaterThan(clapAt(-0.4, false).much + 0.2);
+  });
+
+  test('keeps the rackets out of the own leg, and off the partner when they walk away from each other', () => {
+    // The face of a racket, seen from the hand.
+    const face = [0.16, 0.22, 0.28, 0.34, 0.4].flatMap((y) => [-0.12, -0.06, 0, 0.06, 0.12].map((x) => [x, y] as const));
+    const [p, a, b] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const line = new THREE.Line3(a, b);
+    const on = new THREE.Vector3();
+    let [seen, inLeg, touched, times] = [0, 0, 0, 0];
+    for (const lefts of [[false, false, false, false], [false, true, true, false]]) {
+      const troupe = new Troupe();
+      troupe.cast([0, 1, 2, 3].map((i) => dress('abcd'[i]!, bodyOf('abcd'[i]!), i < 2)), lefts, () => ({ group: new THREE.Group(), leave: () => {} }));
+      for (const film of films.filter((f) => f.next && !f.next.change)) {
+        const f = { ...film, left: lefts };
+        const { at } = fiveOf(f)!;
+        let hits = 0;
+        for (let k = -90; k <= 80; k++) {
+          const [, x, y, z] = ballAt(f, at + k / 60);
+          troupe.update(f, at + k / 60, 1 / 60, toScene(x, y, z));
+          if (k < -20) continue;
+          const pair = [0, 1].map((i) => troupe.actors[f.over!.winner * 2 + i]!.figure);
+          /** How deep the racket of `mine` is in something of `whose`, in metres. */
+          const deep = (mine: number, whose: number, from: number, to: number, thick: number): number => {
+            const { bones } = pair[whose]!;
+            a.setFromMatrixPosition(bones[from]!.matrixWorld);
+            b.setFromMatrixPosition(bones[to]!.matrixWorld);
+            return Math.max(...face.map(([x, y]) => {
+              p.set(x, y, 0).applyMatrix4(pair[mine]!.bones[B.racket]!.matrixWorld);
+              return thick - line.closestPointToPoint(p, true, on).distanceTo(p);
+            }));
+          };
+          for (const i of [0, 1]) {
+            seen++;
+            if (Math.max(deep(i, i, B.thighL, B.shinL, 0.07), deep(i, i, B.thighR, B.shinR, 0.07)) > 0.01) inLeg++;
+            if (Math.max(deep(i, 1 - i, B.thighL, B.shinL, 0.07), deep(i, 1 - i, B.thighR, B.shinR, 0.07), deep(i, 1 - i, B.pelvis, B.chest, 0.11)) > 0.02) hits++;
+          }
+        }
+        times++;
+        if (hits > 0) touched++;
+      }
+    }
+    // The racket hangs beside the leg, and not in it.
+    expect(times).toBeGreaterThan(15);
+    expect(inLeg / seen).toBeLessThan(0.01);
+    expect(touched / times).toBeLessThan(0.08);
   });
 });

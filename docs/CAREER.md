@@ -110,7 +110,7 @@ signFeel(sign, me);                // what it brings and costs in your own hands
 
 ## How it works
 
-- **Everybody has traits** (`docs/ENGINE.md`, "Traits"). I choose up to three of mine when I make my player, only from those that change my shots and my legs, and keep them. The rivals of the story have theirs in `src/content/rivals.ts`, and everybody else gets them from their id. What an opponent is known for is a secret until you have seen enough of them (`KNOWS_STYLE` in `src/team/scouting.ts`): until then the estimates count with somebody who isn't known for anything. `style` still says which kind of player somebody is, for the plans that captains like, the kind of racket and the bots.
+- **Everybody has traits** (`docs/ENGINE.md`, "Traits"). I choose up to six of mine when I make my player, only from those that change my shots and my legs, and keep them. The rivals of the story have theirs in `src/content/rivals.ts`, and everybody else gets them from their id. What an opponent is known for is a secret until you have seen enough of them (`KNOWS_STYLE` in `src/team/scouting.ts`): until then the estimates count with somebody who isn't known for anything. `style` still says which kind of player somebody is, for the plans that captains like, the kind of racket and the bots.
 - **All numbers about skills are shown from 0 to 100** (`shown` in `src/data/stats.ts`), also what a training adds. Inside they are attribute points, where a beginner has about 41 and the best 73.
 - **Careers from before there were traits** get them when they are opened (`src/career/older.ts`, version 2 of the save). Everybody stays exactly as good as they were, and a match that was being played goes on with the people it began with.
 
