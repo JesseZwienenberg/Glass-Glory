@@ -5,25 +5,65 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Every night all tests, also the parked ones and those that nothing has changed for. It publishes nothing.
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages-${{ github.ref }}
+  # The night has a group of its own, so that it never keeps a publication waiting.
+  group: ${{ github.event_name == 'schedule' && 'night' || format('pages-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Which tests have to run: those that use something that has changed since they last passed (tools/test-plan.ts).
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # What passed in the runs before this one, in pull requests too. When this fails nothing is known, and everything runs.
+      - name: What has passed before
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/passed" && cd "$RUNNER_TEMP/passed"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '[.artifacts[] | select((.name | startswith("passed-")) and (.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)][:60][].id' > ids || true
+          xargs -a ids -r -P 10 -I{} sh -c 'gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/{}/zip" > {}.zip && unzip -qp {}.zip > {}.txt' || true
+          cat ./*.txt 2>/dev/null | sort -u > "$GITHUB_WORKSPACE/before" || true
+          wc -l < "$GITHUB_WORKSPACE/before"
+      - id: plan
+        run: |
+          parts=$(node tools/test-plan.ts --passed=before ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--all' || '' }})
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: passed-0
+          path: before.known
+          retention-days: 7
+          if-no-files-found: ignore
+
   test:
-    name: test ${{ matrix.part }} of ${{ strategy.job-total }}
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    name: test ${{ matrix.part }} of ${{ matrix.of }}
     runs-on: ubuntu-latest
     # The parts run at the same time, each with its own share of the test files (tools/test-parts.ts).
-    # For more parts, only add their numbers here.
     strategy:
       # One run shows everything that fails, not only what fails first.
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        include: ${{ fromJSON(needs.plan.outputs.parts) }}
     # All tests together took 15 to 27 minutes, depending on the machine.
     timeout-minutes: 35
     steps:
@@ -33,7 +73,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm test -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+      - run: npm test -- ${{ matrix.files }} --reporter=default --reporter=github-actions --reporter=./tools/passed.ts
+      # Also when a test failed or the run was stopped: what did pass need not run again.
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: passed-${{ matrix.part }}
+          path: passed.txt
+          retention-days: 7
+          if-no-files-found: ignore
 
   build:
     runs-on: ubuntu-latest
@@ -47,15 +95,18 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
-      - if: github.event_name != 'pull_request'
+      - if: github.event_name != 'pull_request' && github.event_name != 'schedule'
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    # Only when every part of the tests has passed: a part that fails, is stopped or is skipped keeps the page as it is.
-    needs: [test, build]
+    # Only when every part of the tests has passed: a part that fails or is stopped keeps the page as it is. Tests are only skipped as a whole, when the plan says that there is nothing to run.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule'
+      && needs.plan.result == 'success' && needs.build.result == 'success'
+      && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.plan.outputs.parts == '[]'))
+    needs: [plan, test, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
