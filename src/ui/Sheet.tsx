@@ -7,7 +7,7 @@ import { knownFor } from '../data/traits.ts';
 import { COURTS, courtOf } from '../data/courts.ts';
 import { change, settings } from '../app/settings.ts';
 import { pairsFor } from '../app/people.ts';
-import { pairId } from '../players/roster.ts';
+import { seated } from '../players/roster.ts';
 import { letGo, odds } from '../app/odds.ts';
 import { FRIENDLY_LEVELS, USUAL } from '../match/friendly.ts';
 import { ME, askOdds, friendlyLevel, goHome, mateOf, newMatch, onSheet, pick, rivalsOf, showRivals } from '../app/state.ts';
@@ -54,8 +54,9 @@ function Players() {
     const { [id]: _, ...changed } = p.changed;
     if (id === people[1]!.player.id) pick.value = { ...p, mate: next, changed };
     else {
-      const [a, b] = [people[2]!, people[3]!].map((x) => (x.player.id === id ? next : x.player.id));
-      pick.value = { ...p, rivals: pairId(a!, b!), changed };
+      // Everybody stands on the side where they play.
+      const [a, b] = [people[2]!, people[3]!].map((x) => (x.player.id === id ? mateOf(next) : x.player));
+      pick.value = { ...p, rivals: seated(a!, b!), changed };
     }
     showRivals();
   };

@@ -166,6 +166,8 @@ export const Rules = {
    * See `UNAIDED`.
    */
   Unaided: 66,
+  /** A fast ball that clips the tape goes on nearly as fast and hardly hops up, and whoever has to hit any ball that went another way soon after that is not set for it yet. See `TAPE.fast` and `Contact.shaken`. */
+  Skips: 67,
   /** The turf takes some of the slice off a flat ball, so it is a little longer in play after the glass and somebody who has been passed can just get to it: see `WEARS`. */
   Wears: 74,
 } as const;
