@@ -794,9 +794,9 @@ const { safe: SAFE, normal: NORMAL, bold: BOLD } = RISK_SPECS;
  */
 const showsOff = (r: Rally, { legs }: Seat): number =>
   r.contacts[Kind.Legs]!.ok && (hash(r.seed, r.strokes, 7) >>> 0) / 2 ** 32 < DARES.back * legs.showy * daringIn(r) ? Kind.Legs
-    : r.contacts[Kind.Front]!.ok && (hash(r.seed, r.strokes, 50) >>> 0) / 2 ** 32 < DARES.front * legs.fronts * daringIn(r) ? Kind.Front : -1;
-/** How often somebody with all the flair in the world does. A ball at the feet is a lot less rare than one to run after. */
-const DARES = { back: 0.5, front: 0.16 };
+    : r.contacts[Kind.Front]!.ok && (hash(r.seed, r.strokes, 50) >>> 0) / 2 ** 32 < (legs.astride ? DARES.astride : DARES.front) * legs.fronts * daringIn(r) ? Kind.Front : -1;
+/** How often somebody with all the flair in the world does. A ball at the feet is a lot less rare than one to run after, and one that comes straight at their legs is rarer than one that they can get over (`front`, until `Rules.Astride`). */
+const DARES = { back: 0.5, front: 0.16, astride: 0.33 };
 
 /** Shots that somebody really hits, so that hitting them harder says something. */
 const DRIVEN: ReadonlySet<Shot> = new Set<Shot>(['ground', 'return', 'bajada', 'volley', 'bandeja', 'vibora', 'smash', 'kick']);

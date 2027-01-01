@@ -223,9 +223,11 @@ export const Rules = {
   Blocks: 96,
   /** And good players at the back send the ball up when both of the others are at the net, unless it is one that is hard to lob: see `LOFTS` in `policy.ts`. */
   Lofts: 97,
+  /** Between the legs with the face to the net is only for a ball that comes straight at their legs: nobody runs or steps aside to get over one any more. See `FRONT.astride` in `contact.ts`. */
+  Astride: 98,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Lofts;
+export const NOW: Rules = Rules.Astride;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
