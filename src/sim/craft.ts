@@ -225,8 +225,10 @@ export const Rules = {
   Lofts: 97,
   /** Between the legs with the face to the net is only for a ball that comes straight at their legs: nobody runs or steps aside to get over one any more. See `FRONT.astride` in `contact.ts`. */
   Astride: 98,
+  /** And a block that they could already make comes back as often as it did: only the ones of `LAST_BLOCK` need the time of `KEPT.calmly` in `weak.ts`. */
+  Sturdy: 99,
   /** And out of the court nobody runs faster than people can: see `OUT_THERE.most` in `movement.ts`. */
-  Human: 101,
+  Human: 102,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Human;

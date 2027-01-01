@@ -3,6 +3,8 @@
  * `docs/ARCHITECTURE.md` says where they come from. Everything is for somebody of 1.8 m, whose hips are 0.98 m above the floor. The people in the
  * recordings have no racket in their hand; everything can also be seen in a mirror.
  */
+import { WEIGHS } from './heft.ts';
+
 /** Columns of a row: where the hips are on the floor and which way they face, how high they are, how hips and chest are turned from there, how far the back leans, the arms, the feet. */
 export const C = { x: 0, z: 1, front: 2, hip: 3, yaw: 4, twist: 5, pitch: 6, lean: 7, upL: 8, foreL: 11, upR: 14, foreR: 17, footL: 20, footR: 25 } as const;
 /** And of a foot: where it is, how high, which way it points, how far the heel is up. */
@@ -32,6 +34,25 @@ export const FINE = 60;
 
 let known: Moves | null = null;
 
+/**
+ * Hips go from one foot over the other with every step, and the body of a film doesn't (`Course` in `heft.ts`). So the place of the body in a row is made the way that it goes without that, eased
+ * as there: then the feet are where such a body needs them, and `balance.ts` takes the hips over them again. Before the first row and after the last one it goes on as fast as it went.
+ */
+function eases(rows: Float32Array, from: readonly number[], pieces: readonly Piece[]): void {
+  const rate = 1 / (Math.SQRT2 * WEIGHS * COARSE);
+  const weights = Array.from({ length: Math.ceil((8 * WEIGHS) * COARSE) + 1 }, (_, i) => Math.exp(-rate * i) * Math.sin(rate * i + Math.PI / 4));
+  const all = weights.reduce((sum, w, i) => sum + (i ? 2 : 1) * w, 0);
+  pieces.forEach(({ n }, piece) => {
+    const base = from[piece]!;
+    for (const k of [C.x, C.z]) {
+      const was = Float32Array.from({ length: n }, (_, i) => rows[(base + i) * WIDTH + k]!);
+      const ends = Math.min(2, n - 1);
+      const at = (i: number): number => (i < 0 ? was[0]! + ((was[ends]! - was[0]!) / ends) * i : i >= n ? was[n - 1]! + ((was[n - 1]! - was[n - 1 - ends]!) / ends) * (i - n + 1) : was[i]!);
+      for (let i = 0; i < n; i++) rows[(base + i) * WIDTH + k] = weights.reduce((sum, w, j) => sum + w * (j ? at(i - j) + at(i + j) : at(i)), 0) / all;
+    }
+  });
+}
+
 /** Takes the contents of `moves.bin`. */
 export async function useMoves(packed: Blob): Promise<void> {
   const file = await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -56,6 +77,7 @@ export async function useMoves(packed: Blob): Promise<void> {
     }
     at += piece.n;
   }
+  eases(rows, from, head.clips);
   known = { pieces: head.clips, rows, from };
 }
 

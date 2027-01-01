@@ -180,7 +180,7 @@ export function straddles({ at, way }: Legs, u: number, s: number, yaw: number, 
     const place = { x: at.x + way.z * by, z: at.z - way.x * by };
     const k = u < from ? 0.01 : u < to ? clamp((u - from) / (to - from), 0.01, 0.99) : -1;
     const out = Math.sign(Math.sin(Math.atan2(left.x * own, left.z * own) - yaw));
-    return { ...place, yaw: yaw + out * ASTRIDE.toes, up: k < 0 ? 0 : 0.06 * s * Math.sin(Math.PI * k), lift: 0, k: u < from ? -1 : k, land: place, left: k < 0 ? Infinity : to - u };
+    return { ...place, yaw: yaw + out * ASTRIDE.toes, up: k < 0 ? 0 : 0.06 * s * Math.sin(Math.PI * k), lift: 0, k: u < from ? -1 : k, down: () => place, left: k < 0 ? Infinity : to - u };
   };
   return [foot(1, ASTRIDE.first), foot(-1, ASTRIDE.second)];
 }

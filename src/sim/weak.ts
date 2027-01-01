@@ -15,7 +15,7 @@ import type { Shot } from './types.ts';
  * In a dive that is all there is to it, with their belly nearly on the floor, so there it works only `dives` times as often.
  * Since `Rules.Surer` it works more often (Jesse: "I would like the errors to be a bit lower still, especially at level 0"), above all for a hard swing: those were half of the mistakes that a level 0 still made. Such a ball is
  * not as slow as one that somebody only just got a racket to: `pace` m/s faster than in `WEAK` after a swing with everything in it, and that share `lower` over the net.
- * A racket in front of a smash (`BRACE`, `LAST_BLOCK`) has to be there in time for that: since `Rules.Blocks` it works only `blocks` times as often when it just is, and as often as ever from `calmly` seconds on.
+ * A racket in front of a smash that only just gets there (`LAST_BLOCK`) has to be in time for that: it works only `blocks` times as often when it just is, and as often as ever from `calmly` seconds on. By `Rules.Blocks` that went for every block of a smash.
  */
 export const KEPT = { hard: 0.82, plain: 0.5, from: 1.1, to: 2.2, swings: 0.4, green: 0.5, dives: 0.4, pace: 4, lower: 0.25, blocks: 0.1, calmly: 0.5 };
 const KEPT_BEFORE: typeof KEPT = { ...KEPT, hard: 0.7, plain: 0.4, swings: 0.6, green: 0.45, pace: 0, lower: 0 };
@@ -27,7 +27,7 @@ export function keptOf(c: Contact, s: Stroke, f: number, green: number, rules: R
   const k = keptIn(rules);
   // What they keep under control (`CALM`) is a difficult ball all the same.
   const hard = Math.max(0, Math.min(1, (Math.max(f / s.spread, c.calm > 0 ? allTrouble(c, s) : 0) - k.from) / (k.to - k.from)));
-  return (k.plain + (k.hard - k.plain) * hard) * (1 - k.swings * s.daring) * (1 - k.green * green) * (c.dive > 0 ? k.dives : 1) * (c.stops && rules >= Rules.Blocks ? k.blocks + (1 - k.blocks) * Math.min(1, c.slack / k.calmly) : 1);
+  return (k.plain + (k.hard - k.plain) * hard) * (1 - k.swings * s.daring) * (1 - k.green * green) * (c.dive > 0 ? k.dives : 1) * ((rules >= Rules.Sturdy ? c.scarce : c.stops && rules >= Rules.Blocks) ? k.blocks + (1 - k.blocks) * Math.min(1, c.slack / k.calmly) : 1);
 }
 
 /**
