@@ -8,7 +8,7 @@ import { Contact, Kind, pressedOf, type ContactKind } from '../src/sim/contact.t
 import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
 import { teamOf } from '../src/sim/court.ts';
 import { CRAFT, NOW, Rules } from '../src/sim/craft.ts';
-import { BACK, MID, NET, type Line } from '../src/sim/formation.ts';
+import { HOLDS, BACK, MID, NET, type Line } from '../src/sim/formation.ts';
 import { bodyAt } from '../src/sim/movement.ts';
 import { Flight, simulate } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
@@ -214,7 +214,8 @@ describe('taking the net', () => {
   test('has to wait after a ball that kept coming, and from far back it goes in two steps', () => {
     const drives = now.walks.filter((w) => (['ground', 'return', 'chiquita', 'volley'] as Shot[]).includes(w.shot));
     // From outside the court it only says something about a lob, see `OUT_OF_BREATH`.
-    const hard = drives.filter((w) => w.pressed > PATIENT.pressed && w.pressed <= 1);
+    // And who is at the net already stays there behind a low one, see `HOLDS`.
+    const hard = drives.filter((w) => w.pressed > PATIENT.pressed && w.pressed <= 1 && w.from > HOLDS.near);
     expect(hard.length).toBeGreaterThan(100);
     expect(hard.filter((w) => w.line === NET)).toEqual([]);
     const far = drives.filter((w) => w.shot === 'chiquita' && w.pressed <= PATIENT.pressed && w.from > PATIENT.near);

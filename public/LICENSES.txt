@@ -45,6 +45,12 @@ What was changed: a small part of the recordings was chosen, without the strokes
 in the game. The makers of the datasets have nothing to do with this game.
 
 
+The voices of the Spanish umpire and the commentator: made with Qwen3-TTS, https://github.com/QwenLM/Qwen3-TTS
+
+Copyright Alibaba Cloud. Licence: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+The model itself is not part of this game. The voices were designed from a description, and are not those of real people.
+
+
 The face of Ale Galán: made from photos on Wikimedia Commons
 
 "25th Laureus World Sports Awards - Red Carpet - Alejandro Galán - 240422 192225" and, for how he smiles, "... 192229", both by Barcex

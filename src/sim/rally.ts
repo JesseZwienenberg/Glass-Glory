@@ -2,7 +2,7 @@ import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
 import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
-import { AS_USUAL, BACK, COVER, DASH, RUSH, SOONER, dashedAt, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, TOGETHER, coverSpot, hasCalled, heldLine, homeOf, lineAfter, lineDepth, spotX, type Called, type Line, type Shout } from './formation.ts';
+import { AS_USUAL, BACK, COVER, DASH, HOLDS, RUSH, SOONER, dashedAt, HUNTS, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, STAYS, TOGETHER, coverSpot, goesFor, hasCalled, heldLine, homeOf, hunterOf, lineAfter, lineDepth, spotX, waitFor, type Called, type Line, type Shout } from './formation.ts';
 import { AFTER, JOG, SWITCH, bodyAt, brake, calmly, inHaste, isOutside, jog, lightOf, sprint, FOOTWORK, setOff, swingOut, timeToReach, type Body, type Legs, type Spot } from './movement.ts';
 import { End, Flight, losesPoint, simulate, type EndKind, type Launch } from './physics.ts';
 import { Rng, hash } from './rng.ts';
@@ -30,6 +30,7 @@ import {
   MOVED,
 } from './shots.ts';
 import type { Risk, Shot } from './types.ts';
+import { keptOf, weakly } from './weak.ts';
 
 /** One decision: how to take the ball, what to play, where, how hard, and where to go next. */
 export interface Choice {
@@ -74,6 +75,8 @@ export interface StrokeRecord {
   /** Everybody at the moment of the hit, with where they are going. */
   bodies: Body[];
   end: EndKind;
+  /** What became of it when it would have been a miss and only just came back, see `weak.ts`: the same shot or a short lob. Null for every other ball. */
+  weak: Shot | null;
 }
 
 /** One of a pair whose ball is about to be smashed: where they would run to, and when they would be there. See `DASH`. */
@@ -257,6 +260,7 @@ const flight = new Flight();
 /** The same ball as they expect it: off a fence that does nothing out of the ordinary. */
 const expected = new Flight();
 const launch: Launch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
+const missed: Launch = { ...launch };
 const spread: Spread = { speed: 0, lift: 0, aim: 0, spin: 0, dip: 0, most: Infinity };
 const stroke = newStroke();
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -265,6 +269,11 @@ const trial = newBody();
 /** Metres that partners leave between them when they pass each other, and the most that one of them goes around for it. */
 const ROOM = 0.95;
 const AROUND = 0.85;
+/**
+ * Whoever covers for a partner who comes running for a lob sees them coming, and lets them by: they set off this many seconds later, go around them by this many metres, wait on the other side this
+ * many metres further back, and are there this much later than somebody in no hurry. `costs` is what a second or a metre of that is worth in metres between them.
+ */
+const LETS_BY = { waits: [0, 0.15, 0.3, 0.45, 0.6], around: [0, 0.5, -0.5, 0.9, -0.9], back: [0, 0.8, -0.8, 1.6], late: 0.3, costs: 0.1 };
 /** Nobody goes around any closer to the net or to the glass than this, in metres from the net. */
 const FREE = { from: 1, to: 9.3 };
 /**
@@ -402,6 +411,8 @@ export class Rally {
   readonly chased = new Int32Array(4).fill(FRESH);
   /** Metres that the pair at the net steps in behind their last ball. */
   private closer = 0;
+  /** Who of the pair that has just hit an overhead has stayed at the net for it, or -1: see `STAYS`. */
+  private front = -1;
   /** Where they would be without a call, and whether everybody can see that their ball is going to be smashed. */
   private usual: Line = NET;
   private exposed = false;
@@ -436,6 +447,9 @@ export class Rally {
     this.surprise = 1;
     this.between = 0;
     this.doubt = 0;
+    this.front = -1;
+    // How somebody ran in the point before this one says nothing about this one.
+    if (this.ctx.rules >= Rules.Holds) for (const b of this.bodies) b.keeps = false;
     this.wish.fill(NaN);
     this.later.fill(null);
     for (const on of this.onward) on.length = 0;
@@ -469,6 +483,7 @@ export class Rally {
     this.line = o.line;
     this.landX = o.landX;
     this.closer = o.closer;
+    this.front = o.front;
     this.usual = o.usual;
     this.exposed = o.exposed;
     this.changing = o.changing;
@@ -655,9 +670,10 @@ export class Rally {
     const luck = c.rise > 0 || c.pressed > 0 ? rng.gauss() : 0;
     const ty = ch.ty + dir * strays(c, stroke, luck);
     const meantTo = flightTime(c, stroke, ch.tx, ty);
-    const time = luck ? raised(meantTo, c, stroke, ty, comesUp(c, stroke, luck)) : meantTo;
+    let time = luck ? raised(meantTo, c, stroke, ty, comesUp(c, stroke, luck)) : meantTo;
     solveLaunch(ctx.physics, stroke, c, time, ch.tx, ty, launch);
-    spreadOf(spreadFactor(stroke, c, strainOf(this, seat, ch.tx), ch.tx, ch.ty), spread, stroke);
+    const factor = spreadFactor(stroke, c, strainOf(this, seat, ch.tx), ch.tx, ch.ty);
+    spreadOf(factor, spread, stroke);
     perturb(launch, spread, rng.gauss(), rng.gauss(), rng.gauss(), rng.gauss());
 
     // 3. The flight.
@@ -665,12 +681,26 @@ export class Rally {
     rng.reseed(flightSeed);
     if (serving) serveBox.side = (-dir * (this.fromRight ? 1 : -1)) as 1 | -1;
     simulate(flight, ctx.physics, team, launch, rng, serving ? serveBox : null);
+    // What the others see of it: what was meant, or what became of it.
+    let sent = ch;
+    if (ctx.rules >= Rules.Kept && losesPoint(flight.end) && flight.clipT === Infinity && rng.reseed(hash(this.seed, this.strokes, 60)).next() < keptOf(c, stroke, factor, seat.green)) {
+      const weak = weakly(c, stroke, launch, ch.tx, dir, rng);
+      Object.assign(missed, launch);
+      solveLaunch(ctx.physics, stroke, c, weak.time, weak.tx, weak.ty, launch);
+      simulate(flight, ctx.physics, team, launch, rng.reseed(flightSeed), null);
+      if (losesPoint(flight.end)) simulate(flight, ctx.physics, team, Object.assign(launch, missed), rng.reseed(flightSeed), null);
+      else {
+        sent = { ...ch, shot: weak.shot, power: 0, tx: weak.tx, ty: weak.ty };
+        time = weak.time;
+        stroke.heavy = Math.min(0, stroke.heavy);
+      }
+    }
     const clipped = flight.clipT < Infinity;
     const thrown = clipped || (ctx.physics.astray && ctx.physics.rattles && flight.stray > 0);
     if (thrown) simulate(expected, ctx.physics, team, launch, rng.reseed(flightSeed), serving ? serveBox : null, true);
     this.strokes++;
     this.hits[h]!++;
-    if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0);
+    if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0, sent === ch ? null : sent.shot);
     this.ball = this.steerable >= 0 ? { launch: { ...launch }, seed: flightSeed, side: serving ? serveBox.side : 0, heavy: stroke.heavy } : null;
 
     if (serving) {
@@ -689,8 +719,8 @@ export class Rally {
       }
     }
     this.shots++;
-    if (!serving) this.lastSide[h] = sideOf(team, ch.tx);
-    this.incoming = ch.shot;
+    if (!serving) this.lastSide[h] = sideOf(team, sent.tx);
+    this.incoming = sent.shot;
     this.loose = this.contacts[ch.contact]!.lunge > 0;
     if (ctx.rules >= Rules.Tapped) this.worn[team] = Math.min(WORN.most, (this.worn[team] + 1) * inFull((scrambled(c) - WORN.from) / (WORN.to - WORN.from)));
     if (ctx.rules >= Rules.Moved) {
@@ -702,7 +732,7 @@ export class Rally {
       this.fromBack[team] = this.fromBack[team]! + 1;
       if (lob) this.lobsFromBack[team] = this.lobsFromBack[team]! + 1;
     }
-    this.lastZone[team] = losesPoint(flight.end) || serving ? -1 : zoneOf(team, ch.tx, lob);
+    this.lastZone[team] = losesPoint(flight.end) || serving ? -1 : zoneOf(team, sent.tx, isLob(SHOT_SPECS[sent.shot]));
     if (flight.end === End.Net || flight.end === End.OwnFloor) {
       // Until it touches the tape they go for it as for any other.
       if (clipped) {
@@ -720,10 +750,10 @@ export class Rally {
     // 4. The hitting pair recovers.
     rng.reseed(hash(this.seed, this.strokes, 4));
     bodies[h]!.delay = recoverDelay(stroke, c);
-    this.recoverTo(ch, c, team, dir, time);
+    this.recoverTo(sent, c, team, dir, time);
 
     // 5. The other pair reads the ball and decides whose it is.
-    this.receive(other, ch, c, thrown);
+    this.receive(other, sent, c, thrown);
 
     // 6. By now it is known how much time there is.
     if (ctx.rules >= Rules.Wish) this.settleIn(team);
@@ -874,13 +904,13 @@ export class Rally {
 
   /**
    * Whoever takes the ball from `o` leaves their own side open, so their partner goes there: from now on each of them has the side of the other. When they were covering for each other already,
-   * they are back on their own sides now. See `COVER`.
+   * they are back on their own sides now. That is for a ball at least `from` metres on the side of the partner. See `COVER`.
    */
-  private coverFor(o: Contact): void {
+  private coverFor(o: Contact, from: number): void {
     const { ctx, hitter } = this;
     const c = this.called[teamOf(hitter)];
     const mate = partnerOf(hitter);
-    if (-Math.sign(homeOf(ctx, hitter, c.crossed)) * o.x < COVER.over || (ctx.seats[mate]!.manner?.still && mate !== this.steerable)) return;
+    if (-Math.sign(homeOf(ctx, hitter, c.crossed)) * o.x < from || (ctx.seats[mate]!.manner?.still && mate !== this.steerable)) return;
     const b = this.bodies[mate]!;
     if (timeToReach(b, ctx.seats[mate]!.legs, 0, b.y) > o.t + COVER.time) return;
     c.crossed = !c.crossed;
@@ -903,6 +933,14 @@ export class Rally {
     const o = bestIn(list);
     const far = manner.rooted ? manner.rooted * inFull((Math.hypot(o.x - b.x, o.y - b.y) - LAZY.from) / (LAZY.to - LAZY.from)) : 0;
     return (1 + manner.claims * middleness(list)) * (1 - LAZY.less * far);
+  }
+
+  /** Who of this pair runs across to smash the lob that is in the air over their partner, or -1: see `HUNTS`. Whoever is being steered goes where they are sent. */
+  private hunterIn(team: Team): number {
+    const i = hunterOf(this.ctx, team);
+    if (i < 0 || (i === this.steerable && this.bodies[i]!.steered)) return -1;
+    const o = (i % 2 ? optionsB : optionsA)[Kind.Overhead]!;
+    return goesFor(this.ctx, i, o, this.called[team].crossed, (hash(this.seed, this.strokes, 50 + i) >>> 0) / 2 ** 32) ? i : -1;
   }
 
   /** A ball that takes one of them across is the best moment of all to change sides. */
@@ -1022,7 +1060,7 @@ export class Rally {
   private closeIn(team: Team): void {
     const { bodies } = this;
     this.closer = 0;
-    if (this.over || this.line !== NET) return;
+    if (this.over || (this.line !== NET && this.front < 0)) return;
     const o = this.bestOf();
     this.closer = CLOSES.step * inFull((scrambled(o) - CLOSES.from) / (CLOSES.to - CLOSES.from));
     if (!this.closer) return;
@@ -1037,7 +1075,7 @@ export class Rally {
   }
   /** How far from the net somebody stands who would be at `depth` and steps in. */
   private nearer(i: number, depth: number): number {
-    return Math.min(depth, Math.max(CLOSES.least, depth - this.closer * this.ctx.seats[i]!.legs.leap));
+    return Math.min(depth, Math.max(CLOSES.least, depth - this.closer * this.ctx.seats[i]!.legs.leap * (i === this.front ? STAYS.step : 1)));
   }
 
   /** The pair that has just hit stays back, unless the others let the ball bounce and have to play it from behind: from that bounce on they go up. See `OPENED`. */
@@ -1104,6 +1142,44 @@ export class Rally {
     }
   }
 
+  /** Player `mate` covers for the partner who runs across to smash the lob from `o`, and gets there without running into them: see `LETS_BY`. */
+  private letBy(mate: number, o: Contact): void {
+    const { ctx, bodies, hitter } = this;
+    const b = bodies[mate]!;
+    if (b.steered) return;
+    const { legs } = ctx.seats[mate]!;
+    const [runs, goes] = pass;
+    copyBody(runs, bodies[hitter]!);
+    Object.assign(runs, { tx: o.x, ty: o.y, over: 0 });
+    const way: number[] = [];
+    for (let t = 0; t < o.t + LATE; t += 0.05) {
+      const at = bodyAt(runs, ctx.seats[hitter]!.legs, Math.min(t, o.t), spot);
+      way.push(at.x, at.y);
+    }
+    copyBody(trial, b);
+    const dir = -facing(teamOf(mate));
+    let best = -Infinity;
+    for (const wait of LETS_BY.waits)
+      for (const back of LETS_BY.back)
+        for (const around of LETS_BY.around) {
+          copyBody(goes, trial);
+          goes.delay += wait;
+          goes.ty += dir * back;
+          if (Math.abs(goes.ty) < FREE.from || Math.abs(goes.ty) > FREE.to) continue;
+          if (!calmly(goes, legs, o.t + LATE + LETS_BY.late - goes.since - goes.delay) && around) continue;
+          goes.bow = dir * around;
+          const costs = LETS_BY.costs * (wait + Math.abs(back) + Math.abs(around));
+          let near = ROOM;
+          for (let k = 0; k < way.length && near - costs > best; k += 2) {
+            const { x, y } = bodyAt(goes, legs, k * 0.025, spot);
+            near = Math.abs(y) < FREE.from || Math.abs(y) > FREE.to ? -1 : Math.min(near, Math.hypot(x - way[k]!, y - way[k + 1]!));
+          }
+          if (near - costs <= best + 1e-9) continue;
+          best = near - costs;
+          copyBody(b, goes);
+        }
+  }
+
   /**
    * Player `i` is on their way to their place, with no more haste than the ball gives them: just in time for the first moment that it can be played.
    * For a pair that has called something that is a jog. When that doesn't get them there, they stop on the way when the ball is played.
@@ -1160,7 +1236,9 @@ export class Rally {
     const { ctx } = this;
     const { line, crossed } = this.called[teamOf(mate)];
     const side = Math.sign(homeOf(ctx, mate, true));
-    coverSpot(ctx, mate, o.x, o.y, cover, { line, crossed: crossed && !(o.x * side > IN_THE_WAY && this.bodies[mate]!.x * side < 0) });
+    const high = this.staysFor(mate, at);
+    const { x, y } = high ?? o;
+    coverSpot(ctx, mate, x, y, cover, { line, crossed: crossed && !(x * side > IN_THE_WAY && this.bodies[mate]!.x * side < 0) }, high !== undefined);
     const { manner } = ctx.seats[mate]!;
     if (manner && mate !== this.steerable && line === null) {
       const near = Math.abs(bodyAt(this.bodyOf(mate, at), ctx.seats[mate]!.legs, at, spot).y);
@@ -1172,6 +1250,14 @@ export class Rally {
     // Who wants to stay back doesn't come forward because the other one has to.
     const depth = Math.min(Math.abs(bodyAt(this.bodyOf(mate, at), ctx.seats[mate]!.legs, at, spot).y), lineDepth(ctx, mate, BACK));
     if (depth > Math.abs(cover.y)) cover.y = Math.sign(cover.y) * depth;
+  }
+
+  /** The overhead of their partner for which `mate` stays at the net, if there is one: see `STAYS`. */
+  private staysFor(mate: number, at: number): Contact | undefined {
+    const { ctx } = this;
+    if (ctx.rules < Rules.Stays || !isLob(SHOT_SPECS[this.incoming]) || this.called[teamOf(mate)].line === BACK) return undefined;
+    if (Math.abs(bodyAt(this.bodyOf(mate, at), ctx.seats[mate]!.legs, at, spot).y) > MID_DEPTH) return undefined;
+    return [Kind.Overhead, Kind.High].map((k) => this.contacts[k]!).filter((c) => c.ok && c.t > at && c.comfort >= STAYS.comfort && Math.abs(c.y) <= (this.line === NET ? STAYS.deep : STAYS.far)).sort((p, q) => q.comfort - p.comfort)[0];
   }
 
   /** What somebody who is steered can do with the ball that is on its way to their pair, as they run now. Returns the best comfort. */
@@ -1266,11 +1352,14 @@ export class Rally {
       if (c.pressed > PATIENT.pressed && c.kind !== Kind.Outside) usual = BACK;
       else if (from > (ch.shot === 'volley' ? PATIENT.volley : PATIENT.near)) usual = MID;
     }
+    if (ctx.rules >= Rules.Holds && usual !== NET && Math.max(from, Math.abs(bodies[mate]!.y)) < HOLDS.near && (lob ? landDepth >= SHORT_LOB : heightAt(seen, (Math.abs(oa.y) + Math.abs(ob.y)) / 2, dir) <= EARNED.high)) usual = NET;
     this.usual = usual;
     this.exposed = ctx.rules >= Rules.Wish && ctx.rules < Rules.Home && lob && landDepth < SHORT_LOB;
     const line = heldLine(called, usual, this.exposed);
     this.line = line;
     this.landX = landX;
+    // Whoever has stayed at the net while the other one hit it from behind is where they both want to be.
+    this.front = ctx.rules >= Rules.Stays && line !== BACK && FROM_HIGH.has(ch.shot) && Math.abs(bodies[mate]!.y) < MID_DEPTH ? mate : -1;
     for (const i of [h, mate]) {
       const b = bodies[i]!;
       const mind = ctx.seats[i]!.mind;
@@ -1294,8 +1383,10 @@ export class Rally {
       }
       const lost = Math.max(0, mind.lost - CRAFT.sense.lost * sense);
       // Whoever has heard where to go knows.
-      const sent = called === null && roll < lost ? MID : line;
-      const at = called === null ? this.ownLine(i, sent, lob && landDepth < SHORT_LOB) : line;
+      // And who is at the net already sees that, the more so the better they are.
+      const there = ctx.rules >= Rules.Holds && line === NET && Math.abs(b.y) < HOLDS.near;
+      const sent = called === null && roll < (there ? lost * ctx.seats[i]!.green : lost) ? MID : line;
+      const at = i === this.front ? NET : called === null ? this.ownLine(i, sent, lob && landDepth < SHORT_LOB) : line;
       const still = ctx.seats[i]!.manner?.still === true;
       // Alone at the back somebody has to be able to get to both corners.
       const alone = at === BACK && sent !== BACK ? ALONE : 1;
@@ -1349,8 +1440,9 @@ export class Rally {
 
   /** Where a sensible player of the pair that has just hit goes, without the little that people are off that place. */
   spotOf(i: number): [number, number] {
-    const { ctx, line, landX } = this;
+    const { ctx, landX } = this;
     const { crossed } = this.called[teamOf(i)];
+    const line = i === this.front ? NET : this.line;
     const depth = lineDepth(ctx, i, line, landX, crossed);
     return [this.beside(i, spotX(ctx, i, line, landX, crossed)), -facing(teamOf(i)) * (line === NET && this.closer ? this.nearer(i, depth) : depth)];
   }
@@ -1407,9 +1499,10 @@ export class Rally {
     const surprise = serve ? 1 : ready[sideOf(1 - team, ch.tx)]!;
     this.surprise = surprise;
     this.between = 0;
+    const lob = isLob(SHOT_SPECS[ch.shot]);
     for (const i of [a, b]) {
       const body = bodies[i]!;
-      body.delay = readDelay(ctx, i, body, this.hitter, awaited(ctx, c, body, stroke.read), surprise);
+      body.delay = readDelay(ctx, i, body, this.hitter, awaited(ctx, c, body, stroke.read), surprise) * waitFor(ctx, i, lob);
       body.on = ctx.rules >= Rules.Home && !serve && Math.abs(body.ty) < FLIES.near;
       body.flows = body.on && ctx.rules >= Rules.Tape;
       if (ctx.rules >= Rules.Brake) brake(body);
@@ -1474,13 +1567,15 @@ export class Rally {
       ua *= this.fancies(a, optionsA);
       ub *= this.fancies(b, optionsB);
     }
+    const hunter = receiver < 0 && guard < 0 && lob ? this.hunterIn(team) : -1;
     // A ball in the corner of the partner is theirs, unless somebody has agreed to take them all.
-    if (ctx.rules >= Rules.Cover && receiver < 0 && guard < 0 && ua > 0 && ub > 0) {
+    if (ctx.rules >= Rules.Cover && receiver < 0 && guard < 0 && hunter < 0 && ua > 0 && ub > 0) {
       ua *= this.onTheirSide(a, optionsA);
       ub *= this.onTheirSide(b, optionsB);
     }
-    let taker = ua >= ub ? a : b;
-    if (receiver < 0 && ua > 0.2 && ub > 0.2) {
+    let taker = hunter >= 0 ? hunter : ua >= ub ? a : b;
+    // Whoever goes for every lob has told their partner so.
+    if (receiver < 0 && hunter < 0 && ua > 0.2 && ub > 0.2) {
       // "Yours or mine?" The closer the call, the longer the doubt. Pairs who know each other talk.
       const gap = (ua - ub) / 0.13;
       this.between = Math.exp(-gap * gap);
@@ -1520,17 +1615,19 @@ export class Rally {
     this.contacts[Kind.Serve]!.ok = false;
     this.hitter = taker;
     const mate = partnerOf(taker);
-    const o = this.contacts[best]!;
+    // Whoever runs across for a lob does that for the smash, whatever else they could do with it.
+    const o = this.contacts[hunter >= 0 ? Kind.Overhead : best]!;
     // Going along with a smash is over for whoever goes somewhere else now.
     if (ctx.rules >= Rules.Follow) for (const i of [a, b]) if (i !== taker || i === this.steerable) bodies[i]!.pace = 1;
     this.changing = false;
     this.changeFor(o);
-    if (ctx.rules >= Rules.Cover && !serve) this.coverFor(o);
+    if (ctx.rules >= Rules.Cover && !serve) this.coverFor(o, hunter >= 0 ? HUNTS.swaps : COVER.over);
     this.cover(mate, o);
     bodies[mate]!.tx = cover.x;
     bodies[mate]!.ty = cover.y;
     this.unhurried(mate);
     this.makeRoom([mate], 0);
+    if (hunter >= 0) this.letBy(mate, o);
     if (ctx.rules >= Rules.Together) this.follow((1 - team) as Team, o.x);
     if (best === Kind.Outside && ctx.rules >= Rules.Guard) this.wait((1 - team) as Team, o);
     else if (ctx.rules >= Rules.Force) this.fallBack((1 - team) as Team, o);
@@ -1565,6 +1662,8 @@ export class Rally {
     const rushes = this.linesUp(o);
     // One from that far back is nothing to go back for, when somebody is at the net already or on their way.
     if (rushes && Math.abs(o.y) > dashedAt(ctx.rules, ctx.seats[this.hitter]!.green) && [team * 2, team * 2 + 1].some((i) => Math.abs(bodies[i]!.ty) < RUSH.up)) return;
+    // Who is at the net already stays there, unless it comes from so close that one of them has to go back for it.
+    if (ctx.rules >= Rules.Holds && Math.abs(o.y) > HOLDS.smash && [team * 2, team * 2 + 1].every((i) => Math.max(Math.abs(bodies[i]!.y), Math.abs(bodies[i]!.ty)) < HOLDS.near)) return;
     // Off the glass nobody knows where it goes before it has been there.
     const sees = o.walls ? Math.max(DASH.sees, flight.wallT + COMES_UP.sees) : DASH.sees;
     const both = line === NET || (hash(this.seed, this.strokes, 12) >>> 0) / 2 ** 32 < (ctx.rules >= Rules.Rushes ? RUSH.both : DASH.both);
@@ -1601,6 +1700,12 @@ export class Rally {
         then.tx = side * DASH.stays.x;
         then.ty = -dir * DASH.stays.y;
       } else if (runs.every(Boolean) && ctx.rules >= Rules.Onward) then.tx = spotX(ctx, i, NET, o.x, this.called[team].crossed);
+      // A calm run was worked out for the way to the net. Before `Rules.Kept` whoever stayed back was at the glass in the same time, as fast as a car.
+      if (then.over && ctx.rules >= Rules.Kept) {
+        // And whoever has no time to be calm runs.
+        if (ctx.rules >= Rules.Holds) then.over = 0;
+        calmly(then, ctx.seats[i]!.legs, o.t + RUSH.lands - then.since);
+      }
       this.later[i] = then;
     });
   }
@@ -1662,7 +1767,7 @@ export class Rally {
     else this.finish(hitters, 'winner');
   }
 
-  private remember(ch: Choice, c: Contact, seed: number, serveSide: 1 | -1 | 0): void {
+  private remember(ch: Choice, c: Contact, seed: number, serveSide: 1 | -1 | 0, weak: Shot | null): void {
     const contact = new Contact();
     contact.copy(c);
     this.history!.push({
@@ -1675,6 +1780,7 @@ export class Rally {
       serveSide,
       bodies: this.bodies.map((b) => ({ ...b })),
       end: flight.end,
+      weak,
     });
   }
 }

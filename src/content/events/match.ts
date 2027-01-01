@@ -74,7 +74,7 @@ export const MATCH_EVENTS: readonly EventSpec[] = [
   },
   {
     id: 'thirdSet', title: 'That one ball', theme: 'match', needs: ['closeLast'], foe: 'anyone', weight: 1.6, rest: 60,
-    text: 'People still talk about that one ball in the tiebreak. You know exactly whether it was in. You are the only one who does.',
+    text: 'People still talk about that one ball at the end. You know exactly whether it was in. You are the only one who does.',
     choices: [
       {
         label: 'Tell the truth', hint: 'You will sleep well. Your team would rather you slept badly.',

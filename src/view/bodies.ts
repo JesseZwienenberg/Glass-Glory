@@ -30,7 +30,8 @@ export interface Baked {
   n: number;
   parts: Record<string, Part>;
   joints: Record<string, [number, number, number]>;
-  grips: { L: Way; R: Way };
+  /** A hand around the handle of a racket, and one without anything in it. */
+  grips: { L: Way; R: Way }; fists: { L: Way; R: Way };
   /** For all heads together, which are the last of the corners. */
   moods: Record<Mood, Way>;
   /** Points on a head without hair, one after the other: headbands and caps go around it. */
@@ -71,8 +72,8 @@ export const BARE = 200;
 
 type Lists = 'pos' | 'size' | 'uv' | 'bone' | 'weight' | 'fade' | 'light' | 'weld' | 'tri' | 'few' | 'crowd';
 type RawWay = Omit<Way, 'at'> & { at: number };
-type Raw = Omit<Baked, Lists | 'grips' | 'moods'> & {
-  grips: Record<'L' | 'R', RawWay>; moods: Record<Mood, RawWay>;
+type Raw = Omit<Baked, Lists | 'grips' | 'fists' | 'moods'> & {
+  grips: Record<'L' | 'R', RawWay>; fists: Record<'L' | 'R', RawWay>; moods: Record<Mood, RawWay>;
   pos: [number, number];
 } & Record<Exclude<Lists, 'pos' | 'size'>, number>;
 
@@ -85,7 +86,7 @@ function read(file: ArrayBuffer): Bodies {
     const count = (k: 'tri' | 'few' | 'crowd'): number => Math.max(...parts.map((p) => p[k][0] + p[k][1]));
     const way = (w: RawWay): Way => ({ ...w, at: new Int8Array(file, start + w.at, 3 * w.n) });
     return {
-      n: r.n, parts: r.parts, joints: r.joints, skull: r.skull, grips: { L: way(r.grips.L), R: way(r.grips.R) }, moods: { joy: way(r.moods.joy), strain: way(r.moods.strain) },
+      n: r.n, parts: r.parts, joints: r.joints, skull: r.skull, grips: { L: way(r.grips.L), R: way(r.grips.R) }, fists: { L: way(r.fists.L), R: way(r.fists.R) }, moods: { joy: way(r.moods.joy), strain: way(r.moods.strain) },
       pos: new Int16Array(file, start + r.pos[0], 3 * r.n), size: r.pos[1],
       uv: new Uint16Array(file, start + r.uv, 2 * r.n), bone: new Uint8Array(file, start + r.bone, 4 * r.n), weight: new Uint8Array(file, start + r.weight, 4 * r.n),
       fade: new Uint8Array(file, start + r.fade, r.n), light: new Uint8Array(file, start + r.light, r.n), weld: new Uint16Array(file, start + r.weld, r.n),

@@ -207,7 +207,7 @@ class Builder {
     const ring = (y: number, rx: number, rz: number, c: THREE.Color, x = 0): number[] =>
       Array.from({ length: 8 }, (_, i) => this.vert((x + Math.sin((i / 8) * Math.PI * 2) * rx) * k, y * k, Math.cos((i / 8) * Math.PI * 2) * rz * k, c, w, 0.8));
     const grip = new THREE.Color('#1b1d22');
-    this.skin([ring(-0.092, 0.001, 0.001, grip), ring(-0.092, 0.019, 0.02, grip), ring(-0.082, 0.0165, 0.018, grip), ring(0.05, 0.0155, 0.0165, grip), ring(0.075, 0.017, 0.016, cf)]);
+    this.skin([ring(-0.092, 0.001, 0.001, grip), ring(-0.092, 0.019, 0.02, grip), ring(-0.082, 0.0148, 0.0158, grip), ring(0.05, 0.0138, 0.0148, grip), ring(0.075, 0.017, 0.016, cf)]);
     for (const side of [-1, 1]) this.skin([ring(0.055, 0.011, 0.014, cf, side * 0.008), ring(0.1, 0.0115, 0.015, cf, side * 0.032), ring(0.145, 0.012, 0.016, cf, side * 0.06)]);
     const n = 32;
     const half = 0.019 * k;
@@ -658,7 +658,7 @@ export function buildFigure(look: Look, left = false): Figure {
   }
   {
     // The hand without the racket closes into a fist.
-    const way = from.grips[left ? 'R' : 'L'];
+    const way = from.fists[left ? 'R' : 'L'];
     const size = way.size * (look.height * 0.955) / from.joints.crown![1];
     moves.z = size;
     const [go, turn] = [new Int8Array(4 * count), new Int8Array(4 * count)];
@@ -746,7 +746,7 @@ export function normals(pos: Float32Array, index: readonly number[], weld: Uint3
 export function holds(r: Joints, side: 'L' | 'R'): THREE.Vector3 {
   const [w, i, p] = [r[`wrist${side}`]!, r[`index${side}`]!, r[`pinky${side}`]!];
   const palm = i.clone().sub(w).cross(p.clone().sub(w)).normalize().multiplyScalar(side === 'L' ? -1 : 1);
-  return i.clone().add(p).multiplyScalar(0.5).addScaledVector(palm, 0.026).lerp(w, 0.06);
+  return i.clone().add(p).multiplyScalar(0.5).addScaledVector(palm, 0.025).lerp(w, -0.03);
 }
 
 const axes = { x: V(), y: V(), z: V() };

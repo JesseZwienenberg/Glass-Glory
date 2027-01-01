@@ -1,6 +1,7 @@
+import type { Contact } from './contact.ts';
 import type { PointContext } from './context.ts';
 import { Rules } from './craft.ts';
-import { facing, partnerOf, teamOf } from './court.ts';
+import { facing, partnerOf, teamOf, type Team } from './court.ts';
 import type { Shot } from './types.ts';
 
 /** The three places a pair can hold, as distance from the net. */
@@ -63,6 +64,42 @@ export const dashedAt = (rules: Rules, green: number): number => (rules >= Rules
  * and they stay changed until there is time to go back.
  */
 export const COVER = { from: 0.7, less: 0.15, most: 2, over: 1.2, time: 0.6 };
+
+/**
+ * One of a pair at the net is lobbed, and the other one stays there (Jesse: "if it's not a super deep lob, the other player can often just stay at the net, because his teammate will do a vibora or bandeja and keep the opponents in the back").
+ * That is for an overhead from at most `deep` metres from the net that is at least this much `comfort`, and from `far` when the others don't walk up behind their lob. For one from further back, and for a ball that only comes off the glass, they go back together as they always did.
+ * Afterwards they are still at the net, and when the overhead was so good that the others only just get to it they step in `step` times as far as anybody else (`CLOSES` in `rally.ts`: "the player that is not doing the overhead can even step in afterwards if the vibora is really good").
+ * While they are alone there they come along to the middle, but they stay `own` metres on their own side of it: otherwise all of that side is open.
+ */
+export const STAYS = { deep: 7.6, far: 8.6, comfort: 0.2, step: 1.6, own: 1.2 };
+
+/**
+ * Two who are at the net, less than `near` metres from it, only leave it for a reason (Jesse: "the team that executed the successful lob is stepping backwards. [...] good players should only give up the net sometimes when they get lobbed very well, or when a ball passes them,
+ * or when they play a not so good ball themselves and they fear getting punished"). So after their own stroke they stay, unless it was a lob that lands closer to the net than `SHORT_LOB`, or another ball that is so high when it gets to the others that they can hit it down (`EARNED.high` in `rally.ts`).
+ * And nobody runs to the back for an overhead from further than `smash` metres, or in for it: they are where they want to be.
+ */
+export const HOLDS = { near: 4.9, smash: 5 };
+
+/**
+ * Some run across to smash a lob that goes over their partner (Jesse: "run over to the right side of the court whenever the teammate gets lobbed to take the smash"): `Manner.hunts` is how
+ * often. They set off this much `sooner` after every lob, and take the ball when it comes at least `over` metres on the side of the partner, they can be there with this much `comfort` and
+ * no more than `scant` too little time to swing, and it is no further back than `far`, or `less` per bit that they are greener. Every other lob is for whoever has the best ball, as always.
+ * Their partner takes over the side that they leave when the ball is `swaps` metres over, which is sooner than in `COVER`, because this is what they agreed on.
+ */
+export const HUNTS = { over: 0.3, comfort: 0.42, scant: 0.25, far: 7.2, less: 2, sooner: 0.6, swaps: 0.6 };
+/** Which share of their time to react somebody needs who waits for a lob to smash. */
+export const waitFor = (ctx: PointContext, seat: number, lob: boolean): number => 1 - (lob ? HUNTS.sooner * (ctx.seats[seat]!.manner?.hunts ?? 0) : 0);
+/** The one of this pair who does that, or -1. When both do, everybody keeps the lobs on their own side. */
+export function hunterOf(ctx: PointContext, team: Team): number {
+  const [a, b] = [team * 2, team * 2 + 1].map((i) => !!ctx.seats[i]!.manner?.hunts) as [boolean, boolean];
+  return a === b ? -1 : team * 2 + (a ? 0 : 1);
+}
+/** Whether player `seat` goes for this lob, when this is the overhead that they could hit. `luck` is from 0 to 1. */
+export function goesFor(ctx: PointContext, seat: number, o: Readonly<Contact>, crossed: boolean, luck: number): boolean {
+  const { manner, green } = ctx.seats[seat]!;
+  return manner !== null && luck < manner.hunts && o.ok && o.comfort >= HUNTS.comfort && o.scant <= HUNTS.scant
+    && -Math.sign(homeOf(ctx, seat, crossed)) * o.x >= HUNTS.over && Math.abs(o.y) <= HUNTS.far - HUNTS.less * green;
+}
 
 export const MID_DEPTH = 5.4;
 export const BACK_DEPTH = 8.2;
@@ -178,12 +215,12 @@ export function lineAfter(
   }
 }
 
-/** Where the partner goes while a team-mate at (cx, cy) plays the ball: `called` when the pair has agreed on something else than usual. */
-export function coverSpot(ctx: PointContext, seat: number, cx: number, cy: number, out: { x: number; y: number }, { line: held, crossed }: Pick<Called, 'line' | 'crossed'> = AS_USUAL): void {
+/** Where the partner goes while a team-mate at (cx, cy) plays the ball: `called` when the pair has agreed on something else than usual, and `stays` when they don't go back with them, see `STAYS`. */
+export function coverSpot(ctx: PointContext, seat: number, cx: number, cy: number, out: { x: number; y: number }, { line: held, crossed }: Pick<Called, 'line' | 'crossed'> = AS_USUAL, stays = false): void {
   const team = teamOf(seat);
   const dir = facing(team);
   const depth = -cy * dir;
-  const usual = depth > 6.6 ? BACK : depth > 5 ? MID : NET;
+  const usual = stays ? NET : depth > 6.6 ? BACK : depth > 5 ? MID : NET;
   const line: Line = held === null ? usual : ctx.rules >= Rules.Wish ? besideMate(held, usual) : held;
   // Slide in behind a team-mate who is pulled wide, or away from one who came across.
   const width = widthOf(ctx, line);
@@ -193,5 +230,7 @@ export function coverSpot(ctx: PointContext, seat: number, cx: number, cy: numbe
   out.x = Math.max(-3.9, Math.min(3.9, home + drift * 0.45));
   const side = Math.sign(home);
   if (ctx.rules >= Rules.Together && cx * side < 0) out.x = side * Math.min(out.x * side, Math.max(-TOGETHER.past, cx * side + TOGETHER.rope[line]!));
+  // Alone in front they guard the middle from their own side, because nobody else has that.
+  if (stays) out.x = side * Math.max(out.x * side, STAYS.own);
   out.y = -dir * lineDepth(ctx, seat, line);
 }

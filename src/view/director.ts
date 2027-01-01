@@ -37,7 +37,8 @@ import { INDOORS, type Evening } from './weather.ts';
 
 export type Mode = 'parade' | 'film';
 /** Where I look from. */
-export const VIEWS = ['behind', 'head', 'above', 'eyes'] as const;
+/** From behind and high, from behind as low as on television, behind my head, from above, and through my own eyes. */
+export const VIEWS = ['behind', 'tv', 'head', 'above', 'eyes'] as const;
 export type View = (typeof VIEWS)[number];
 /** Who films a replay: a film crew that comes close, one of those views as in the rally, or a camera that I turn around the court myself. */
 export type Watch = 'film' | View | 'free';
@@ -60,6 +61,8 @@ export interface Events {
   freeze?: () => void;
   /** The ball is dead. */
   over?: () => void;
+  /** The same moment, for whoever only listens: how that point went. Not in a replay. */
+  point?: (f: Film) => void;
   /** The film has nothing more to show. A replay only says so when it runs `once`, and otherwise it starts over. */
   end?: () => void;
   /** The replay starts to show this, or null for what lies in between and comes by as it was. `last`: nothing special comes after it, and `end`: nothing at all. `first`: it starts here, or starts over. */
@@ -150,7 +153,9 @@ const TURNING = 3.2;
 const BEHIND_ME = 1.6;
 /** Degrees per second: how fast a low camera swings after a ball into the side fence, at most. */
 const HEAD_SPEED = 220;
-/** And how fast it turns to my partner after a point. */
+/** The camera of a broadcast goes up with a high lob, and keeps the floor in the picture from so many degrees below the horizon. */
+const TV_FLOOR = 23;
+/** And how fast a low one turns to my partner after a point. */
 const LOOK_SPEED = 100;
 /** Degrees that the camera behind my head turns at the most to keep me in the picture when I am outside the court. */
 const OUTSIDE = 60;
@@ -194,6 +199,10 @@ const ownSide = (path: Path): Path['marks'][number] | null => {
 const IN_THE_GATE = 0.6;
 /** How fast a ball would go that hits the net as hard as a racket that is tapped into it, in metres per second. */
 const TAPS = 8;
+/** Below this speed, in metres per second, a bounce leaves a fainter ring on the floor. */
+const RINGS = 4;
+/** From when on the ball of this film lies still because somebody stops it: then it touches nothing any more. */
+const stopped = (f: Film): number => (f.over && pauseAfter(f)?.bring?.rests) ?? Infinity;
 /** Pixels to swipe from the middle to the furthest angle: slowly, because it takes only a few degrees to see depth. */
 const SWIPE = 300;
 /** How much bigger the ring for my target is while there is no shot that goes with it. */
@@ -203,7 +212,7 @@ const SLIDE = 38;
 /** Milliseconds after time has stopped in which a finger was still busy with the rally. */
 const BUSY = 350;
 
-const straight = (): Record<View, number> => ({ behind: 0, head: 0, above: 0, eyes: 0 });
+const straight = (): Record<View, number> => ({ behind: 0, tv: 0, head: 0, above: 0, eyes: 0 });
 
 /** Where this ball has hit the net, for as long as the net still moves. */
 function dentOf(s: Stroke, age: number): Dent | null {
@@ -921,6 +930,7 @@ export class Director {
     if (!f.over) return;
     if (!this.told.over && this.t >= f.over.at) {
       this.told.over = true;
+      this.on.point?.(f);
       this.on.over?.();
     }
     // Nobody is cut off halfway a high five.
@@ -972,7 +982,7 @@ export class Director {
         if (s.trick && this.play.drama) this.on.trick?.(s);
         this.on.next?.(f.strokes[i + 1]?.hitter ?? f.pending?.hitter ?? -1);
       }
-      const until = f.strokes[i + 1]?.at ?? Infinity;
+      const until = f.strokes[i + 1]?.at ?? stopped(f);
       for (const m of touchesOf(s.path)) {
         const t = s.at + m.t;
         if (a >= t || b < t || t >= until) continue;
@@ -987,14 +997,14 @@ export class Director {
     if (five && a < five.at && b >= five.at) this.on.clap?.(five.hands.x, -five.hands.z);
     const bring = this.troupe.bringing(f, b);
     if (!bring) return;
-    const { flight, seat, film, since, takes } = bring;
+    const { flight, seat, film, since, rests } = bring;
     if (flight?.how === 'send' && a < flight.hit && b >= flight.hit) this.on.feed?.(seat, flight.from.x, -flight.from.z, Math.hypot(flight.at.x - flight.from.x, flight.at.z - flight.from.z) / (flight.there - flight.hit));
     for (const t of knocks(bring)) if (a < t && b >= t) this.on.feed?.(seat, bring.ball.x, -bring.ball.z, KNOCKS);
     // The old ball may still bounce when the next film has begun.
     const s = film.strokes.at(-1);
     if (film !== f && s) for (const m of touchesOf(s.path)) {
       const t = s.at + m.t - since;
-      if (a < t && b >= t && t < takes) this.on.mark?.(m, slow);
+      if (a < t && b >= t && t < rests) this.on.mark?.(m, slow);
     }
   }
 
@@ -1164,8 +1174,9 @@ export class Director {
     let turf: Mark | undefined;
     let glass: Mark | undefined;
     let wire = false;
+    const until = s && !f.strokes[i + 1] ? Math.min(age, stopped(f) - s.at) : age;
     for (const m of s ? touchesOf(s.path) : []) {
-      if (m.t > age) break;
+      if (m.t > until) break;
       if (m.thing) continue;
       // The ring also shows on the fence, when that holds the ball, and on the net.
       if (m.on === 'turf' || m.on === 'net' || m.held) [turf, wire] = [m, m.on !== 'turf'];
@@ -1181,7 +1192,8 @@ export class Director {
       // Right beside the net it is small, so that it lies on one side of it.
       const size = turf.on === 'net' ? 0.75 : wire ? clamp(this.camera.position.distanceTo(this.ring.position) / 6, 0.6, 2) : clamp((Math.abs(turf.y) + 0.1) / 0.62, 0.4, 1);
       this.ring.scale.setScalar(size * (0.12 + 0.5 * Math.sqrt(q)));
-      this.ring.material.opacity = (1 - q) * 0.9;
+      // A ball that only hops along after the point leaves hardly any.
+      this.ring.material.opacity = (1 - q) * 0.9 * Math.min(1, turf.speed / RINGS);
     }
 
     const { target } = this;
@@ -1254,11 +1266,12 @@ export class Director {
     }
     const beside = this.beside(f);
     this.aside += ((beside !== 0 && this.shown !== 'eyes' && this.shown !== 'head' ? 1 : 0) - this.aside) * (this.cut ? 1 : 1 - Math.exp(-9 * dt));
-    const rig = this.rig.at(this.turns[this.shown], beside);
+    const turn = this.turns[this.shown];
     const above = this.from === 'above';
     const near = this.low ? this.lingers(f, this.nearby(f, ball, swung, dt)) : null;
     const still = this.frozen || this.hop;
-    const base = near ?? (above ? (still ? rig.top : rig.flat) : still ? rig.decide : rig.live);
+    const tv = this.from === 'tv';
+    const base = near ?? (tv ? this.rig.tv(turn, beside)[still ? 'decide' : this.play.live ? 'live' : 'watch'] : this.rig.at(turn, beside)[above ? (still ? 'top' : 'flat') : still ? 'decide' : 'live']);
     goal.pos.copy(base.pos);
     goal.look.copy(base.look);
     goal.fov = base.fov;
@@ -1269,7 +1282,9 @@ export class Director {
       turned();
       return;
     }
-    if (!near) {
+    // On television the camera stays where it is, and only goes up with a high lob.
+    if (tv) lookUp(goal, ball, TV_FLOOR);
+    else if (!near) {
       // I have to see where I am, wherever the ball is. When they walk to the next point, all four count.
       const walk = this.parting(f);
       const middle = walk > 0 ? this.troupe.steps().reduce((sum, p) => sum + p.x / 4, 0) : 0;
@@ -1505,7 +1520,7 @@ export class Director {
       return net ? { x: net.x, z: -net.y } : null;
     }
     if (!s || s.hitter < 2 || (f.over && this.t > f.over.at + 0.4)) return null;
-    const fence = s.path.marks.find((m) => m.on === 'mesh' && m.y < 0 && Math.abs(m.x) > HALF_WIDTH - 0.1);
+    const fence = s.path.marks.find((m) => m.on === 'mesh' && !m.thing && m.y < 0 && Math.abs(m.x) > HALF_WIDTH - 0.1);
     if (!fence) return null;
     const age = this.t - s.at;
     const [, x, y] = ballOn(s.path, Math.min(age + AHEAD, s.path.dead));

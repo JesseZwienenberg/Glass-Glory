@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { addPoint, currentServer, endsSwapped, gamesTotal, isGoldenPoint, minPointsToEnd, newScore, servesFromRight, type Score } from '../src/sim/score.ts';
+import { USUAL_FORMAT, addPoint, advantageOf, currentServer, deciderOf, deuceOf, endsSwapped, gamesTotal, minPointsToEnd, newScore, pointsText, servesFromRight, wasSuper, type Format, type Score } from '../src/sim/score.ts';
 import { Rng } from '../src/sim/rng.ts';
 
 const play = (s: Score, points: string): Score => {
@@ -8,6 +8,47 @@ const play = (s: Score, points: string): Score => {
 };
 const games = (s: Score, list: string): Score => play(s, [...list].map((c) => c.repeat(4)).join(''));
 
+describe('deuce', () => {
+  const at = (deuce: Format['deuce'], points: string): Score => play(newScore([0, 2, 1, 3], { deuce, third: 'set' }), points);
+
+  test('a star point: advantage twice, and the third deuce decides', () => {
+    const s = at('star', 'aaabbb');
+    expect([deuceOf(s), deciderOf(s), pointsText(s)]).toEqual([1, null, ['40', '40']]);
+    addPoint(s, 0);
+    expect([deuceOf(s), advantageOf(s), pointsText(s)]).toEqual([0, 0, ['Ad', '40']]);
+    addPoint(s, 1);
+    expect([deuceOf(s), deciderOf(s), pointsText(s)]).toEqual([2, null, ['40', '40']]);
+    addPoint(s, 1);
+    expect([advantageOf(s), pointsText(s)]).toEqual([1, ['40', 'Ad']]);
+    addPoint(s, 0);
+    expect([deuceOf(s), deciderOf(s), pointsText(s)]).toEqual([0, 'star', ['40', '40']]);
+    expect(s.games).toEqual([0, 0]);
+    addPoint(s, 1);
+    expect(s.games).toEqual([0, 1]);
+    expect(s.points).toEqual([0, 0]);
+  });
+
+  test('two points in a row win the game before that', () => {
+    expect(at('star', 'aaabbbaa').games).toEqual([1, 0]);
+    expect(at('star', 'aaabbbabbb').games).toEqual([0, 1]);
+  });
+
+  test('without a deciding point it goes on until somebody is two ahead', () => {
+    const s = at('advantage', 'aaabbb' + 'ab'.repeat(9));
+    expect(s.games).toEqual([0, 0]);
+    expect([deuceOf(s), deciderOf(s), pointsText(s)]).toEqual([10, null, ['40', '40']]);
+    expect(play(s, 'bb').games).toEqual([0, 1]);
+  });
+
+  test('40-30 is a game point and no advantage, and a tiebreak knows no deuce', () => {
+    expect([advantageOf(at('star', 'aaabb')), pointsText(at('star', 'aaabb'))]).toEqual([null, ['40', '30']]);
+    expect(at('star', 'aaabba').games).toEqual([1, 0]);
+    const s = games(newScore([0, 2, 1, 3], USUAL_FORMAT), 'abababababab');
+    play(s, 'aaabbb');
+    expect([s.mode, deuceOf(s), deciderOf(s), pointsText(s)]).toEqual(['tiebreak', 0, null, ['3', '3']]);
+  });
+});
+
 describe('games and sets', () => {
   test('four straight points win a game', () => {
     const s = play(newScore(), 'aaaa');
@@ -15,9 +56,10 @@ describe('games and sets', () => {
     expect(s.points).toEqual([0, 0]);
   });
 
-  test('deuce is one golden point', () => {
+  test('deuce is one golden point, in a score from before there was a choice', () => {
     const s = play(newScore(), 'aaabbb');
-    expect(isGoldenPoint(s)).toBe(true);
+    expect(deciderOf(s)).toBe('golden');
+    expect(deuceOf(s)).toBe(0);
     addPoint(s, 1);
     expect(s.games).toEqual([0, 1]);
   });
@@ -53,6 +95,20 @@ describe('games and sets', () => {
     expect(s.winner).toBe(0);
     expect(s.sets[2]).toEqual([11, 9]);
     expect(gamesTotal(s)).toEqual([7, 6]);
+  });
+
+  test('or a whole third set, with a tiebreak at 6-6', () => {
+    const s = games(newScore([0, 2, 1, 3], { deuce: 'golden', third: 'set' }), 'aaaaaabbbbbb');
+    expect(s.mode).toBe('game');
+    expect(s.winner).toBeNull();
+    games(s, 'aaaaabbbbbba');
+    expect(s.mode).toBe('tiebreak');
+    play(s, 'bbbbbbb');
+    expect(s.winner).toBe(1);
+    expect(s.sets).toEqual([[6, 0], [0, 6], [6, 7]]);
+    expect(wasSuper(s.sets[2]!)).toBe(false);
+    // Every game of it counts, where a super tiebreak is one game.
+    expect(gamesTotal(s)).toEqual([12, 13]);
   });
 
   test('two sets win the match and later points change nothing', () => {

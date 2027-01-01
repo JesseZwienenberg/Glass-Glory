@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { partnerOf, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { AS_USUAL, COVER, hasCalled, homeOf } from '../src/sim/formation.ts';
+import { AS_USUAL, COVER, hasCalled, homeOf, hunterOf } from '../src/sim/formation.ts';
 import { bodyAt } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -22,7 +22,7 @@ const start = (seed: number, rating: number, rules: Rules = NOW, tactic: Tactic 
 const best = (r: Rally) => r.contacts.reduce((a, b) => (b.ok && (!a.ok || b.comfort > a.comfort) ? b : a));
 
 interface Count {
-  points: number;
+  strokes: number;
   /** Balls that somebody plays more than a metre on the side of the partner, and how often half of the court is open when the others hit after that. */
   over: number;
   open: number;
@@ -30,7 +30,7 @@ interface Count {
   bumps: number;
 }
 function count(rating: number, rules: Rules, points: number): Count {
-  const n: Count = { points, over: 0, open: 0, bumps: 0 };
+  const n: Count = { strokes: 0, over: 0, open: 0, bumps: 0 };
   const at = [0, 1].map(() => ({ x: 0, y: 0, vx: 0, vy: 0 })) as [{ x: number; y: number; vx: number; vy: number }, { x: number; y: number; vx: number; vy: number }];
   for (let seed = 1; seed <= points; seed++) {
     const r = start(seed, rating, rules);
@@ -47,6 +47,7 @@ function count(rating: number, rules: Rules, points: number): Count {
       if (near < 0.5) n.bumps++;
     }
     const h = r.history!;
+    n.strokes += h.length;
     for (let j = 2; j < h.length - 1; j++) {
       const [was, now, then] = [h[j - 1]!, h[j]!, h[j + 1]!];
       const mate = partnerOf(now.hitter);
@@ -64,10 +65,12 @@ describe('partners cover for each other', () => {
     test(`they no longer both stand in one corner at level ${level}`, () => {
       const [before, now] = [count(level, Rules.Patient, 900), count(level, NOW, 900)];
       expect(before.open).toBeGreaterThan(30);
-      expect(now.over).toBeLessThan(before.over * 0.75);
-      expect(now.over).toBeGreaterThan(before.over * 0.2);
-      expect(now.open).toBeLessThan(before.open * 0.4);
-      expect(now.bumps).toBeLessThan(before.bumps * 0.5 + 2);
+      // Longer points have more of everything.
+      const more = now.strokes / before.strokes;
+      expect(now.over).toBeLessThan(before.over * more * 0.75);
+      expect(now.over).toBeGreaterThan(before.over * more * 0.2);
+      expect(now.open).toBeLessThan(before.open * more * 0.4);
+      expect(now.bumps).toBeLessThan(before.bumps * more * 0.5 + 2);
     });
 
   test('whoever takes a ball in the corner of the partner has that side from then on, until there is time to go back', () => {
@@ -84,6 +87,8 @@ describe('partners cover for each other', () => {
         const [own, theirs] = [teamOf(h), teamOf(r.hitter)];
         const mate = partnerOf(r.hitter);
         for (const c of r.called) expect(hasCalled(c)).toBe(false);
+        // A Lob Hunter goes across sooner, and not for the ball that is the easiest: `traits.test.ts` is about that.
+        if (hunterOf(r.ctx, theirs) === r.hitter) continue;
         // The pair that gets the ball.
         const c = r.called[theirs];
         const o = best(r);

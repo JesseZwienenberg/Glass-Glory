@@ -19,7 +19,7 @@ export const TRAITS = [
   // What they do at the back.
   'wall', 'glassWhisperer', 'glassShy', 'blocker', 'counterpuncher', 'boaster', 'lobber', 'chiquitaArtist', 'slicer', 'tennisPlayer',
   // Legs, and where they stand.
-  'quick', 'stationary', 'netRusher', 'backliner', 'poacher', 'escapeArtist',
+  'quick', 'stationary', 'netRusher', 'backliner', 'poacher', 'escapeArtist', 'lobHunter',
   // Whom they pick, and what they are like.
   'bodyHunter', 'middleMan', 'targetFinder', 'flair', 'iceCold', 'choker', 'slowStarter', 'hothead',
 ] as const;
@@ -64,6 +64,8 @@ export interface Manner {
   rooted: number;
   /** How much more of the middle is theirs. */
   claims: number;
+  /** How often they run across to smash a lob that goes over their partner, when they can be there in time: see `HUNTS`. */
+  hunts: number;
   /** How much of the doubt about a ball that may leave the court they don't have, and whether they also run out for a smash from right at the back. */
   eager: number;
   runsOut: boolean;
@@ -82,7 +84,7 @@ export interface Manner {
 
 const CALM: Readonly<Manner> = {
   flat: false, cuts: false, rolls: false, glass: 0, air: 0, outside: 0, swing: 0, punch: 0, feeds: 0, winner: 0, steady: 0, atBody: 0, between: 0, weaker: 0,
-  up: 0, stays: 0, still: false, rooted: 0, claims: 0, eager: 0, runsOut: false, taps: 0, nimble: 0, shows: 0, cold: 0, warm: 0, hot: 0,
+  up: 0, stays: 0, still: false, rooted: 0, claims: 0, hunts: 0, eager: 0, runsOut: false, taps: 0, nimble: 0, shows: 0, cold: 0, warm: 0, hot: 0,
 };
 
 export interface TraitSpec {
@@ -128,6 +130,7 @@ export const TRAIT_SPECS: Readonly<Record<Trait, TraitSpec>> = {
   backliner: { attributes: { ground: 5, glass: 4, lob: 4 }, body: { ball: { beforeGlass: 0.92, offGlass: 0.92 }, shots: { lob: { spread: 0.88 }, ground: { spread: 0.9 } } }, manner: { stays: 0.45, air: -0.02 } },
   poacher: { attributes: { anticipation: 5, net: 5 }, qualities: { legs: 5 }, manner: { claims: 0.5, air: 0.04 } },
   escapeArtist: { attributes: { speed: 7, stamina: 5 }, qualities: { smashDefence: 20 }, body: { legs: { reach: 0.05 } }, manner: { eager: 0.8, runsOut: true, outside: 0.3 } },
+  lobHunter: { attributes: { smash: 8, anticipation: 4 }, qualities: { smash: 5, kick: 5 }, taste: { smash: 0.05, kick: 0.05 }, manner: { hunts: 1 } },
 
   bodyHunter: { qualities: { power: 4 }, taste: { lob: -0.01 }, manner: { atBody: 0.09 } },
   middleMan: { manner: { between: 0.07 } },
@@ -143,7 +146,7 @@ export const TRAIT_SPECS: Readonly<Record<Trait, TraitSpec>> = {
 const OPPOSITE: readonly (readonly [Trait, Trait])[] = [
   ['smasher', 'tame'], ['hardHitter', 'tame'], ['aggressive', 'tame'], ['tapOutMerchant', 'tame'], ['flatOverhead', 'slicer'], ['flatOverhead', 'tame'], ['tennisPlayer', 'slicer'],
   ['glassWhisperer', 'glassShy'], ['glassWhisperer', 'blocker'], ['wall', 'glassShy'], ['boaster', 'glassShy'], ['wall', 'aggressive'],
-  ['quick', 'stationary'], ['netRusher', 'backliner'], ['netRusher', 'stationary'], ['poacher', 'stationary'], ['poacher', 'backliner'], ['escapeArtist', 'stationary'],
+  ['quick', 'stationary'], ['netRusher', 'backliner'], ['netRusher', 'stationary'], ['poacher', 'stationary'], ['poacher', 'backliner'], ['escapeArtist', 'stationary'], ['lobHunter', 'stationary'], ['lobHunter', 'backliner'], ['lobHunter', 'tame'],
   ['tapOutMerchant', 'backliner'], ['iceCold', 'choker'], ['iceCold', 'hothead'], ['lobber', 'aggressive'], ['lobber', 'hardHitter'], ['lobber', 'tennisPlayer'], ['middleMan', 'bodyHunter'],
 ];
 export const goTogether = (a: Trait, b: Trait): boolean => a !== b && !OPPOSITE.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
@@ -167,6 +170,8 @@ const OFTEN: Readonly<Record<Style, { is: Partial<Record<Trait, number>>; also: 
     also: { choker: 1, slowStarter: 1, hothead: 1, serviceMaster: 1, lobber: 1, counterpuncher: 1, glassWhisperer: 1, tapOutMerchant: 1 },
   },
 };
+/** Some who like the net run across for the lobs of their partner as well, this often. It is drawn apart, so that everybody else is who they were before there was such a trait. */
+const HUNTERS: Partial<Record<Style, number>> = { bomber: 0.15, netHunter: 0.12, counterpuncher: 0.05 };
 /** What anybody can be on top of that. */
 const NERVES: Partial<Record<Trait, number>> = { iceCold: 2, choker: 2, slowStarter: 2, hothead: 2, targetFinder: 1, middleMan: 1 };
 
@@ -191,6 +196,8 @@ export function traitsFor(id: string, style: Style): Trait[] {
   add(draw(rng, OFTEN[style].is, out));
   if (rng.next() < SECOND) add(draw(rng, OFTEN[style].also, out));
   if (rng.next() < THIRD) add(draw(rng, NERVES, out));
+  const hunts = new Rng(hash(hashText(id), 31)).next() < (HUNTERS[style] ?? 0);
+  if (hunts && out.length < 3 && out.every((t) => goTogether(t, 'lobHunter'))) out.push('lobHunter');
   return out;
 }
 
@@ -206,7 +213,7 @@ export function styleFrom(traits: readonly Trait[]): Style {
   for (const style of Object.keys(OFTEN) as Style[]) {
     if (style === 'allRounder') continue;
     const { is, also } = OFTEN[style];
-    const much = traits.reduce((s, t) => s + (is[t] ?? 0) * 2 + (also[t] ?? 0) * 0.3, 0);
+    const much = traits.reduce((s, t) => s + (is[t] ?? 0) * 2 + (also[t] ?? 0) * 0.3 + (t === 'lobHunter' ? (HUNTERS[style] ?? 0) : 0), 0);
     if (much > most) [best, most] = [style, much];
   }
   return best;
@@ -234,7 +241,7 @@ export const TRAIT_WORTH: Readonly<Record<Trait, Rungs>> = {
   counterpuncher: [-1.5, -1, -1.1, -0.5], boaster: [-0.8, 0.2, 0.4, 0.5], lobber: [-0.9, -0.7, 0.4, 0.6],
   chiquitaArtist: [-4.7, 0.3, -0.3, -1.4], slicer: [-3.6, -1.3, -1.8, -2.6], tennisPlayer: [-1.7, -0.4, -1, -1.1],
   quick: [1.7, 1, 2.1, 2.4], stationary: [-16, -6, -5.6, -4.4], netRusher: [1.5, 0.6, -0.2, 0.5],
-  backliner: [-10, -6.2, -4.4, -3.5], poacher: [-0.8, 0.3, -0.1, -0.4], escapeArtist: [0.3, 0.6, 0.2, 0],
+  backliner: [-10, -6.2, -4.4, -3.5], poacher: [-0.8, 0.3, -0.1, -0.4], escapeArtist: [0.3, 0.6, 0.2, 0], lobHunter: [-0.5, 0.1, -0.4, 0.3],
   bodyHunter: [-4.3, -1.9, -1.7, -1.3], middleMan: [-0.6, 0, -0.8, -0.1], targetFinder: [-4.1, -0.8, -0.9, -0.3],
   flair: [0.1, 0.3, 0, -0.1], iceCold: [0.4, 0.5, 0.2, 0.5], choker: [-0.5, 0.2, -0.4, 0.2],
   slowStarter: [-0.5, -0.3, -1, -0.6], hothead: [0.1, -0.1, -0.5, -0.3],

@@ -820,9 +820,12 @@ One line each: what was chosen, and why.
 - **Whoever has little time doesn't get all the way down**: a full lunge out of nothing dropped the hips 41 centimetres in a tenth of a second, and nobody falls that fast. A racket that ends a bit further from the ball is what really happens.
 - **The tap on the net is heard**: from the camera behind the court the racket is a few pixels, and the sound tells what they do.
 - **The nearest one still goes when that is the server**, although the tester's idea was to send the partner when they are hardly further away: it is what Jesse asked for, and measured over 649 points it doesn't make the long pauses rarer (27 instead of 26 in 100), because then the ball has to be given as well.
+- **After the point a ball rolls as far as a real one** (Jesse, 1 January: it "comes to a full stop like pretty soon"): measured from the ball in two professional finals, because a guess had made the turf brake four times too hard. Only the picture changes, so no point ends differently.
+- **The pair stops a ball that still rolls instead of waiting for it**: a real one rolls for up to ten seconds, and the time between two points was fine (Jesse, 31 December). It takes 0.2 seconds more on average now.
+- **A smash that comes home still bites in the turf, also after the point**: it is full of backspin, and Jesse didn't want to see it roll back to the glass.
 - **"Next point" during the walk goes to the serve of that point, and only skips the point when it is pressed again** (found by the tester): whoever presses it then has seen enough of somebody who fetches a ball, not of a point that hasn't begun.
 - **In a match that I play a tap on the court skips the walk to the next point**: a swipe there is already a plan for the point, and a button for it would only be in the way.
-- **Who picks the ball up with a racket** (Jesse, 1 January: from level 5 on "often" with the side of the foot and the racket, from level 2 on "most of the time" with the racket on top of the ball): 62 and 80 times in 100, and the rest mostly by hand, because nobody does it the same way every time. Nobody below level 5 does it at all.
+- **Who picks the ball up with a racket** (Jesse, 1 January: from level 5 on "often" with the side of the foot and the racket, from level 2 on "most of the time" with the racket on top of the ball): both 80 times in 100, and the rest mostly by hand, because nobody does it the same way every time. A foot needs half a metre of room, and since the ball rolls on half of them end up closer to the net or the glass than that, so from level 5 on it is 4 in 10 of all balls. Nobody below level 5 does it at all.
 - **With the outside of the foot on the side of the racket**: the ball is between the two then, and nobody has to cross their legs. It needs half a metre around the ball, so beside the glass level 5 to 3 use a hand.
 - **The ball that bounces up is caught with the other hand**: everything after that, the throw and the hit to the server, stays as it was. A second hit comes in a third of the cases and costs a quarter of a second.
 - **It may cost a tenth of a second per point**: Jesse finds the time between two points fine, so they turn to the server while the ball still comes up, and walk on as soon as they have it.
@@ -924,12 +927,26 @@ One line each: what was chosen, and why.
 - **An arm may still be touched in the last 0.05 seconds before the hit**: then the racket is on its way to that ball.
 - **They also step aside for a ball that flies on after the point** (found by the tester): letting it bounce off them would need the engine or a second way of the ball for every body, and stepping aside is what people do. A slow ball at their feet may touch a shoe.
 - **A low ball right beside the body may still end at their own knee** (5 of 1,570 balls): to repair that everybody would have to stand differently for every low ball.
+- **Whoever runs out for a smash sprints in the picture, whatever their speed is** (Jesse, 1 January: "at least they should look like they are running"): they go 3.3 metres per second on average and 4.4 at the most, which for real people is a jog, and the recording that fitted best was a jog too: upright, with the feet low. The speed is the engine's, so the look had to change: long steps, a body that leans forward 13 degrees, arms that pump.
+- **One recording for every sprint**: the only other one that is fast enough has hips that shake at 8 metres per second, which is a mistake in the recording.
+- **They are early for a ball that they get, and not for one that they don't**: running hard and then waiting for it is what people do, but somebody who stands beside a ball that drops dead looks like they gave up.
+
+## A lower camera, as on television (1 January)
+
+- **It is a view of its own, and the usual one stays the first**: Jesse wants to keep that camera and have this one beside it.
+- **It stands exactly where the camera of a broadcast stands, also on a tall phone**: closer by or higher would make the players bigger, but it would not look like television any more. So players are smaller here than in the usual view.
+- **It doesn't walk along with me or the ball**: the one on television doesn't either, and the whole court is in the picture anyway.
+- **"Low" in a replay, because "TV" is the film crew there.** Its sign is a court on a screen.
+- **On a small phone "Replay" and "Coach" make way while the views are unfolded**: with five of them they would stand in front of "Other shot".
 
 ## Traits and stats (31 December)
 
 - **Traits have no price** (Jesse): what a trait is worth comes off everything somebody can do alike. A price on one thing would make every Wall bad in attack, and that is what Tame is for.
 - **Traits replace the eight styles on every screen**, and `style` stays inside, because plans, rackets and bots ask for a kind of player and because people from before have nothing else.
 - **Glass Shy is a trait of its own**, next to the 31 that Jesse approved: a Tennis Player who is bad after the glass is only one kind of tennis player, the same way as with Wall and Tame.
+- **Lob Hunter is a trait of its own and not a part of Poacher** (Jesse, 1 January): a Poacher takes balls in the middle, and this is about leaving your own side for a smash on the other one.
+- **A Lob Hunter only leaves for a ball that they can really smash** (`HUNTS`): running across for a bandeja from far back leaves half the court open for nothing. Waiting closer to the middle was tried as well and left out: it cost 2 points in 100 at level 0 and brought no more smashes.
+- **Random people get Lob Hunter by a draw of its own** (`HUNTERS` in `traits.ts`): in the list of the others it would have changed what many people who are there already are known for.
 - **Whoever is drawn has one or two traits, and now and then three** (`SECOND`, `THIRD`), **but anybody can have up to six** (`MOST_TRAITS`; Jesse, 1 January: "I want to allow more than 2 traits for the professional players and for any player at all, really"): with six for everybody nobody would stand out any more. Pairs in which somebody has 3, 5 or 6 of them win 48 to 52 points in 100 at levels 0, 2, 5 and 7.6, so what they are worth together is the sum of what each is worth.
 - **Short overviews show the two that describe somebody best** (`standouts` in `src/data/traits.ts`), worked out and not written down: how much others notice of a trait (`TELLS`), how far the stats of that player go along with it, and a bit the order in the list. So whoever gets another trait on the match sheet gets the right two as well.
 - **Whoever plays by hand can't choose traits that only choose for them** (Aggressive, Net Rusher, Stationary and six more): for them it would be a label that does nothing.
@@ -945,6 +962,16 @@ One line each: what was chosen, and why.
 - **The tap on the net goes by somebody's level and not by their hands** (`MASTERS` in `film.ts`): a Stationary of level 1 has the arm of a level better, so that a level stays an even match, and Jesse wants that tap only at level 0.
 - **Time never makes a ball off the glass harder** (`gauge` in `shots.ts`): with time to spare it became as easy as a normal ball, and for a Glass Whisperer, a Wall or a Stationary that was a step back from what they can do on the run. Only for people with traits, so that old points stay what they were; on who wins it has no effect that can be measured.
 
+## Animations from close by (1 January)
+
+- **Outside the court the picture turns the player around and not the ball** (Jesse: "the movements the players make are very wonky"): the ball always comes off the back glass there, and nobody can hit that while they look at the net. Changing the engine would have changed who wins, for something that is only looks.
+- **So a forehand of the engine is a backhand in the picture out there**: the other way was a body that bends over backwards. The options still say what the engine has, because its chances belong to that side.
+- **At that hit the body may be up to 1.8 m from the engine's place**: with 0.95 m the ball was still behind them in 56 of 121 hits. Nobody sees where the engine has them, and everybody sees a ball behind a back.
+- **The head may turn up to 83 degrees out there** (it was 60): they have to look back at the ball, as people do, and turning the whole body further took the shoulder away from the court.
+- **The racket is fixed in the hand**: with a wrist that is free to go anywhere each pose was easy to make, but the handle came out of the fingers. It costs nothing at the hit, because the arm takes up the difference.
+- **The free hand touches the racket with its fingertips and doesn't close around the throat**: for that its fingers would have to bend by themselves, and real players do both.
+- **The fingers are bent once, by a script, and not at every picture**: the bodies have no bones in their fingers, and the hand hardly changes its grip during a point.
+
 ## The groups of players (31 December)
 
 - **Somebody from a group plays at their own level in a friendly**, and the regulars of the club still at the one that was chosen: a person with a rating who adapts to me would not be that person.
@@ -952,7 +979,7 @@ One line each: what was chosen, and why.
 - **The regulars of the club fill up a level that has too few people, and not the random players**: first it was the random ones, also when they were switched off, and then the switch did nothing in a friendly. The regulars play at any level.
 - **Two people with the same first name and letter get their rating behind it**, and not a second letter: one letter is what Jesse chose to show.
 - **Who isn't described gets one mild trait or none**: with the traits and the luck that a career hands out stats went from 17 to 80, and Jesse wants "not a huge variance".
-- **Nobody is glad early as long as an opponent runs out of the court after the ball**, also when that run is hopeless: Jesse asked for exactly that, and a pair that cheers while somebody still tries looks wrong. This takes the early fist away from five in six kicks over the side at level 0, where before it came as soon as nobody could get there in time.
+- **Nobody is glad early as long as an opponent runs out of the court after the ball**, also when that run is hopeless: Jesse asked for exactly that, and a pair that cheers while somebody still tries looks wrong. This takes the early fist away from most kicks over the side, where before it came as soon as nobody could get there in time.
 - **When nobody goes after a ball that left the court, the other pair stops too.** They ran on inside along the fence until it was down, and then the winners would have been glad while somebody still seemed to chase it.
 - **The tap goes into the net and not on top of it, once, and then they walk back** (Jesse, 1 January: "players should just tap in the net with a racket and not on it, and do it just once and then walk back to their starting position"). It was two pats on the tape, and then they stood there for a second and a half. Only whoever taps leaves early: their partner still looks after the ball, as before.
 - **The net gives when a racket is tapped into it**, as much as for a slow ball: from behind the court that shows better than the racket, which their own body hides.
@@ -966,11 +993,64 @@ One line each: what was chosen, and why.
 - **One of them runs in for every smash off a slow ball, and hardly ever both** (`Rules.Rushes`, 1 January, Jesse: "Always at least one of the players should walk up. Preferably just one"). A ball is slow when it takes a second or more to come down: for a faster one it is too late to go, as Jesse said on 30 December.
 - **They leave when they see the lob, and not at the last moment**: what Jesse sees is somebody lining up while the other two stand at the back, and that was so for most of a slow lob, also when somebody did go in the end.
 - **They also go when it may become a bandeja or a víbora**: nobody can tell that from the other side before the hit. It costs them nothing at level 0 (the one who plays it wins 65 in 100, and 66 before).
+
 - **A víbora across the court goes short and wide** (31 December, Jesse: "a bigger percentage needs to be a Vibora cross-court than it is right now"; `ANGLED`): a deep one goes right to whoever runs in from across the court, and Jesse wants somebody to run in. So it is the aim that gives way and not the runner.
 - **A small push by hand on top of that** (`CROSS`), like the bandeja before it: with the aim alone it was 28 in 100 at level 0 and 9 at level 2. It costs them nothing against the same pair without it (50.0 to 50.2 points in 100). Weaker players do it less often, because the shot takes skill.
 - **Not more than half of them**: with a bigger push it was 58 in 100 at level 0, and then everybody knows what comes.
 - **What "not a point scoring opportunity" means is measured** (`chanceOf`): how often a hard kick from there ends the point at once. So a player who isn't ready, or who plays at level 3, has fewer of them.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
+- **The way to the benches goes to a place in front of the opening first** (`LANE` in `between.ts`) for whoever would otherwise come near the net: the shortest curve through the opening went along the net for more than a second, with the racket in it. Whoever fetches a ball that lies against the net still goes there.
+- **A tap in the net is calm**: half as fast as the first try (4.5 m/s), and it stays in the net for a moment. A jab of two pictures looked like anger, and nobody sees it on a phone.
+
+## The Spanish umpire and the commentator (1 January)
+
+- **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.
+- **The call stays English until somebody chooses Spanish, and the commentary is on**: Jesse asked for the first as an option, and for the second "right now".
+- **The commentator names no players**: every line is a recording, and there are too many names for that. This is the simple first version.
+- **The commentator says only now and then what shot it is** (`OFTEN`), and never two things within 2.6 seconds: every ball would only be noise.
+- **The umpire waits until the commentator has finished**, and a new serve ends whatever still had to be said: the match never waits for a voice.
+
+## Fewer mistakes on difficult balls (1 January)
+
+- **A miss becomes a weak ball instead of the spread getting smaller** (`weak.ts`): with a smaller spread a difficult ball would come back as well as an easy one, and then pressure is worth nothing. This way it still loses the point, one ball later.
+- **It is decided on the ball that goes wrong, and not by another kind of error**: only that makes "half of the misses" a dial of its own, and leaves every ball that was good exactly where it was.
+- **Level 0 the most, level 8 half as much**: Jesse saw it most at level 0, and a beginner should miss. Per stroke it is still a third less at 7.6, because Jesse sees it there "a bit" too.
+- **An easy ball that goes wrong comes back less often than a difficult one** (4 and 7 in 10): there it is a mistake and not trouble. But it does happen, because Jesse asked for fewer mistakes as a whole.
+- **Computer players don't know about it when they choose**: with it they took more risks and lost to the same pair without it.
+- **"Safe" doesn't count weak balls, the chance to land in does**: a shot that comes back as a gift isn't a safe one.
+- **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
+- **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
+
+## The arenas of Premier Padel (1 January)
+
+- **Twelve new arenas follow Jesse's pictures, and fifteen are our own idea** (1 January, Jesse: "For all tournaments without a photo, just try to think of what it would probably look like"). For those we looked up where they are played: an ice rink in Bordeaux, the Plaza Mayor in Valladolid, a desert club near the pyramids for NewGiza. For Abu Dhabi, Durban and Riyadh we found no place, so they are made up entirely.
+- **Rotterdam Ahoy is now called "Rotterdam P2"** in the list, like the other tournaments. It is the same court with the same id, so whoever chose it keeps it.
+- **The sponsors in an arena are those on its picture; the others have the sponsors of the whole tour**: a made-up local sponsor would look wrong. Names of players and logos of television channels stay out.
+- **All arenas come from one builder**: Jesse asked not to put too much effort into it, and a fault repaired once is now repaired in all of them.
+- **A list to choose from, instead of a button that goes to the next court**: with 32 of them that would take 31 taps.
+- **Only six arenas are in the open air**: Cancún, Italy, Mexico, NewGiza, Paris and Valladolid. Brussels has a tent, and that counts as a roof: no wind and no rain.
+- **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
+- **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.
+
+## Scoring to choose (1 January)
+
+- **Golden point, star point or deuce, and a third set or a super tiebreak, are two choices in the settings** (Jesse, 1 January), with star point and a third set as the default, also for whoever had settings already. It is one choice for the whole game, a career too: everybody in a league plays by the same rules.
+- **The third choice at 40-40 is called "Deuce"**, because that is what Jesse calls it. The line below it says that it is about advantage.
+- **What has started keeps its own scoring**: a running match, a match day with a confirmed line-up, the puzzles and every old analysis. Otherwise a score that was golden point yesterday could be a deuce today.
+- **A third set brings five more key points**, 20 instead of 15: it is as long as the sets before it, and with 15 half of it would play itself. Without a third set nothing changes, and the last point of a match is now played by hand more often (93 in 100 instead of 86).
+- **All games of a third set count for the rating**, where a super tiebreak is one game: the formula counts games, and these are games.
+- **That tournaments are harder to win stays as it is**: 11 in 100 for the average player against 18, still inside the target of 10 to 35. The likely reason is that luck counts for less in a longer match, while three matches have to be won in a row. Whoever wants it easier can choose the short scoring.
+- **"Star point" goes before "Break point" as the name of a point**, and so does "Golden point" now: that it decides the game is the special thing about it. What else it is stands in the line below. Set point and match point still go first.
+- **The points on the scoreboard turn yellow when this one decides the game**: at a star point the board says 40-40 for the third time, and during a point there are no words in the picture.
+
+- **The partner of whoever is lobbed stays at the net** (`Rules.Stays`, 1 January, Jesse: "he could stay at the net way more often than the players do now"): up to an overhead from 7.6 metres, which is a good lob but not a super deep one, and it wins as much as going back did.
+- **When the others stay back themselves that is 8.6 metres**: Jesse wants them to go back together "if the lob is really deep and the opponents are walking up", so both have to be true.
+- **They step in further than usual behind a really good overhead** (`STAYS.step`): Jesse asked for it, it can be seen, and it costs nothing.
+- **No repair for calling "up" right after the return**: the test of `Rules.Onward` asked for one, and with traits and somebody who always runs in for a smash it is worth 0.9 points in 100 or less at level 0 by itself.
+- **Behind a good lob of their own a pair stays at the net** (`Rules.Holds`, 1 January, Jesse: "there's no reason to step backwards. You want to be at the net, especially if you just did a successful lob"). Played on from the same moment both ways it makes no difference for the points, and going back and up again is what looks wrong.
+- **They still go back for three things**: a lob that is too short, a smash from within 5 metres and a ball so high that it can be hit down. Jesse names the fear of being punished as a reason, and in exactly those cases staying costs points.
+- **Good players don't walk off by mistake any more, weak ones do**: at level 0 it happened 12 times in 100 points and cannot be told from giving up the net for nothing. Losing your place is a part of being a beginner.
+- **Only a pair that is at the net already**: for one that comes from the back somebody still stays back for a smash, as Jesse asked (`DASH`).
 
 ## The forty professionals (31 December)
 

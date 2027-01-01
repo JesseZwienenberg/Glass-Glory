@@ -6,7 +6,7 @@
 import { Contact, EAGER, FLIES, FOLLOWS, Kind, awaits, hangsFor, seesSmash, sprints, standAt } from '../sim/contact.ts';
 import { greenOf } from '../sim/craft.ts';
 import { coverSpot, homeOf, type Shout } from '../sim/formation.ts';
-import { BACK_FENCE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
+import { GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, NET_POST, facing, netHeight, pastFence, sideFenceHeight, teamOf, type Team } from '../sim/court.ts';
 import { AFTER, FOOTWORK, JOG, alongWith, bodyAt, isOutside, jog, outerX, outerY, setOff, throughGate, timeToReach, type Body, type Legs, type Spot } from '../sim/movement.ts';
 import { BALL_RADIUS, DOUBTS, End, Ev, Flight, POST, STEP, losesPoint, simulate, type EndKind, type Physics } from '../sim/physics.ts';
 import type { Match } from '../sim/match.ts';
@@ -16,8 +16,8 @@ import { flairIn } from '../sim/players.ts';
 import { Rng } from '../sim/rng.ts';
 import { currentServer, endsSwapped, type Score } from '../sim/score.ts';
 import type { Risk, Shot } from '../sim/types.ts';
-import { ROLLS, TAIL } from './loose.ts';
-import { clearlyGone, clearlyLeft, clearlyOut } from './obvious.ts';
+import { after } from './loose.ts';
+import { COMES, clearlyGone, clearlyLeft, clearlyOut } from './obvious.ts';
 import { trickFor, type Trick } from './tricks.ts';
 import { tryFor, type Try } from './tries.ts';
 
@@ -37,7 +37,7 @@ export interface Mark {
   held?: true;
   /** It clipped the tape of the net, and nobody knew that it would: metres per second that this sent it another way, and seconds that it hangs above the net before anybody can say where to. */
   tape?: { off: number; hangs: number };
-  /** It is something that stands around the court, and not the court itself. */
+  /** It is something that stands around the court, and not the court itself, or the glass, the wire or the net of it when the ball was dead already. */
   thing?: true;
 }
 
@@ -211,7 +211,8 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
   const stroke: Stroke = {
     at,
     hitter: rec.hitter,
-    shot: rec.choice.shot,
+    // A drive that only just comes back as a short lob is hit like one.
+    shot: rec.weak ?? rec.choice.shot,
     risk: rec.choice.risk,
     contact: rec.contact,
     path: pathOf(rec, r.ctx.physics),
@@ -395,9 +396,8 @@ function wonEarly(film: Film, s: Stroke, foes: readonly number[]): void {
   const at: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
   // Whoever still jumps for it thinks that they have a chance.
   const tries = Math.max(0, ...foes.map((seat) => tryOf(film, film.strokes.length - 1, seat)).filter((q) => q && q.how !== 'tap').map((q) => q!.u + MISSED));
-  const home = SMASHES.has(s.shot) ? clearlyGone((u) => ballOn(path, u), bounce, dead, facing(film.over!.winner), foes.map((seat) => ({ at: (u) => place(film, seat, s.at + u, at), speed: film.legs[seat]!.topSpeed })), tries) : null;
-  const left = out && clearlyLeft(out.t, dead, tries);
-  knows(film, home === null || left === null ? (home ?? left) : Math.min(home, left));
+  if (out) knows(film, clearlyLeft(out.t, dead, tries));
+  else if (SMASHES.has(s.shot)) knows(film, clearlyGone((u) => ballOn(path, u), bounce, dead, facing(film.over!.winner), foes.map((seat) => ({ at: (u) => place(film, seat, s.at + u, at), speed: film.legs[seat]!.topSpeed })), tries));
   if (film.over!.early === undefined) return;
   for (const seat of [film.over!.winner * 2, film.over!.winner * 2 + 1]) runOut(film, s, seat, s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!);
 }
@@ -407,6 +407,9 @@ const MISSED = 0.06;
 /** Seconds in which somebody who threw themselves at a ball stops, and metres that they still go on at the most. */
 const STOPS = 0.5;
 const SLIDES = 0.7;
+/** Metres from the middle and from the net where they stop sliding: any further and the racket in front of them goes through the glass. */
+const TIGHT = { x: 4.2, y: 9.2 } as const;
+const slides = (from: number, by: number, most: number): number => (Math.abs(from) > HALF_WIDTH ? from + by : Math.max(Math.min(-most, from), Math.min(Math.max(most, from), from + by)));
 /** Whoever throws themselves at a ball doesn't run on after it as if nothing had happened. */
 function throws(film: Film, s: Stroke, seat: number): void {
   const tried = tryOf(film, film.strokes.length - 1, seat);
@@ -417,7 +420,7 @@ function throws(film: Film, s: Stroke, seat: number): void {
   const on = place(film, seat, s.at + u, { x: 0, y: 0, vx: 0, vy: 0 });
   const speed = Math.hypot(on.vx, on.vy);
   const slide = Math.min(1, SLIDES / Math.max(0.01, speed * STOPS * 0.4)) * STOPS * 0.4;
-  forget(s, seat, u).push({ seat, rest: true, thrown: true, body: { ...on, delay: 0, tx: on.x + on.vx * slide, ty: on.y + on.vy * slide, since: u } });
+  forget(s, seat, u).push({ seat, rest: true, thrown: true, body: { ...on, delay: 0, tx: slides(on.x, on.vx * slide, TIGHT.x), ty: slides(on.y, on.vy * slide, TIGHT.y), since: u } });
 }
 
 /** Whoever of these gets there first runs for it in vain, and the other one covers. When the ball is dead they both run out. */
@@ -471,8 +474,8 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const sees = Math.max(thrown === undefined ? 0 : thrown + legs.reaction, comes);
     if (!b.steered && (sees > 0 || doubt > 0)) offs[seat] = setOff(b, legs, Math.max(ready, sees), { ...b });
   }
-  /** When nobody goes out for it they give it up as soon as they have seen it leave. */
-  const lost = (seat: number): number | undefined => (leaves && follower === undefined ? out.t + film.legs[seat]!.reaction : undefined);
+  /** When nobody goes out for it they give it up when it leaves. */
+  const lost = (seat: number): number | undefined => (leaves && follower === undefined ? Math.max(0, out.t - COMES) + film.legs[seat]!.reaction : undefined);
   const runs = seats.map((seat) => {
     const b = bodyOf(seat);
     const homeX = homeOf(r.ctx, seat, r.called[other].crossed);
@@ -510,7 +513,9 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
         Object.assign(off, { tx: x, ty: y });
         s.turns.push({ seat, body: off });
       }
-      runOut(film, s, seat, s.turns.at(-1)?.body === off ? off : b, until);
+      const on = s.turns.at(-1)?.body === off ? off : b;
+      if (until !== undefined) keepsOff(on, film.legs[seat]!, until);
+      runOut(film, s, seat, on, until);
       continue;
     }
     b.over = 0;
@@ -522,10 +527,22 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       // Whoever comes across leaves half a court empty.
       [b.tx, b.ty] = [first.across ? first.homeX : cover.x, cover.y];
     }
+    if (until !== undefined) keepsOff(b, film.legs[seat]!, lost(seat)!);
     runOut(film, s, seat, b, lost(seat));
   }
 }
 const cover = { x: 0, y: 0 };
+/** Metres from the middle and from the net at which somebody comes to a stop who gives up a ball that left: with the racket in front of them there is still room before the glass. */
+const ROOM = { x: 4, y: 9.1 } as const;
+/** Whoever gives up at `gone` doesn't run on into the glass beside them: they never wanted to go that far. */
+function keepsOff(b: Body, legs: Legs, gone: number): void {
+  for (const [at, v, to] of [['x', 'vx', 'tx'], ['y', 'vy', 'ty']] as const) {
+    b[to] = Math.max(-ROOM[at], Math.min(ROOM[at], b[to]));
+    const on = bodyAt(b, legs, Math.max(b.since, gone), short);
+    const ends = on[at] + (on[v] * REST) / 2.5;
+    if (Math.abs(ends) > ROOM[at]) b[to] = Math.sign(ends) * ROOM[at] - (ends - on[at]);
+  }
+}
 /**
  * Who hadn't set off yet when a smash was hit doesn't get to it at the net (`FLIES`), also when they start to run at once (`EAGER`). When that would be soon enough at full speed they don't run that hard,
  * so that nobody stands beside a ball that they leave: they are still `SHORT_OF` metres away when it is gone.
@@ -650,99 +667,34 @@ export function riseOf(f: Flight): Rise {
 /** Closer to the net than this a ball is in it, and its place doesn't say any more from which side it came. */
 const AT_NET = 1e-4;
 
-/** Whether a ball in this place is in one of the posts of the net. */
-const inPost = (x: number, y: number, z: number): boolean => Math.abs(Math.abs(x) - HALF_WIDTH) < POST && Math.abs(y) < POST && z < NET_POST + BALL_RADIUS;
+/** Metres past the middle of the wire, or before it, at which a ball just doesn't touch it. */
+const BESIDE_IT = BALL_RADIUS + 1e-4;
 
 /** What the ball does after it is dead. Only for the eye. `side`: on which side of the net it is, 1 or -1. */
 function roll(f: Flight, side: number, keys: number[], marks: Mark[]): void {
   const n = f.n - 1;
-  let x = f.x[n]!;
-  let y = f.y[n]!;
-  let z = Math.max(BALL_RADIUS, f.z[n]!);
-  let vx = f.vx[n]!;
-  let vy = f.vy[n]!;
-  let vz = f.vz[n]!;
-  // Against the fence or the post from the outside: it stays out there.
-  const against = f.end === End.OwnMesh && x * vx < 0 && Math.abs(x) > HALF_WIDTH - 2 * BALL_RADIUS && !isOutside(x);
-  // And into the post on the way around the net: that sends it back to where it came from.
-  const post = isOutside(x) && inPost(x, y, z) && side !== 0;
-  let outside = against || f.end === End.LeftCourt || isOutside(x) || (f.end === End.Out && z > sideFenceHeight(Math.abs(y)));
-  if (against) {
-    x = Math.sign(x) * (HALF_WIDTH + (inPost(x, y, z) ? POST : BALL_RADIUS));
-    vx *= -0.3;
-    vy *= 0.6;
-  } else if (post) {
-    y = side * POST;
-    vx *= 0.4;
-    vy *= -0.3;
-  } else if (f.end === End.OwnMesh && outside && z > 2 * BALL_RADIUS) vx *= -0.3;
-  // Into the net, whether it touched the floor before that or not.
-  if (!outside && Math.abs(y) < AT_NET && z < netHeight(x)) {
-    y = side * BALL_RADIUS;
-    vx *= 0.25;
-    vy *= -0.12;
-    vz *= 0.2;
-  }
-  /** It comes home with all its topspin turned into backspin, so the first time that it is down the turf nearly stops it. */
-  let bites = f.end === End.CameBack;
-  for (let t = STEP; t < TAIL; t += STEP) {
-    vz -= 9.81 * STEP;
-    const px = x;
-    const py = y;
-    const pz = z;
-    x += vx * STEP;
-    y += vy * STEP;
-    z += vz * STEP;
-    if (z < BALL_RADIUS) {
-      z = BALL_RADIUS;
-      if (vz < -1) marks.push({ t: f.endT + t, on: 'turf', x, y, z, speed: Math.hypot(vx, vy, vz) });
-      if (bites) {
-        const s = f.stage[n]!;
-        const [sx, sy] = [vx - BALL_RADIUS * f.wy[s]!, vy + BALL_RADIUS * f.wx[s]!];
-        const k = Math.min(0.355, (0.85 * Math.abs(vz)) / Math.max(1e-6, Math.hypot(sx, sy)));
-        [vx, vy] = [(vx - k * sx) / 0.78, (vy - k * sy) / 0.78];
-        bites = false;
-      }
-      const rolls = pz <= BALL_RADIUS && vz > -0.6;
-      const slower = rolls ? Math.max(0, 1 - (ROLLS * STEP) / Math.max(1e-6, Math.hypot(vx, vy))) : 0.78;
-      vz = vz < -0.6 ? -vz * 0.6 : 0;
-      vx *= slower;
-      vy *= slower;
-    }
-    if (outside && inPost(x, y, z)) {
-      [x, y] = [px, py];
-      vx *= -0.3;
-      vy *= -0.3;
-    } else if (outside) {
-      // And nothing comes back in through the fence.
-      if (x * vx < 0 && Math.abs(x) < HALF_WIDTH + BALL_RADIUS && Math.abs(y) < HALF_LENGTH) {
-        x = px;
-        vx *= -0.3;
-      }
-    } else {
-      if (Math.abs(x) > HALF_WIDTH - BALL_RADIUS) {
-        if (z > sideFenceHeight(Math.abs(y))) outside = true;
-        else {
-          x = px;
-          vx *= -0.55;
-        }
-      }
-      if (Math.abs(y) > HALF_LENGTH - BALL_RADIUS) {
-        if (z > BACK_FENCE) outside = true;
-        else {
-          y = py;
-          vy *= -0.55;
-        }
-      }
-      // On its way up or down it has to be over the tape on both sides of it.
-      if (y * side < BALL_RADIUS && Math.min(z, pz) < netHeight(x)) {
-        y = side * BALL_RADIUS;
-        if (vy * side < 0) vy *= -0.15;
-      } else if (y * side < 0) side = -side;
-    }
-    keys.push(f.endT + t, x, y, z);
-    if (z <= BALL_RADIUS && Math.hypot(vx, vy, vz) < 1e-3) break;
-  }
+  const at: [number, number, number] = [f.x[n]!, f.y[n]!, Math.max(BALL_RADIUS, f.z[n]!)];
+  const v: [number, number, number] = [f.vx[n]!, f.vy[n]!, f.vz[n]!];
+  const [x, y, z] = at;
+  const hit = f.events > 0 && f.evT[f.events - 1] === f.endT ? f.evKind[f.events - 1]! : -1;
+  const [wide, long] = [Math.abs(x) - HALF_WIDTH, Math.abs(y) - HALF_LENGTH];
+  if (isOutside(x) && wide < POST && Math.abs(y) < POST && z < NET_POST + BALL_RADIUS && side !== 0) {
+    // Into the post on the way around the net: that sends it back to where it came from.
+    const far = (POST + 1e-4) / Math.max(1e-6, Math.hypot(v[0], v[1]));
+    at[0] = Math.sign(x) * HALF_WIDTH - v[0] * far;
+    at[1] = side * Math.abs(v[1] * far);
+  } else if (Math.abs(wide) < 2 * BALL_RADIUS && hit !== Ev.Bounce) {
+    // Over the side fence, or against it from the outside: it stays out there.
+    const past = hit === -1 || x * v[0] < 0;
+    at[0] = Math.sign(x) * (HALF_WIDTH + (past ? BESIDE_IT : -BESIDE_IT));
+  } else if (Math.abs(long) < 2 * BALL_RADIUS && hit === -1) at[1] = Math.sign(y) * (HALF_LENGTH + BESIDE_IT);
+  else if (Math.abs(y) < AT_NET && !isOutside(x) && z < netHeight(x)) at[1] = side * BALL_RADIUS;
+  const s = f.stage[n]!;
+  // A smash comes home with all its topspin turned into backspin, so the first time that it is down the turf nearly stops it.
+  const then = after(at, v, f.endT, [BALL_RADIUS * f.wy[s]!, -BALL_RADIUS * f.wx[s]!], f.end === End.CameBack);
+  for (let i = 4; i < then.keys.length; i++) keys.push(then.keys[i]!);
+  // What it touches as it dies is in there already.
+  marks.push(...then.marks.filter((m) => m.t > f.endT + STEP));
 }
 
 const point: [number, number, number, number] = [0, 0, 0, 0];
@@ -987,7 +939,7 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
     if (off(seat) > off(seat ^ 1)) return null;
   }
   // They see a hard smash coming back off the glass, so nobody throws themselves at it before that.
-  const wall = path.smashed || path.kick ? path.marks.find((m) => m.on === 'glass' || m.on === 'mesh')?.t : undefined;
+  const wall = path.smashed || path.kick ? path.marks.find((m) => (m.on === 'glass' || m.on === 'mesh') && m.t <= path.dead)?.t : undefined;
   // The fence or the tape threw it off, and nobody could know where to. But when it dies right at the fence, whoever went to where it bounced went the right way.
   const strays = swerves(path.marks);
   const fence = path.marks.find((m) => (m.strays ?? 0) > THROWN)?.t;
@@ -1065,7 +1017,7 @@ export const offFence = (s: Stroke): boolean => s.path.marks.some((m) => !m.held
 export function finishOf(film: Film): Finish {
   const { reason } = film.over!;
   const s = film.strokes.at(-1)!;
-  const wall = s.path.marks.find((m) => m.on !== 'net');
+  const wall = s.path.marks.find((m) => m.on !== 'net' && !m.thing);
   switch (reason) {
     case 'net':
       return 'net';

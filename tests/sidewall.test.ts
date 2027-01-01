@@ -36,7 +36,7 @@ function tight(rating: number, count: number): Rally[] {
   }
   return out;
 }
-const good = tight(0, 300);
+const good = tight(0, 400);
 const only = [SHOT_SPECS.sidewall];
 const mean = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
 
@@ -104,7 +104,7 @@ describe('a ball tight against the side glass', () => {
 
 describe('a side wall boast', () => {
   test('can be played whenever the ball is there, as the last way to hit it', () => {
-    expect(good.length).toBe(300);
+    expect(good.length).toBe(400);
     for (const r of good) {
       for (const k of KINDS) {
         const c = r.contacts[k]!;
@@ -174,8 +174,8 @@ describe('on screen', () => {
   test('the body turns to the glass, and the racket still meets the ball', () => {
     for (const seat of [0, 2]) {
       for (const x of [4.6, -4.6]) {
-        const yaw = yawFor('sidewall', seat, x);
-        expect(yawFor('ground', seat, x)).toBe(0);
+        const yaw = yawFor('sidewall', seat, { x, z: 0 });
+        expect(yawFor('ground', seat, { x, z: 0 })).toBe(0);
         const base = seat < 2 ? Math.PI : 0;
         // Towards the glass and still towards the net.
         expect(Math.sin(base + yaw) * Math.sign(x)).toBeGreaterThan(0.3);

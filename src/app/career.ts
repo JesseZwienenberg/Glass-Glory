@@ -2,7 +2,7 @@
  * Leads a career: which one is open, every step in it, and saving. The rules are in `src/career`,
  * `src/team` and `src/story`; the screens only call what is here.
  */
-import { batch, signal } from '@preact/signals';
+import { batch, effect, signal } from '@preact/signals';
 import { clubOf, meIn, mySquad } from '../career/clubs.ts';
 import { newCareer } from '../career/create.ts';
 import { bookResult, confirmLineUp, finishMatchDay, matchDayOf, opponentOf, type OtherTie } from '../career/day.ts';
@@ -57,6 +57,14 @@ export const bench = signal<{ mood: 'live' | 'between'; cheer?: boolean } | null
 export const busy = signal(false);
 
 export const now = (): Career => career.value!;
+
+/** The next matches of this career are scored as the settings say. Those that are going on, and the rest of a match day, stay as they are. */
+const scored = (c: Career): Career => ({ ...c, format: settings.peek().scoring });
+effect(() => {
+  const { deuce, third } = settings.value.scoring;
+  const c = screen.peek() === 'career' ? career.peek() : null;
+  if (c && (c.format?.deuce !== deuce || c.format.third !== third)) keep(scored(c));
+});
 
 /** How I look on court, with the racket I play with. For a match that is me as the match knows me. */
 export function bodyIn(c: Career, me: SimPlayer = meIn(c).player): Partial<Body> {
@@ -137,7 +145,7 @@ export function goCreate(s: Slot): void {
 export const newSeed = (): number => (Date.now() ^ (Math.random() * 0x7fffffff)) | 0;
 
 export function startCareer(seed: number, who: NewPlayer): void {
-  const c = newCareer(seed, who, folkForNew());
+  const c = scored(newCareer(seed, who, folkForNew()));
   // Somebody who never saw a week gets to know it bit by bit, and who has not learned to play a match starts with one.
   const first = !settings.value.seen.includes('career-week');
   const fresh = first && !schooled() && slots.value.every((x) => x.state === 'empty');
@@ -166,7 +174,7 @@ export async function goCareer(s: Slot): Promise<void> {
   slot.value = s;
   const restarted = slots.value.some((x) => x.slot === s && x.state === 'ready' && x.restarted);
   // A story from an older version may still have to catch up, and rackets and signatures may have changed.
-  step(rearmed(c), restarted ? page({ kind: 'talk', title: 'The game was updated', line: 'The match you were playing does not fit the new version, so it starts again. Everything else is as you left it.' }) : {});
+  step(scored(rearmed(c)), restarted ? page({ kind: 'talk', title: 'The game was updated', line: 'The match you were playing does not fit the new version, so it starts again. Everything else is as you left it.' }) : {});
   show();
 }
 
