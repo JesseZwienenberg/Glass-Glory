@@ -135,7 +135,7 @@ describe('in a rally of good players', () => {
         if (since === 8) long++;
       });
     }
-    expect(long / minutes).toBeLessThan(18);
+    expect(long / minutes).toBeLessThan(12);
   });
 
   test('nobody makes the steps of a sprint at the pace of a jog', () => {
@@ -150,6 +150,6 @@ describe('in a rally of good players', () => {
     }
     expect(sprints).toBeGreaterThan(60);
     // Only while they get going. Before, whoever went back behind a ball from outside did it for up to two seconds.
-    expect(longest).toBeLessThan(0.45);
+    expect(longest).toBeLessThan(0.3);
   });
 });
