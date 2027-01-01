@@ -104,7 +104,7 @@ describe('a ball tight against the side glass', () => {
 
 describe('a side wall boast', () => {
   test('can be played whenever the ball is there, as the last way to hit it', () => {
-    expect(good.length).toBe(120);
+    expect(good.length).toBe(300);
     for (const r of good) {
       for (const k of KINDS) {
         const c = r.contacts[k]!;
