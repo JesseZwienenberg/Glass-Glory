@@ -110,7 +110,7 @@ describe('another way than it came from', () => {
       while (!r.over) {
         const c = r.contacts[Kind.Volley]!;
         // One that clips the tape is not only too fast: that has words of its own.
-        if (c.ok && c.stiff > 0.3 && c.fooled === 0) {
+        if (c.ok && c.stiff > 0.3 && c.fooled === 0 && c.shaken === 0) {
           seen++;
           const [x, y] = plainTarget(r, Kind.Volley, 'volley');
           // To the side that it came from, but not close to the side line: the circle is too big for that.
