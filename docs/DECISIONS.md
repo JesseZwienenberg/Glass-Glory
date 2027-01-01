@@ -1048,6 +1048,16 @@ One line each: what was chosen, and why.
 - **The way to the benches goes to a place in front of the opening first** (`LANE` in `between.ts`) for whoever would otherwise come near the net: the shortest curve through the opening went along the net for more than a second, with the racket in it. Whoever fetches a ball that lies against the net still goes there.
 - **A tap in the net is calm**: half as fast as the first try (4.5 m/s), and it stays in the net for a moment. A jab of two pictures looked like anger, and nobody sees it on a phone.
 
+## The front page as a trailer (1 January)
+
+- **The highlights are found while the page is open, and not stored**: a list of points would show something else after every change of the engine, and this way there is always something new.
+- **Only points that somebody wins or keeps alive with it**: a trick into the net is not a highlight.
+- **The cameras of the front page are only for the front page**: in a match Jesse wants a replay from beside the court, where you can see what happens. Here it only has to look good.
+- **Names on the back and bright shirts**: these are people to recognise, and the light comes from behind them as often as not.
+- **The real arenas of the tour, whatever court was chosen**: they are the places where these pairs play, and it shows what there is to choose from.
+- **The blur is given up before the quality of a match**: the front page asks for more than a match, and says nothing about how well that will go.
+- **A film as high as the menu leaves room for**: Jesse asked for more space for the menu, so the menu decides, and a small phone gets a smaller film instead of smaller buttons.
+
 ## The Spanish umpire and the commentator (1 January)
 
 - **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.

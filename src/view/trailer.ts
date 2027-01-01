@@ -216,8 +216,8 @@ function dive(film: Film, s: Stroke, stroke: number, skirt: boolean, aspect: num
   return takeOf(s, stroke, from, DIVE.to, DIVE.slow, s.at, best, them, k, aspect, still);
 }
 
-/** The ball comes out of the court, straight at the camera. Null when it meets something there first. */
-function gone(film: Film, s: Stroke, stroke: number, after: number, aspect: number, still: boolean): Take | null {
+/** The ball comes out of the court, straight at the camera, which doesn't zoom in because there is a lot of sky to follow it in. Null when it meets something there first. */
+function gone(film: Film, s: Stroke, stroke: number, after: number, still: boolean): Take | null {
   const { out, then, dead } = s.path;
   if (!out || Math.min(dead, then?.t ?? Infinity) < out.t + GONE.meets) return null;
   const leaves = s.at + out.t;
@@ -235,7 +235,7 @@ function gone(film: Film, s: Stroke, stroke: number, after: number, aspect: numb
       focus: Math.max(0.8, Math.hypot(ball.x - eye.x, ball.y - eye.y, ball.z - eye.z)),
     };
   };
-  return takeOf(s, stroke, from, GONE.to, GONE.slow, leaves, camera, null, k, aspect, still);
+  return takeOf(s, stroke, from, GONE.to, GONE.slow, leaves, camera, null, k, 1, still);
 }
 
 /**
@@ -245,6 +245,6 @@ function gone(film: Film, s: Stroke, stroke: number, after: number, aspect: numb
 export function takesOf(film: Film, stroke: number, feat: Feat, aspect: number, skirt: boolean, still = false): Take[] {
   const s = film.strokes[stroke]!;
   const first = feat === 'dive' ? dive(film, s, stroke, skirt, aspect, still) : around(film, s, stroke, feat, skirt, aspect, still);
-  const second = feat === 'smash' ? gone(film, s, stroke, first.to, aspect, still) : null;
+  const second = feat === 'smash' ? gone(film, s, stroke, first.to, still) : null;
   return second ? [first, second] : [first];
 }

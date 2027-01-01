@@ -1,5 +1,5 @@
-import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import type { ComponentChildren, RefObject } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { goCareer, goCreate, goSlots, slots } from '../app/career.ts';
 import { book } from '../app/book.ts';
 import { caption } from '../app/front.ts';
@@ -33,7 +33,22 @@ function Caption() {
   return now && <p class="caption" aria-hidden="true" key={now.what}><strong>{now.what}</strong><span>{now.who}</span></p>;
 }
 
+/** The film above the menu gets all the height that the menu leaves. */
+function useFilm(): RefObject<HTMLDivElement | null> {
+  const front = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const look = (): void => document.documentElement.style.setProperty('--film', `${front.current!.offsetTop + 14}px`);
+    look();
+    const watch = new ResizeObserver(look);
+    watch.observe(front.current!);
+    watch.observe(front.current!.parentElement!);
+    return () => watch.disconnect();
+  }, []);
+  return front;
+}
+
 export function Home() {
+  const front = useFilm();
   const m = saved.value;
   const [sure, setSure] = useState(false);
   const s = m?.save.state.score;
@@ -48,7 +63,7 @@ export function Home() {
     <div class="home">
       <button type="button" class="tool corner-tool" aria-label="Settings" onClick={() => { settingsOpen.value = true; }}><Menu /></button>
       <Caption />
-      <div class="front">
+      <div class="front" ref={front}>
         <h1><span>Glass</span> <span>&amp; Glory</span></h1>
         {(bad || notice.value) && <p class="notice" role="status">{bad ? STUCK[bad] : notice.value}</p>}
         {unsaved.value && <p class="notice bad" role="status">This phone refuses to save. If you close the game, your career is gone.</p>}

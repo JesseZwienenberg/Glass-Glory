@@ -332,11 +332,10 @@ small { font-size: 15px; line-height: 1.2; }
 
 /* --- Front page and match sheet ---------------------------------------------------------------- */
 
-/* A film at the top, and the menu below it. The film is as high as the menu leaves room for. */
-#frame:has(.home) { --film: clamp(190px, 100vh - 470px, 46vh); --film: clamp(190px, 100svh - 470px, 46svh); }
-#frame:has(.home) :is(#stage, #tags) { bottom: auto; height: var(--film); }
+/* A film at the top, and the menu below it. `--film` is what the menu leaves of the height, see `Home.tsx`. */
+html:not(.wide) #frame:has(.home) :is(#stage, #tags) { bottom: auto; height: max(160px, var(--film)); }
 .home { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; }
-.home::before { content: ''; position: absolute; top: calc(var(--film) - 105px); left: 0; right: 0; height: 106px; background: linear-gradient(transparent, var(--night)); }
+html:not(.wide) .home::before { content: ''; position: absolute; top: calc(var(--film) - 105px); left: 0; right: 0; height: 106px; background: linear-gradient(transparent, var(--night)); }
 .front { position: relative; display: grid; gap: 10px; padding: 14px 20px calc(18px + var(--safe-bottom)); background: linear-gradient(transparent, var(--night) 16px); }
 .caption { position: relative; padding: 0 20px; font-size: 17px; font-weight: 600; line-height: 1.2; text-shadow: 0 1px 8px var(--night), 0 0 2px var(--night); animation: fades 0.5s; }
 .caption strong { display: block; font-size: 1.3em; font-weight: 800; }
@@ -604,7 +603,17 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
 .wide .menu .review { padding-top: 0; }
 .wide .menu .review > :not(.stay) { background: none; }
 .wide .overlay > :is(.settings, .slip) { width: var(--column); max-height: 100%; }
-.wide .home h1 { font-size: 112px; }
+/* On the front page the film fills the window, and the dark side of it is for the menu. */
+.wide .menu:has(.home)::before { inset: 0 -420px 0 0; background: linear-gradient(90deg, var(--night), rgb(5 11 22 / 0.92) 42%, rgb(5 11 22 / 0.66) 62%, transparent); }
+.wide .home { justify-content: center; right: auto; width: calc(var(--column) + 62px); padding-left: 62px; }
+.wide .front { gap: 12px; padding: 20px 0; background: none; }
+.wide .home h1 { margin-bottom: min(3vh, 30px); font-size: min(calc(var(--column) * 0.35), 21vh); line-height: 0.82; }
+.wide .home h1 span { display: block; }
+.wide .home .play { min-height: clamp(70px, 9.6vh, 104px); font-size: 38px; }
+.wide .way { min-height: clamp(64px, 8.7vh, 94px); font-size: 31px; }
+.wide .others { justify-content: flex-start; margin-left: -4px; }
+.wide .home .corner-tool { position: fixed; top: 24px; right: 24px; }
+.wide .caption { position: fixed; right: 40px; bottom: 32px; font-size: 22px; text-align: right; }
 
 .wide .match .head, .wide .screen:not(.menu) .career .head { inset: 20px 20px auto; }
 .wide .match .corner { display: block; }
