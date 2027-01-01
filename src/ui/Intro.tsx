@@ -1,7 +1,8 @@
 /** What is written over the clip before a match, as on television: the tour, the tournament, who plays. At a club it is a card on the table. */
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { LAYER } from '../app/back.ts';
 import type { Clip } from '../app/intro.ts';
+import { cameOut } from '../app/taps.ts';
 import type { Take } from '../match/intro.ts';
 import type { Nation } from '../players/known.ts';
 import { PHOTO, type Portrait } from '../view/opening/opening.ts';
@@ -13,6 +14,7 @@ import './intro.css';
 
 export function Intro({ clip }: { clip: Clip }) {
   useBack(clip.skip, LAYER.page);
+  useLayoutEffect(() => cameOut, []);
   const i = clip.at.value;
   const take = clip.takes[i];
   return (
@@ -45,7 +47,7 @@ function Words({ clip, take }: { clip: Clip; take: Take }) {
       </div>
     );
     case 'board': return <Board clip={clip} take={take} />;
-    case 'walk': return <Names clip={clip} seats={[2 * take.pair!, 2 * take.pair! + 1]} />;
+    case 'walk': return <Names clip={clip} seats={clip.walkers.value} />;
     case 'face':
     case 'warms': return <Names clip={clip} seats={[take.seat!]} />;
     case 'photo': return <Photo clip={clip} />;
