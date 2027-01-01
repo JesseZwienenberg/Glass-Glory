@@ -42,8 +42,8 @@ export interface Sole extends P2 {
   /** How far it is on its way, from 0 to 1, or -1 when it stands. */
   k: number;
 }
-/** Where a foot comes down in how many seconds, seen from where the body is now. And for one that stands and leaves the floor soon: the same for that next step. */
-export interface Landing extends P2 { left: number; next?: Landing | undefined }
+/** Where a foot comes down in how many seconds, seen from where the body is now. And for one that stands: in how many seconds it `lifts`, and when that is soon the same for that next step. */
+export interface Landing extends P2 { left: number; lifts: number; next?: Landing | undefined }
 /** How fast the body goes at a moment, in metres per second, and where both feet are heading. */
 export interface Going { root: P2; feet: readonly [Landing, Landing] }
 
@@ -140,7 +140,8 @@ export function goingOf(take: Take, u: number): Going {
   const foot = (i: 0 | 1): Landing => {
     const step = take.up[i]!.find(([from, to]) => u >= from! && u < to!);
     const to = placeOf(take, i, step ? step[1]! : u);
-    return { x: to.x - now.x, z: to.z - now.z, left: step ? step[1]! - u : 0 };
+    const next = step ? undefined : take.up[i]!.find(([from]) => from! > u);
+    return { x: to.x - now.x, z: to.z - now.z, left: step ? step[1]! - u : 0, lifts: next ? next[0]! - u : Infinity };
   };
   return { root: { x: (soon.x - was.x) / 0.02, z: (soon.z - was.z) / 0.02 }, feet: [foot(0), foot(1)] };
 }

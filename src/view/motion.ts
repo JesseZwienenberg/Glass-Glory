@@ -1,4 +1,5 @@
 /** What a body is doing: its swings as a few poses each, and where it turns and looks. `pose.ts` makes a body of it. */
+import { Balance } from './balance.ts';
 import type * as THREE from 'three';
 import { HALF_WIDTH } from '../sim/court.ts';
 import { Kind, type Contact } from '../sim/contact.ts';
@@ -559,7 +560,7 @@ export interface Incoming {
 /** The same landing, with the feet closer together or further apart. */
 const wider = (l: Landing, by: number): Landing => ({ ...l, x: l.x * by, next: l.next && { ...l.next, x: l.next.x * by } });
 /** And so many metres further to its own side. */
-const aside = (l: Landing, by: number): Landing => ({ ...l, x: l.x + by, next: l.next && { ...l.next, x: l.next.x + by } });
+const aside = (l: Landing, x: number, z: number): Landing => ({ ...l, x: l.x + x, z: l.z + z, next: l.next && { ...l.next, x: l.next.x + x, z: l.next.z + z } });
 
 /** Which way around the chest the racket hand and the free one go, and which way the racket turns, and how many radians that changes in this picture at the most. */
 export interface Sides { r: N3 | null; d: N3 | null; l: N3 | null; most: number }
@@ -643,7 +644,7 @@ export class Puppet {
   /** Hip, knee and ankle of both legs in the picture before, without what a knee opened. */
   readonly limbs: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
   /** How far a foot goes aside to get past the other leg, in metres, and how fast that changes: the left one first. */
-  readonly rounds = [{ x: 0, z: 0, vx: 0, vz: 0 }, { x: 0, z: 0, vx: 0, vz: 0 }];
+  readonly rounds = [0, 1].map(() => ({ x: 0, z: 0, vx: 0, vz: 0, up: 0, was: { x: 0, z: 0 } }));
   /** How far the arms and the trunk are out of the way of a ball that goes by. */
   readonly aways = new Aways();
   /** How far the eyes look past where the head points. */
@@ -664,6 +665,14 @@ export class Puppet {
   high = 0;
   private highs = 0;
   readonly to: P3 = { x: 0, y: 1, z: 0 };
+  /** How far the hips are from the way of the body, on the floor of the court: they go from one foot over the other. */
+  readonly sways: P2 = { x: 0, z: 0 };
+  readonly balance = new Balance();
+  /** From 0 on the ball to 1 between two strokes: how much the hips can go where the feet want them. And how much higher they are for feet that are close together, in metres. */
+  free = 1;
+  raised = 0;
+  /** Where the middle of their weight is, from the middle of the body. */
+  readonly weight: P2 = { x: 0, z: 0 };
   /** How much lower the hips are because the feet stand far apart, in metres. */
   sinks = 0;
   /** The same, but a moment ahead of them: they set off and stop softly. */
@@ -939,12 +948,14 @@ export class Puppet {
       const plays = skill * (1 - calm) * (1 - sprints);
       const by = RALLIES.wide * plays * mix(1, RALLIES.deep, smooth((Math.abs(z) - RALLIES.net[0]) / RALLIES.net[1])) * (1 - smooth((v - RALLIES.slow) / (RALLIES.fast - RALLIES.slow)));
       const [a, b] = moment.feet;
+      const more = RALLIES.leans * plays * (1 - smooth((moment.pitch - RALLIES.bent[0]) / RALLIES.bent[1]));
+      // Whoever leans forward sits back, or they would fall over: the feet are further to the front of the hips.
+      const back = RALLIES.back * more;
       moment = {
         ...moment, hip: mix(moment.hip, RALLIES.low + RALLIES.bobs * (moment.hip - RALLIES.low), plays),
-        pitch: moment.pitch + RALLIES.leans * plays * (1 - smooth((moment.pitch - RALLIES.bent[0]) / RALLIES.bent[1])),
-        feet: [{ ...a, x: a.x + by }, { ...b, x: b.x - by }],
+        pitch: moment.pitch + more, feet: [{ ...a, x: a.x + by, z: a.z + back }, { ...b, x: b.x - by, z: b.z + back }],
       };
-      going = { root: going.root, feet: [aside(going.feet[0], by), aside(going.feet[1], -by)] };
+      going = { ...going, feet: [aside(going.feet[0], by, back), aside(going.feet[1], -by, back)] };
     }
     if (sprints > 0) moment = { ...moment, pitch: moment.pitch + SPRINT.leans * sprints };
     if (calm <= 0.01) return { moment, going };
@@ -958,7 +969,7 @@ export class Puppet {
     return {
       // Nobody leans back on a walk, however slowly the people in the recordings went.
       moment: { ...like, pitch: Math.max(like.pitch, mix(like.pitch, 0.25 * like.pitch + 0.02, calm)), feet: [{ ...a, x: a.x * wide, yaw: a.yaw + toes }, { ...b, x: b.x * wide, yaw: b.yaw - toes }] },
-      going: { root: going.root, feet: [wider(p, wide), wider(q, wide)] },
+      going: { ...going, feet: [wider(p, wide), wider(q, wide)] },
     };
   }
 
@@ -1279,7 +1290,7 @@ const SPRINT = { starts: { from: [2, 4], most: 0.7 }, stops: { from: [1.5, 3], m
  * to its own side: `wide` metres at the net and `deep` as much at the back (from there, and so many metres on), less for whoever goes faster than `slow` m/s and nothing at `fast`. And they
  * stay low: the hips go up and down `bobs` as much around `low`, as a part of how high they are when they stand up.
  */
-const RALLIES = { leans: 0.26, bent: [0.4, 0.45], wide: 0.09, deep: 0.4, net: [4.5, 2], slow: 1.2, fast: 4.5, low: 0.93, bobs: 0.5 } as const;
+const RALLIES = { leans: 0.26, back: 0.27, bent: [0.4, 0.45], wide: 0.09, deep: 0.4, net: [4.5, 2], slow: 0.3, fast: 1.8, low: 0.93, bobs: 0.5 } as const;
 /** Seconds after which the way of a run says over which shoulder they turn to go there. */
 const FURTHER = 0.7;
 /** Radians: further than this somebody turns the other way around, behind the back. */

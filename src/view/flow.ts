@@ -544,7 +544,7 @@ export class Mover {
       const goes = (to - t) / FINE / rate;
       if (goes > SOON || to - t > t - from || to >= moves().pieces[piece]!.long) return undefined;
       const [x, z] = standOf(piece, mirrored, i, to + 0.5);
-      return { ...seen(x - row[C.x]!, z - row[C.z]!), left: (stepOf(piece, mirrored, i, to + 0.5).to - t) / FINE / rate };
+      return { ...seen(x - row[C.x]!, z - row[C.z]!), lifts: Infinity, left: (stepOf(piece, mirrored, i, to + 0.5).to - t) / FINE / rate };
     };
     const foot = (i: 0 | 1): [Sole, Landing] => {
       const o = i ? C.footR : C.footL;
@@ -557,7 +557,7 @@ export class Mover {
           up: step.up ? Math.max(0, row[o + 2]!) * smooth(Math.min(t - step.from, step.to - t) / 3) : 0,
           k: step.up ? clamp((t - step.from) / Math.max(1, step.to - step.from), 0, 1) : -1,
         },
-        { ...seen(tx - row[C.x]!, tz - row[C.z]!), left: step.up ? (step.to - t) / FINE / rate : 0, next: step.up ? undefined : next(i, step) },
+        { ...seen(tx - row[C.x]!, tz - row[C.z]!), left: step.up ? (step.to - t) / FINE / rate : 0, lifts: step.up || step.to >= moves().pieces[piece]!.long ? Infinity : (step.to - t) / FINE / rate, next: step.up ? undefined : next(i, step) },
       ];
     };
     const [[left, leftTo], [right, rightTo]] = [foot(0), foot(1)];
