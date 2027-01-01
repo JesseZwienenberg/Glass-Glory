@@ -163,6 +163,11 @@ export interface SimPlayer {
   leftHanded: boolean;
   /** Plays the backhand with both hands on the racket. Only how it looks: the ball does the same. */
   twoHanded?: boolean;
+  /**
+   * Where their partner stands when they serve. Without it always on their own side, so when the server has to serve from there as well they both start on one half (the Australian formation).
+   * 'normal': on the other half than the server, see `Rally.setUp`.
+   */
+  formation?: 'normal';
   /** Extra spread on the backhand: 0.05 is no problem at all, 0.5 is an open secret. */
   backhandGap: number;
   /** What they are better and worse at than their attributes say, see `qualities.ts`. When it is missing it follows from who they are. */
