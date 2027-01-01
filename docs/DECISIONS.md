@@ -1077,6 +1077,14 @@ One line each: what was chosen, and why.
 - **It stays dark until everybody has their face and hair**: those are pictures that take a moment to come, and somebody bald is worse than a second of nothing.
 - **In a low window the title goes on one line**: with a career and a running friendly there is no room for two.
 
+## Learning from real rallies (1 January)
+
+- **Only numbers come from the video** that Jesse gave (the best points of 2026, filmed for television): where people stand, how they stand and when they hit. No picture of it is in the repository or the game, because it is somebody else's.
+- **The same camera and the same reader of bodies for the game as for the video**: a body at the far end comes out 17 cm too short that way, in both. Comparing the video with the bones of the game would have made every professional a dwarf.
+- **The recordings stay, and the way of waiting goes on top** (`RALLIES`): nobody in a free collection of movements plays at the net of a padel court, and lean, width and height were all that was different.
+- **As much as they do by level**: a beginner who stands like a professional would look wrong, and it was professionals who were measured.
+- **How often somebody misses doesn't come from this video**: it has only the best rallies, and Jesse wants more spectacular ones than on television anyway (one miss in 15 rallies is fine where television has one in 5).
+
 ## The Spanish umpire and the commentator (1 January)
 
 - **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.

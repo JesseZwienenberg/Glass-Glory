@@ -438,6 +438,8 @@ function keyOf(m: Moment, { s, hipY, shoulderY, upper, fore, fist, rest }: Dims,
 const SWINGS_ALONG = { racket: [1.3, 2.2], free: [0.5, 1.1] } as const;
 /** How far the head of the racket points ahead in a run, at least, and to the side that is away from the body when the hand is behind it. And how far to its own side the elbow of an arm that hangs points at least. */
 const BESIDE = { ahead: 0.3, out: -0.2, elbow: 0.25 } as const;
+/** How much of a further lean the racket doesn't go along with, and how many metres the hands come up for every radian of it. */
+const HEAD_UP = { racket: 0.8, hands: 0.12 } as const;
 /** Not more than `most`, and close to it already a bit less. */
 const notOver = (v: number, most: number): number => most - 0.12 * Math.log1p(Math.exp((most - v) / 0.12));
 /**
@@ -456,6 +458,11 @@ function carried(m: Moment, D: Dims, left: boolean, ready: Key, speed: number, h
   const lerp = (a: N3, b: N3, k: number): N3 => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
   const [r, l] = [along(ready.r), along(ready.l)];
   const still = fk.to.set(...ready.d).normalize().applyQuaternion(was.back).applyQuaternion(is.turn).toArray();
+  // Whoever leans further forward for the ball keeps the head of the racket up, and the hands a little.
+  const bent = clamp(key.pitch - ready.pitch, 0, 0.5) * (1 - hangs);
+  still[1] += HEAD_UP.racket * bent;
+  r[1] += HEAD_UP.hands * bent;
+  l[1] += HEAD_UP.hands * bent;
   // In a run the racket follows the forearm, with its head up a little. On a walk it hangs.
   const swings = fk.to.set(...m.foreR).multiplyScalar(0.8).add(fk.d.set(0.15, mix(0.75, -0.3, hangs), mix(0.1, 0.35, hangs))).normalize().applyQuaternion(is.back);
   // But the head never swings behind the back: it keeps pointing ahead, and beside the body when the hand goes back.
