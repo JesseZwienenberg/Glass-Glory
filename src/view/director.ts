@@ -518,6 +518,8 @@ export class Director {
     this.opening = new Opening({ renderer, scene, camera, hall, troupe, post, still: this.still, aspect: () => camera.aspect }, showing, on);
   }
   private opening: Opening | null = null;
+  /** Seconds that the last picture took longer than a step may be: a clip with music can't wait for a slow phone. */
+  private behind = 0;
   private closeOpening(): void {
     this.opening?.close();
     this.opening = null;
@@ -1234,7 +1236,7 @@ export class Director {
     shared.uCalm.value = this.calm;
     this.hall.weather.update(dt, this.frozen ? 1 : 0, this.still);
     if (this.mode === 'parade') this.drawParade(dt);
-    else if (this.opening) this.opening.step(dt);
+    else if (this.opening) this.opening.step(dt, this.behind);
     else if (this.film) this.drawFilm(this.film, dt);
     this.slide(dt);
     this.drawGuide(chase);
@@ -1896,7 +1898,9 @@ export class Director {
     const posing = this.mode === 'parade';
     const resting = posing || ((this.frozen || this.paused) && now - this.touched > 1800);
     if (resting && now - this.lastDraw < (posing ? 30 : 90)) return;
-    const dt = Math.min(0.05, (now - this.previous) / 1000);
+    const real = (now - this.previous) / 1000;
+    const dt = Math.min(0.05, real);
+    this.behind = Math.min(0.5, real) - dt;
     this.previous = now;
     this.lastDraw = now;
     this.step(resting && !posing ? Math.min(0.1, dt * 2) : dt);

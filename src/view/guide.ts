@@ -43,7 +43,9 @@ export class Guide {
       new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
         uniforms: {
-          show: { value: 0 }, me: { value: new THREE.Vector2() }, stand: { value: new THREE.Vector4() }, closing: { value: 0 }, inside: { value: 0 },
+          show: { value: 0 }, me: { value: new THREE.Vector2() },
+          // The last number is how clear it is, which a new vector would have at 1: a yellow dot in the middle of the court until the first place to stand.
+          stand: { value: new THREE.Vector4(0, 0, 0, 0) }, closing: { value: 0 }, inside: { value: 0 },
           ways: { value: [new THREE.Vector4(), new THREE.Vector4()] }, clear: { value: new THREE.Vector2() },
           mine: color('#ff6a3d'), ball: color('#ffe14d'), mates: color('#ffffff', 1.3), ink: color('#06102a', 1),
         },

@@ -131,10 +131,11 @@ export class Opening {
     return this.now;
   }
 
-  step(dt: number): void {
+  /** `behind`: so much later than `dt` says it is already, so that a slow phone shows fewer pictures and not a longer clip. */
+  step(dt: number, behind = 0): void {
     const { takes } = this.o;
     this.clock += dt;
-    const next = this.i < 0 || (this.t += dt) >= takes[this.i]!.long;
+    const next = this.i < 0 || (this.t += dt + behind) >= takes[this.i]!.long;
     if (next && this.i < takes.length - 1) {
       // Whatever isn't ready by now has to be made at once.
       if (this.i >= 0 || takes[0]!.sight !== 'sign') while (this.work.length) this.work.shift()!();
