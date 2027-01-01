@@ -389,7 +389,10 @@ export class Troupe {
         const free = Math.min(AT_MOST, Math.hypot(x - a.wish.x, z - a.wish.z) / dt + CATCHES * Math.hypot(x - a.goal.x, z - a.goal.z));
         // Right behind the gate their stroke wants them a metre further at once. There they set off like people do.
         const calm = atGate(a.goal);
-        const most = calm > 0 ? Math.min(free, mix(AT_MOST, RUNS, calm), Math.max(a.pace, SETS_OFF) + GAINS * dt) : free;
+        // And nobody flies back in to be where the engine has them, unless they have a ball to hit there.
+        const hit = swings.reduce((k, s) => Math.min(k, Math.abs(s.t - t)), Infinity);
+        const fastest = mix(AT_MOST, RUNS, Math.max(calm, runsBackIn(film, seat, left, t) * smooth((hit - HURRIES.from) / (HURRIES.to - HURRIES.from))));
+        const most = Math.min(free, fastest, calm > 0 ? Math.max(a.pace, SETS_OFF) + GAINS * dt : Infinity);
         Object.assign(a.wish, { x, z });
         const was = a.out;
         ({ x, z, out: a.out } = towards(a.goal, was, { x, z }, out, -looks(seat), most * dt, a.room));
@@ -397,7 +400,7 @@ export class Troupe {
         const step = { x: x - a.goal.x, z: z - a.goal.z };
         a.pace = Math.hypot(step.x, step.z) / dt;
         Object.assign(a.goal, { x, z });
-        rounds(a.corner, step, swings.reduce((k, s) => Math.min(k, Math.abs(s.t - t)), Infinity), mix(AT_MOST, RUNS, calm), dt);
+        rounds(a.corner, step, hit, fastest, dt);
         x += a.corner.x;
         z += a.corner.z;
         const k = 1 - Math.exp(-28 * dt);
@@ -1044,6 +1047,12 @@ const SETS_OFF = 3;
 const RUNS = 7;
 /** 1 there and 0 a few steps further. */
 const atGate = (p: P2): number => 1 - smooth((Math.max(Math.abs(Math.abs(p.x) - HALF_WIDTH), Math.abs(p.z) - 1) - 1) / 1.5);
+/** 1 while somebody comes back in through the gate and right after that, and 0 the rest of the time. */
+const runsBackIn = (film: Film, seat: number, left: boolean, t: number): number =>
+  wayOf(film, seat, left).dashes.reduce((k, d) => (d.gate === null || d.out ? k : Math.max(k, smooth((t - d.from) / 0.2) * (1 - smooth((t - d.to - CATCHES_UP) / 0.4)))), 0);
+/** Seconds after that run in which they still catch up, and seconds from their own stroke in which they may do so as fast as it takes. */
+const CATCHES_UP = 0.5;
+const HURRIES = { from: 0.5, to: 1 } as const;
 /** Metres past the line of the fence, where there is one, from which a walk leads to the other side of it. */
 const BRUSHES = 0.3;
 /** Seconds before a hit in which a body starts to go the way of the take, and does so; and seconds after it in which that ends. */
