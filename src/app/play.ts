@@ -26,7 +26,7 @@ import { signsAtWork, type AtWork } from '../match/signs.ts';
 import { windOf, type Wind } from '../match/wind.ts';
 import { heightSays, highOf, overNet } from '../match/height.ts';
 import { fenceSays, wildOf, wireSpot } from '../match/wire.ts';
-import { momentName, momentsOf } from '../match/replay.ts';
+import { momentsOf } from '../match/replay.ts';
 import { asSeen, type Weighed } from '../match/review.ts';
 import type { QuickPoint, Session } from '../match/session.ts';
 import { endingOf, montageOf, playedFor, stakesOf, type Names } from '../match/story.ts';
@@ -34,7 +34,7 @@ import { toScene } from '../view/space.ts';
 import type { Director, Live, Tag, View } from '../view/director.ts';
 import type { Stand } from '../view/guide.ts';
 import type { Layers } from '../view/overlay.ts';
-import { RAISED, freshEyes, showAgain, type Again } from './again.ts';
+import { freshEyes, showAgain, showMoments, type Again } from './again.ts';
 import { lab } from './lab.ts';
 import { TEMPOS, buzz, early, firstTime, settings } from './settings.ts';
 import { rising } from './taps.ts';
@@ -363,13 +363,10 @@ export class Play {
     this.skipTo(() => {
       this.director.target = null;
       this.director.marks = null;
-      this.director.on.again = (m) => {
-        if (m) this.again.value = { what: momentName(film, m), who: this.names.names[film.strokes[m.stroke]!.hitter]! };
-      };
       this.phase.value = 'replay';
       this.then = goOn;
       freshEyes(this.director);
-      this.director.replay(film, moments, RAISED);
+      showMoments(this.director, film, moments, this.names, (a) => { this.again.value = a; });
     });
   }
 
@@ -439,7 +436,7 @@ export class Play {
 
   /** The points that played themselves. The best of them comes by when it is worth watching, and otherwise the match goes straight on. */
   private montage(points: QuickPoint[]): void {
-    const tricks = this.director.untricked;
+    const tricks = this.director.daring;
     const { line, look, show, from, about } = montageOf(points, this.names, this.told, tricks);
     this.told.push(...about);
     const over = this.session.over;

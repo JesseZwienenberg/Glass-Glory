@@ -1,12 +1,12 @@
 /**
- * What is worth seeing again after a point: a ball that somebody played from outside the court, a shot between the legs or
- * behind the back, and a smash that flew back over the net and was tapped out or put in the net there. Also when the rally just went on after it. Nothing else, however good it was: every replay keeps the match waiting.
+ * What is worth seeing again after a point: a ball that somebody played from outside the court, anything that was played to show off,
+ * and a smash that flew back over the net and was tapped out or put in the net there. Also when the rally just went on after it. Nothing else, however good it was: every replay keeps the match waiting.
  * Whoever wants to see another point again asks for it: `rerunOf`.
  */
 import { Kind } from '../sim/contact.ts';
 import { teamOf } from '../sim/court.ts';
 import type { Film } from './film.ts';
-import { TRICK_TEXT, type Trick } from './tricks.ts';
+import { TRICK_TEXT } from './tricks.ts';
 
 export interface Moment {
   /** Which stroke of the film. */
@@ -17,16 +17,13 @@ export interface Moment {
   plain?: true;
 }
 
-/** The tricks that come back. A ball without looking and a full spin are nice as well, but not that rare a sight. */
-const AGAIN: ReadonlySet<Trick> = new Set<Trick>(['under', 'tweener', 'back']);
-
-/** The moments of a point that is over, in the order in which they happened. Two at the most: of all balls from outside only the best one. */
-export function momentsOf(film: Film): Moment[] {
+/** The moments of a point that is over, in the order in which they happened. Two at the most: of all balls from outside only the best one. `tricks`: whether a trick is going to be seen. A ball between the legs always is. */
+export function momentsOf(film: Film, tricks = true): Moment[] {
   const { strokes, over } = film;
   const outside = strokes.flatMap((s, i) => (s.contact.kind === Kind.Outside ? [i] : []));
   // One that came back rather than one that did not, and the last one of those.
   const best = outside.findLast((i) => i < strokes.length - 1 || over?.winner === teamOf(strokes[i]!.hitter)) ?? outside.at(-1);
-  const trick = strokes.findLastIndex((s) => s.trick !== null && AGAIN.has(s.trick));
+  const trick = strokes.findLastIndex((s) => s.trick !== null && (tricks || s.shot === 'tweener'));
   // There can only be one of those: after it the point is over, or goes on as any other. A tap that they got back was not worth much, and one after a step in is not that rare a sight.
   const caught = strokes.findLastIndex((s, i) => {
     const won = i === strokes.length - 1 && over?.winner === teamOf(s.hitter);
