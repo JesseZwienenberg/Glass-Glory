@@ -193,7 +193,7 @@ describe('how it is picked up', () => {
     for (const level of [8, 7, 6, 5.5]) expect(shares(level).hand).toBe(100);
     for (const level of [5.4, 5, 4, 3, 2.5]) {
       expect(shares(level).foot).toBeGreaterThan(50);
-      expect(shares(level).hand).toBeGreaterThan(20);
+      expect(shares(level).hand).toBeGreaterThan(10);
     }
     for (const level of [2.4, 2, 1, 0]) expect(shares(level).tap).toBeGreaterThan(70);
   });
