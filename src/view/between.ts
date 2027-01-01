@@ -217,7 +217,10 @@ function stride(p: Step & { at: number }, t: number, w: Way, mate: Step): void {
     const aside = behind ? 0 : right * meets * smooth((ROOM - off) / (ROOM - TOUCH)) * 1.3;
     const long = behind ? 1 + 2.5 * meets * smooth((1.05 - off) / 0.4) : Math.hypot(1, aside);
     const apart = clamp((TOUCH - off) / 0.3, 0, 1) * 0.9;
+    const straight = vz;
     [vx, vz] = [(vx - vz * aside) / long + (dx / off) * apart, (vz + vx * aside) / long + (dz / off) * apart];
+    // But not into the net.
+    if (Math.abs(p.x) < FENCE[0] && Math.abs(p.z) < LANE.near + 0.15 && (vz - straight) * p.z < 0) vz = straight;
   }
   const by = Math.hypot(vx - p.vx, vz - p.vz);
   const speed = Math.hypot(p.vx, p.vz);

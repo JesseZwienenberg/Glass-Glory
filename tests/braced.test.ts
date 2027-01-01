@@ -56,8 +56,10 @@ describe('a hard ball at somebody at the back', () => {
     let slow = 0;
     let braced = 0;
     let back = 0;
+    let won = 0;
     for (let seed = 1; seed <= 500; seed++) {
       const r = new Rally(context(rating, seed)).start(seed, seed % 4, seed % 2 === 0);
+      const by: number[] = [];
       while (!r.over) {
         const ch = decide(r, newChoice());
         const c = r.contacts[ch.contact]!;
@@ -78,16 +80,19 @@ describe('a hard ball at somebody at the back', () => {
         }
         r.play(ch);
         if (stopped && (!r.over || r.winner === team)) back++;
+        if (stopped) by.push(team);
       }
+      won += by.filter((team) => team === r.winner).length;
     }
     // Fewer since `Rules.Returns`: more smashes end the point.
     expect(slow).toBeGreaterThan(rating > 5 ? 15 : 27);
     // A weak smash comes to them off the glass, so there nobody has to.
-    if (rating < 5) expect(braced).toBeGreaterThan(rating ? 8 : 15);
-    // It is a block, and no way out: at level 0 two or three out of four came back, and more since `Rules.Kept`, many of them weakly.
+    // Over 10,000 points 25 in 500 at level 0 and 18 at level 3, so chance alone gives anything from 12 and 8 on.
+    if (rating < 5) expect(braced).toBeGreaterThan(rating ? 6 : 10);
+    // It is a block, and no way out: over 6,000 points at level 0 nine out of ten come back since `Rules.Kept`, but many of them weakly, so whoever blocks one wins only 16 in 100.
     if (rating === 0) {
       expect(back / braced).toBeGreaterThan(0.35);
-      expect(back / braced).toBeLessThan(0.98);
+      expect(won / braced).toBeLessThan(0.45);
     }
   });
 

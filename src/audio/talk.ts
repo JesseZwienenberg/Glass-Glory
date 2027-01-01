@@ -94,12 +94,14 @@ function roll(who: Speaker, lines: readonly string[]): number {
   return t - PAUSE;
 }
 
-/** The umpire, in Spanish. */
-export const call = (lines: readonly string[]): void => queue(() => roll('umpire', lines));
+const always = (): boolean => true;
+
+/** The umpire, in Spanish. `holds`: whether it is still true when it is their turn to speak. */
+export const call = (lines: readonly string[], holds = always): void => queue(() => (holds() ? roll('umpire', lines) : 0));
 
 /** And in English, with the voice of the phone. */
-export const callOut = (text: string): void => queue(() => {
-  if (!text || !say(text)) return 0;
+export const callOut = (text: string, holds = always): void => queue(() => {
+  if (!text || !holds() || !say(text)) return 0;
   now = { who: 'umpire', stop: hushVoice };
   return text.length * LETTER;
 });
