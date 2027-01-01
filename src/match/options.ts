@@ -5,7 +5,7 @@ import { Rules } from '../sim/craft.ts';
 import { SHORT_LOB, heldLine, lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, STRAIGHT, caught, caughtAim, clampSpin, dropsFrom, flightTime, gateAim, hookAim, intoNet, isLob, legalShots, meant, netAim, netOpen, outOver, overSide, riskAt, sideAim, straightBack, strokeOf, turnOf } from '../sim/shots.ts';
+import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, STRAIGHT, caught, caughtAim, clampSpin, flightTime, gateAim, hookAim, intoNet, isLob, legalShots, meant, netAim, netOpen, outOver, overSide, riskAt, sideAim, straightBack, strokeAt, turnOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { PRESSED } from './height.ts';
 
@@ -215,7 +215,7 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
 
 export function flightTimeOf(r: Rally, ch: Choice): number {
   const seat = r.ctx.seats[r.hitter]!;
-  return flightTime(r.contacts[ch.contact]!, strokeOf(seat.skills, ch, undefined, dropsFrom(r.contacts[ch.contact]!)), ch.tx, ch.ty);
+  return flightTime(r.contacts[ch.contact]!, strokeAt(seat.skills, ch, r.contacts[ch.contact]!), ch.tx, ch.ty);
 }
 
 /** Where one of the hitting pair goes after this shot: where most players would, or where they have been called to. */

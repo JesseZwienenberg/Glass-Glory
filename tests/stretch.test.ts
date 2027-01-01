@@ -179,8 +179,8 @@ describe('a last long step', () => {
     };
     const [best, weak] = [count(0), count(7)];
     expect(best.all).toBeGreaterThan(120);
-    // It was twice as often until good players began to volley where nobody stands (`Rules.Moved`).
-    expect(best.all).toBeGreaterThan(1.25 * weak.all);
+    // It was twice as often until good players began to volley where nobody stands (`Rules.Moved`), and points at level 7 are longer since `Rules.Kept`.
+    expect(best.all).toBeGreaterThan(weak.all);
     expect(best.glass).toBeGreaterThan(15);
     expect(best.won / best.all).toBeLessThan(0.4);
     expect(best.won).toBeGreaterThan(0);

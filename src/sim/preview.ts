@@ -6,7 +6,8 @@ import { brake, timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type OwnGlass, type Physics, type ServeBox } from './physics.ts';
 import { advance, awaited, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
-import { comesUp, dropsFrom, flightTime, floatOf, intoNet, newStroke, paceOf, perturb, raised, solveLaunch, spreadFactor, spreadOf, startX, strays, strokeOf, type Spread } from './shots.ts';
+import { comesUp, flightTime, floatOf, intoNet, newStroke, paceOf, perturb, raised, solveLaunch, spreadFactor, spreadOf, startX, strays, strokeAt, type Spread } from './shots.ts';
+import { keptOf } from './weak.ts';
 
 /**
  * What the player may see while choosing. Everything here comes from the functions that also
@@ -21,6 +22,8 @@ export interface ShotPreview {
   ellipse: { x: number; y: number; long: number; short: number; angle: number };
   /** Chance that the ball is good: over the net, bounced on their side before any wall. */
   chanceIn: number;
+  /** The part of that which only just comes back, high or short: see `weak.ts`. */
+  weak: number;
   /** The part that goes wrong where the ellipse doesn't show it: in the net, or in the box and then into the side fence. */
   net: number;
   fence: number;
@@ -112,7 +115,7 @@ const serveBoxOf = (r: Rally, ch: Choice): ServeBox | null =>
 function plan(r: Rally, ch: Choice, l: Launch, luck = 0): number {
   const { skills } = r.ctx.seats[r.hitter]!;
   const c = r.contacts[ch.contact]!;
-  strokeOf(skills, ch, stroke, dropsFrom(c));
+  strokeAt(skills, ch, c, stroke);
   const ty = ch.ty + Math.sign(ch.ty) * strays(c, stroke, luck);
   // At full stretch it goes up in any case, and that is in the picture.
   const time = raised(flightTime(c, stroke, ch.tx, ty), c, stroke, ty, luck > 0 ? comesUp(c, stroke, luck) : floatOf(c, stroke));
@@ -149,10 +152,14 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
   const ph = r.ctx.physics;
   if (perfectFlight(r, ch, out).hold >= 0.5) perfectFlight(r, ch, out, true);
   const time = plan(r, ch, nominal);
-  spreadOf(spreadFactor(stroke, r.contacts[ch.contact]!, strainOf(r, seat, ch.tx), ch.tx, ch.ty), spread, stroke);
+  const factor = spreadFactor(stroke, r.contacts[ch.contact]!, strainOf(r, seat, ch.tx), ch.tx, ch.ty);
+  spreadOf(factor, spread, stroke);
   const serveBox = serveBoxOf(r, ch);
+  // How often one that goes wrong still comes back.
+  const kept = r.ctx.rules >= Rules.Kept ? keptOf(r.contacts[ch.contact]!, stroke, factor, seat.green) : 0;
 
   let good = 0;
+  let weak = 0;
   let net = 0;
   let fence = 0;
   let sum = 0;
@@ -183,13 +190,18 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
         atX.add(trial.evX[0]!);
         atY.add(trial.evY[0]!);
       }
-    } else if (trial.end === End.Net || (trial.clipT < Infinity && trial.clipOn < 0)) {
+      continue;
+    }
+    // Nobody can do anything about the tape.
+    const lost = trial.clipT < Infinity ? 1 : 1 - kept;
+    weak += 1 - lost;
+    if (trial.end === End.Net || (trial.clipT < Infinity && trial.clipOn < 0)) {
       // Or it falls back off the tape.
-      net++;
+      net += lost;
       const x = trial.end === End.Net ? trial.evX[trial.events - 1]! : trial.clipX;
-      sum += x;
-      squares += x * x;
-    } else if (trial.events > 1 && trial.evKind[trial.events - 1] === Ev.Mesh && trial.bounced) fence++;
+      sum += lost * x;
+      squares += lost * x * x;
+    } else if (trial.events > 1 && trial.evKind[trial.events - 1] === Ev.Mesh && trial.bounced) fence += lost;
   }
 
   // The ellipse: how far one standard deviation of each error moves the landing point.
@@ -239,7 +251,8 @@ export function previewShot(r: Rally, ch: Choice, out: Flight = new Flight()): S
     flight: out,
     time: out.bounced ? out.bounceT : time,
     ellipse,
-    chanceIn: counted ? good / counted : 0,
+    chanceIn: counted ? (good + weak) / counted : 0,
+    weak: counted ? weak / counted : 0,
     net: counted ? net / counted : 0,
     fence: counted ? fence / counted : 0,
     low: { x: net ? sum / net : 0, wide: net ? 1.6 * Math.sqrt(Math.max(0, squares / net - (sum / net) ** 2)) : 0 },
@@ -289,7 +302,7 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   const { skills } = seats[h]!;
   const team = teamOf(h);
   const c = r.contacts[ch.contact]!;
-  const { read } = strokeOf(skills, ch, stroke, dropsFrom(c));
+  const { read } = strokeAt(skills, ch, c, stroke);
   const bodies = r.bodies.map((_, i) => {
     const b = { ...r.bodyOf(i, c.t) };
     const legs = seats[i]!.legs;

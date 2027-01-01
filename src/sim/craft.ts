@@ -174,8 +174,14 @@ export const Rules = {
   Rushes: 69,
   /** An overhead that is no real chance to score is one to keep the net with, and most of all a víbora across the court: see `CROSS`. */
   Crossed: 70,
+  /** A ball that they would have missed more often comes back after all, but weakly: high over the net, or as a short lob. See `KEPT` in `weak.ts`. */
+  Kept: 71,
+  /** A ball that comes off somebody's own back glass already turns the way that a kick smash turns it, so a kick after a boast has a lot more topspin: see `LENT`. */
+  Lent: 72,
+  /** The turf takes some of the slice off a flat ball, so it is a little longer in play after the glass and somebody who has been passed can just get to it: see `WEARS`. And a harder swing gives a backhand less on a slow ball at the height of the hip: see `UNAIDED`. */
+  Wears: 74,
   /** A smash without topspin is a lot faster, and a hard one from close to the net also flies back off the glass. The best choose it there. See `BULLET` and `RICOCHET`. */
-  Bullet: 74,
+  Bullet: 76,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Bullet;

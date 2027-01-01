@@ -268,7 +268,7 @@ describe('the preview', () => {
   test('every notch of power is faster and less accurate, apart from a lob, where a soft one is a high one, and a volley or a drive from close by, where it is a drop shot', () => {
     const speed = [0, 0, 0, 0, 0];
     const chance = [0, 0, 0, 0, 0];
-    const long = [0, 0, 0, 0, 0];
+    const wide: number[][] = [[], [], [], [], []];
     for (const r of positions(80)) {
       const ch = decide(r, newChoice());
       // The softest volley is a drop volley, and that takes good hands. So does the softest drive.
@@ -277,14 +277,16 @@ describe('the preview', () => {
         const p = previewShot(r, { ...ch, power });
         speed[i]! += p.time;
         chance[i]! += p.chanceIn;
-        long[i]! += p.ellipse.long * p.ellipse.short;
+        wide[i]!.push(p.ellipse.long * p.ellipse.short);
       });
     }
     for (let i = 1; i < 5; i++) {
       expect(speed[i]!).toBeLessThan(speed[i - 1]!);
       expect(chance[i]!).toBeLessThan(chance[i - 1]!);
     }
-    expect(long[4]!).toBeGreaterThan(long[2]! * 1.3);
+    // Halfway the list: a single wild one is as big as all the others together.
+    const middle = (all: number[]): number => all.sort((p, q) => p - q)[all.length >> 1]!;
+    expect(middle(wide[4]!)).toBeGreaterThan(middle(wide[2]!) * 1.3);
   });
 });
 
