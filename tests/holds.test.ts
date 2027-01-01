@@ -86,7 +86,7 @@ const strokes = new Map(LEVELS.map((level) => [level, { now: fromNet(level, 700,
 const good = (all: Seen): Behind[] => all.deep.filter((l) => l.smash > HOLDS.smash);
 
 describe.each(LEVELS)('a pair at the net, at level %s', (rating) => {
-  const { now, before } = strokes.get(rating)!;
+  const { now } = strokes.get(rating)!;
   test('stays there behind a good lob of their own', () => {
     expect(good(now).length).toBeGreaterThan(20);
     // With weak players that is sometimes a lob that lands short, which nobody reaches above their head from close by.

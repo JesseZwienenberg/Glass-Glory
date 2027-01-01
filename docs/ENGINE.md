@@ -748,18 +748,18 @@ Now the partner holds the net when there is an overhead for it from at most `dee
 
 **A pair that is at the net only leaves it for a reason** (Jesse, 1 January, about level 0: "Both teams are on the net, and one team successfully lobs the other team, but the team that executed the successful lob is stepping backwards. [...] good players should only give up the net sometimes when they get lobbed very well, or when a ball passes them, or when they play a not so good ball themselves and they fear getting punished"; `HOLDS` in `formation.ts`, `Rules.Holds`). Counted at level 0, for a pair of which both are within 4.9 metres of the net when one of them hits, there were three ways in which they left it for nothing:
 
-1. Behind a lob of their own. `lineAfter` only knows how deep a lob lands and how long it takes, so 42 in 100 lobs that went over the others sent them to the middle line, and up again a second later. Now they stay, unless the lob lands closer to the net than `SHORT_LOB`. Another stroke than a lob still sends them back when it is higher than `EARNED.high` at the others, which is a ball that they can hit down: played on from the same moment both ways, staying costs 5 points in 100 there, and behind a lower ball going back wins nothing.
+1. Behind a lob of their own. `lineAfter` only knows how deep a lob lands and how long it takes, so 40 in 100 lobs that went over the others sent them to the middle line, and up again a second later. Now they stay, unless the lob lands closer to the net than `SHORT_LOB`. Another stroke than a lob still sends them back when it is higher than `EARNED.high` at the others, which is a ball that they can hit down: played on from the same moment both ways, staying costs 5 points in 100 there, and behind a lower ball going back wins nothing.
 2. For a smash from far. One of the two at the net ran to the back glass as soon as an opponent lined up for an overhead (`DASH`, made for a pair that comes from the back). From over `smash` metres they win 36 points in 100 when both stay and 31 when one runs back, so they stay.
 3. By mistake. At every stroke somebody has a small chance to go to the middle line because they are lost (`Mind.lost`), which at level 0 was one of the two after 8 in 100 strokes. Whoever is at the net when their pair keeps it now only has as much of that as they are `green`: nothing at level 0, and hardly less than before at level 8.
 
 | Behind their own stroke from the net at level 0, before and now | Their pair leaves the net | One of them is over 4.9 metres from it when the others play it |
 | --- | --- | --- |
-| A lob over the others | 42, 6 in 100 | 4, 1 |
-| A lob that they can hit above their head | 81, 26 | 49, 32 |
-| A volley (158 in 100 points) | 1, 0 | 4, 1 |
-| A ball from the ground | 39, 33 | 14, 12 |
+| A lob over the others | 40, 6 in 100 | 4, 1 |
+| A lob that they can hit above their head | 82, 31 | 51, 36 |
+| A volley (175 in 100 points) | 2, 1 | 4, 1 |
+| A ball from the ground | 39, 33 | 13, 13 |
 
-(`leave.sh` from `levels/checks/stays` on the project files.) Together with `Rules.Stays` a pair wins 50.3, 50.5 and 50.3 points in 100 at levels 0, 3 and 6 against the same pair without either (±0.2). What is left is for a reason: a lob that is too short, a smash from close by, a high ball, and a ball that gets behind them or leaves the court.
+(`leave.sh` from `levels/checks/stays` on the project files.) Together with `Rules.Stays` a pair wins 50.3, 50.6 and 50.3 points in 100 at levels 0, 3 and 6 against the same pair without either (±0.2). What is left is for a reason: a lob that is too short, a smash from close by, a high ball, and a ball that gets behind them or leaves the court.
 
 **"Yours or mine?"** When a ball is about as easy for both of a pair, they may both wait for the other one (`doubtOf` in `rally.ts`): the closer the call the more often, seldom for a pair with chemistry, and more often for two who are used to the same side. That costs 0.14 to 0.44 seconds (`Rally.doubt`), and in 30 of 100 the other one goes. Until `Rules.Shared` only the one who went was asked whether they still got there. If not, the point was over (`confusion`), also when the partner stood closer and could still have played it, which looked like somebody who lets a ball drop at their feet (found on 29 December, in the test of `Rules.Astray`). Now the partner takes it in that case, after the same moment of doubt. In 36,000 points at levels 0 to 7 a pair left 112 balls to each other, and now 25; the ones that are left were out of reach for both by then. A pair without chemistry still loses what it lost before, because the doubt itself makes them late. In the picture nobody sets off for such a ball before that moment is over (`chase` in `film.ts`).
 
