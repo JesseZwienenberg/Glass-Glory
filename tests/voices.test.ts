@@ -156,6 +156,16 @@ describe('who speaks when', () => {
     expect(said.slice(1)).toEqual([clip('commentator', '¡Dejada!'), [-1, -1], clip('commentator', '¡Punto!')]);
   });
 
+  test('a score that is not on the board any more is not called', () => {
+    let board = 1;
+    talk.exclaim('¡Punto!');
+    talk.call(['Juego.'], () => board === 1);
+    talk.call(['Quince, nada.'], () => board === 2);
+    board = 2;
+    vi.advanceTimersByTime(9000);
+    expect(said).toEqual([clip('commentator', '¡Punto!'), clip('umpire', 'Quince, nada.')]);
+  });
+
   test('what had to wait until the next point is not said any more', () => {
     talk.exclaim('¡Punto!');
     talk.call(['Juego.']);

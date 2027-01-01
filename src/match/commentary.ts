@@ -9,11 +9,12 @@ import { clipOf, finishOf, type Film, type Finish, type Stroke } from './film.ts
 
 /** While the ball is in play: short, or the next ball is there already. */
 const RALLY = {
-  smash: ['¡Remata!', '¡Ahí va el remate!', '¡Le pega con todo!'],
+  smash: ['¡Remata!', '¡Ahí va el remate!', '¡Le pega con todo!', '¡Se atreve con el remate!', '¡Va a por ella!', '¡Con todo el brazo!', '¡Qué latigazo!', '¡Arriba y remate!'],
   vibora: ['¡Víbora!', '¡La víbora!'],
   bandeja: ['Bandeja.', 'Deja la bandeja.'],
   rulo: ['¡El rulo!'],
-  lob: ['Globo.', '¡Buen globo!', 'Arriba, el globo.'],
+  // Not that it is a good one: nobody knows that yet.
+  lob: ['Globo.', 'Arriba, el globo.', 'Tiran el globo.'],
   bajada: ['¡Bajada!', '¡Bajada de pared!'],
   drop: ['¡Dejada!'],
   chiquita: ['Chiquita.'],
@@ -28,14 +29,14 @@ type Word = keyof typeof RALLY;
 const END = {
   porTres: ['¡Por tres! ¡Se va de la pista!', '¡La saca por tres! ¡Qué bestia!', '¡Por tres, señores!'],
   porCuatro: ['¡Por cuatro! ¡Madre mía!', '¡La saca por cuatro!'],
-  home: ['¡Se la trae a su campo! ¡Espectacular!', '¡Vuelve a su campo! ¡Qué remate!'],
+  home: ['¡Se la trae a su campo! ¡Espectacular!', '¡Vuelve a su campo! ¡Qué remate!', '¡Se la trae! ¡No hay nada que hacer!', '¡De vuelta a casa! ¡Menudo remate!', '¡La bola regresa sola! ¡Qué potencia!'],
   out: ['¡Fuera de la pista! ¡Imposible!', '¡Se escapa por el lateral!'],
   fence: ['¡Muere en la valla! ¡Qué suerte!', '¡Cae muerta en la reja!'],
   tape: ['¡Toca la cinta y cae! ¡Qué suerte!', '¡Con la ayuda de la cinta!'],
   outside: ['¡Desde fuera! ¡Qué barbaridad!', '¡Gana el punto desde fuera! ¡Increíble!'],
   trick: ['¡Pura magia!', '¡Qué fantasía!'],
   epic: ['¡Puntazo! ¡Qué punto acabamos de ver!', '¡Qué maravilla de punto!', '¡En pie todo el mundo!'],
-  smash: ['¡Qué remate!', '¡Remate ganador!', '¡Imparable!'],
+  smash: ['¡Qué remate!', '¡Remate ganador!', '¡Imparable!', '¡Menudo cañonazo!', '¡Eso no hay quien lo pare!'],
   vibora: ['¡Qué víbora!', '¡Cómo muerde esa víbora!'],
   bandeja: ['¡Qué bandeja!'],
   volley: ['¡Qué volea!', '¡Volea ganadora!', '¡Define en la red!'],
@@ -68,7 +69,7 @@ const WORDS: Partial<Record<Shot, Word>> = {
   smash: 'smash', kick: 'smash', vibora: 'vibora', bandeja: 'bandeja', rulo: 'rulo', lob: 'lob', bajada: 'bajada', drop: 'drop', chiquita: 'chiquita', tweener: 'legs', boast: 'boast',
 };
 /** Out of a hundred balls like this, so many get a word. What happens all the time would only be noise. */
-const OFTEN: Record<Word, number> = { smash: 75, vibora: 50, bandeja: 30, rulo: 90, lob: 30, bajada: 50, drop: 80, chiquita: 30, boast: 70, outside: 100, legs: 100, long: 60 };
+const OFTEN: Record<Word, number> = { smash: 50, vibora: 50, bandeja: 30, rulo: 90, lob: 30, bajada: 50, drop: 80, chiquita: 30, boast: 70, outside: 100, legs: 100, long: 60 };
 /** Seconds of the rally without a word after the last one. */
 const QUIET = 2.6;
 /** Strokes after which it is a long rally, and again every so many. */
