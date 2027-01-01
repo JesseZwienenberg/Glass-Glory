@@ -600,7 +600,7 @@ Computer players do this among themselves now as well: at level 0 six smashes in
 
 | Level | 0 | 3 | 7 |
 | --- | --- | --- | --- |
-| Balls that clip the tape, in 100 (before) | 1.3 (0.6) | 1.3 | 0.7 |
+| Balls that clip the tape, in 100 (before) | 1.3 (0.6) | 1.1 | 0.7 |
 | Of those: fall back, in 100 | 22 | 33 | 28 |
 | Drop within 3.5 m behind the net | 18 | 30 | 46 |
 | Go on further than that | 53 | 36 | 25 |
@@ -611,10 +611,10 @@ The same low balls with and without the tape, by a coin for every stroke (about 
 
 | Level | 0 | 3 | 6 |
 | --- | --- | --- | --- |
-| All of them, also the ones that fall back or fly out: with the tape (without) | 51 (66) | 50 (60) | 46 (55) |
-| Over 14 m/s, 1 to 4 cm over the edge, and in | 79 (78) | 77 (74) | 84 (71) |
-| Of those: they get to it and lose the point at once | 17 (12) | 28 (20) | 31 (29) |
-| Slower than that | 68 (58) | 66 (56) | 64 (56) |
+| All of them, also the ones that fall back or fly out: with the tape (without) | 51 (67) | 49 (64) | 48 (56) |
+| Over 14 m/s, 1 to 4 cm over the edge, and in | 77 (74) | 80 (74) | 79 (64) |
+| Of those: they get to it and lose the point at once | 17 (11) | 23 (16) | 24 (22) |
+| Slower than that | 68 (62) | 65 (62) | 67 (60) |
 
 So it is luck now and then, and no way to play. In `Rules.Tape` alone a fast one that clipped was a gift for the others at level 0 (72 instead of 77): the tape took half of its speed and threw it up. Serving is worth what it was (68.7 points in 100 at level 0 when it came, 68.6 before), and so is the length of a rally. Of the serves about 1 in 100 is a let now, and up to 3 at level 3: the umpire says so, and "Let" stands on the screen (`callLet` in `src/app/let.ts`).
 
