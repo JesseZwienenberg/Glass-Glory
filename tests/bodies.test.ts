@@ -333,7 +333,10 @@ describe('a body on court', () => {
         looks.push(Math.abs(wrap(to - me.puppet.turn)) < 0.7);
       }
     }, 2.4);
-    expect(met).toBeGreaterThan(shown.length * 0.9);
+    // After a ball that was clearly out 4 in 100 have theirs before it is looked at here.
+    const later = shown.filter((f) => fiveOf(f)!.at > f.over!.at + 0.72);
+    expect(later.length).toBeGreaterThan(shown.length * 0.8);
+    expect(met).toBeGreaterThan(later.length * 0.97);
     // Once in about 100 points one of them is still turned to a ball that flies out.
     expect(share(looks)).toBeGreaterThan(0.95);
     expect(apart.reduce((a, b) => a + b, 0) / apart.length).toBeGreaterThan(2);
