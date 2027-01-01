@@ -28,7 +28,7 @@ describe('a point that plays itself', () => {
       let film: Film | null = null;
       const on: Events = {};
       const director = {
-        on, untricked: false, me: 0, t: 0, target: null, marks: null, view: 'behind',
+        on, daring: false, me: 0, t: 0, target: null, marks: null, view: 'behind',
         roll: (f: Film, _: PlayOptions) => { film = f; }, approach: (_: Film, least: number) => least, flows: false, skip: (then: () => void) => then(), layers: () => {}, wake: () => {}, setTags: () => {}, replay: () => {},
       } as unknown as Director;
       const s = new Session(newSave(setupFor(seed), 0));
@@ -81,7 +81,7 @@ describe('the walk to my own next point', () => {
     const walks: { film: Film; follows: boolean }[] = [];
     const on: Events = {};
     const director = {
-      on, untricked: false, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: true,
+      on, daring: false, me: 0, t: 0, target: null, marks: null, view: 'behind', flows: true,
       roll(_: Film, o: PlayOptions) { this.t = o.from!; }, approach: (film: Film, least: number, follows: boolean) => { walks.push({ film, follows }); return follows ? 5 : least; },
       skip: (then: () => void) => then(), layers: () => {}, wake: () => {}, setTags: () => {}, replay: () => {},
     };
