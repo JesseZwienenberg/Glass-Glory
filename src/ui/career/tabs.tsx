@@ -6,6 +6,7 @@ import { DIVISIONS, SPIRIT_SPECS } from '../../career/content/league.ts';
 import { divisionName, tableOf } from '../../career/league.ts';
 import { ME, type Career } from '../../career/types.ts';
 import { outfitOf } from '../../data/outfits.ts';
+import { shownName } from '../../app/people.ts';
 import { knownFor } from '../../data/traits.ts';
 import { rivalCards } from '../../story/rivals.ts';
 import { chemistryOf } from '../../team/squad.ts';
@@ -33,7 +34,7 @@ export function Team({ c }: { c: Career }) {
             <li key={m.player.id}>
               <button type="button" class={me ? 'mine' : ''} onClick={() => (me ? (tab.value = 'me') : setOpen(m.player.id))}>
                 <SideMark side={m.player.side} />
-                <span class="about"><strong>{m.player.name}</strong><small>{me ? 'You' : knownFor(m.player)}</small><Marks m={m} /></span>
+                <span class="about"><strong>{shownName(m.player)}</strong><small>{me ? 'You' : knownFor(m.player)}</small><Marks m={m} /></span>
                 {!me && <Meter value={chemistryOf(squad, ME, m.player.id)} />}
                 <b class="rating">{rated(m.player.rating)}</b>
               </button>
@@ -179,7 +180,7 @@ export function Me({ c }: { c: Career }) {
               const { text, good } = changeWords(m.change);
               return (
                 <li key={`${m.week}.${i}`} class={m.won ? 'won' : 'lost'}>
-                  <div><strong>{setsText(m.sets)}</strong><small>With {m.partner.name}, against {m.opponents.map((p) => p.name).join(' and ')}</small></div>
+                  <div><strong>{setsText(m.sets)}</strong><small>With {shownName(m.partner)}, against {m.opponents.map(shownName).join(' and ')}</small></div>
                   <b class={good === null ? 'soft' : good ? 'good' : 'bad'}>{text}</b>
                 </li>
               );
