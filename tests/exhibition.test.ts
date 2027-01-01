@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { RIVALS } from '../src/data/cast.ts';
 import { friendly } from '../src/match/friendly.ts';
 import type { Film } from '../src/match/film.ts';
+import { momentName, momentsOf, type Moment } from '../src/match/replay.ts';
 import type { Director, Events, PlayOptions } from '../src/view/director.ts';
 
 vi.stubGlobal('matchMedia', () => ({ matches: false }));
@@ -17,8 +18,14 @@ const names = ['You', 'Bea', 'Cas', 'Dee'];
 function stage(seed = 3, level = 2) {
   const shown: { film: Film; from: number }[] = [];
   const reruns: Film[] = [];
+  const encores: { film: Film; moments: readonly Moment[] }[] = [];
   const director = {
-    on: {} as Events, me: 2, t: 0, marks: null, paused: false, flows: true, watch: 'film', slowly: false,
+    on: {} as Events, me: 2, t: 0, marks: null, paused: false, flows: true, watch: 'film', slowly: false, once: false, brief: false,
+    replay(film: Film, moments: readonly Moment[], _: number, once: boolean) {
+      encores.push({ film, moments });
+      Object.assign(this, { once, paused: false });
+      this.on.again!(moments[0]!, moments.length === 1, moments.length === 1, true);
+    },
     roll(film: Film, o: PlayOptions) { shown.push({ film, from: o.from! }); this.t = o.from!; this.paused = false; },
     rerun(film: Film) { reruns.push(film); },
     approach: (_: Film, least: number) => least, skip: (then: () => void) => then(), wake: () => {},
@@ -29,7 +36,19 @@ function stage(seed = 3, level = 2) {
   e.start(enter);
   /** The film runs up to the last ball, and then on to its end. */
   const dies = (): void => { director.on.next!(1); director.t = 5; director.on.over!(); };
-  return { e, director, shown, reruns, done, enter, dies };
+  /** One point after the other, until something special has happened in one and it has just ended. */
+  const until = (wanted: boolean): Film => {
+    for (let n = 0; n < 400; n++) {
+      const { film } = shown.at(-1)!;
+      if ((momentsOf(film).length > 0) === wanted) {
+        dies();
+        return film;
+      }
+      e.skip();
+    }
+    throw new Error('never');
+  };
+  return { e, director, shown, reruns, encores, done, enter, dies, until };
 }
 
 describe('a match that plays itself', () => {
@@ -50,6 +69,7 @@ describe('a match that plays itself', () => {
       expect(s.e.score.value.played).toBe(points);
       if (s.e.score.value.winner === null) expect(s.e.shout.value!.good).toBe(film.over!.winner === 0);
       s.director.on.end!();
+      if (s.e.phase.value === 'encore') s.director.on.end!();
     }
     expect(s.shown.length).toBe(points);
     expect(s.e.score.value.winner).not.toBeNull();
@@ -158,6 +178,77 @@ describe('a match that plays itself', () => {
     expect(s.e.score.value.played).toBe(2);
     expect(s.e.phase.value).toBe('walk');
     expect(s.shown[3]!.film).not.toBe(s.shown[1]!.film);
+  });
+
+  describe('something special', () => {
+    beforeEach(() => { s = stage(7, 0); });
+
+    test('comes by once more by itself, and then the match goes on without a tap', () => {
+      const film = s.until(true);
+      expect(s.director.brief).toBe(true);
+      const many = s.shown.length;
+      s.director.on.end!();
+      expect(s.encores).toEqual([{ film, moments: momentsOf(film) }]);
+      expect([s.e.phase.value, s.director.once, s.e.again.value.what]).toEqual(['encore', true, momentName(film, momentsOf(film)[0]!)]);
+      s.director.on.end!();
+      expect([s.e.phase.value, s.encores.length, s.shown.length]).toEqual(['walk', 1, many + 1]);
+    });
+
+    test('and nothing else does', () => {
+      s.until(false);
+      expect(s.director.brief).toBe(false);
+      s.director.on.end!();
+      expect([s.e.phase.value, s.encores.length]).toEqual(['walk', 0]);
+    });
+
+    test('does not come when I skip the point, and can be skipped itself', () => {
+      s.until(true);
+      s.e.skip();
+      expect([s.e.phase.value, s.encores.length]).toEqual(['walk', 0]);
+      s.until(true);
+      s.director.on.end!();
+      const played = s.e.score.value.played;
+      s.e.skip();
+      expect([s.e.phase.value, s.encores.length, s.e.score.value.played]).toEqual(['walk', 1, played]);
+    });
+
+    test('stands still when I ask for that, also in the dark before it', () => {
+      s.until(true);
+      let later = (): void => {};
+      const skip = s.director.skip;
+      s.director.skip = (then) => { later = then; };
+      s.director.on.end!();
+      s.e.pause();
+      later();
+      s.director.skip = skip;
+      expect([s.e.phase.value, s.director.paused, s.e.paused.value]).toEqual(['encore', true, true]);
+      s.e.pause();
+      expect([s.director.paused, s.e.paused.value]).toEqual([false, false]);
+      s.e.hold(true);
+      expect(s.director.paused).toBe(true);
+      s.e.hold(false);
+      expect(s.director.paused).toBe(false);
+    });
+
+    test('stays for as long as I want when I ask for it or turn its camera, and does not come a second time', () => {
+      for (const ask of [() => s.e.askAgain(), () => s.director.on.takes!()]) {
+        const film = s.until(true);
+        s.director.on.end!();
+        const many = s.encores.length;
+        ask();
+        expect(s.e.phase.value).toBe('replay');
+        // Only turning the camera leaves the same replay running.
+        if (s.reruns.at(-1) !== film) {
+          expect(s.director.once).toBe(false);
+          // Also when it has started over there is more to see.
+          s.director.on.again!(momentsOf(film)[0]!, true, true, true);
+          expect(s.e.again.value.more).toBe(true);
+        }
+        s.e.leaveReplay();
+        expect([s.e.phase.value, s.encores.length]).toEqual(['walk', many]);
+      }
+      expect(s.reruns.length).toBe(1);
+    });
   });
 
   test('stops when I leave', () => {
