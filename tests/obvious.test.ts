@@ -219,7 +219,7 @@ test('only the hand without the racket closes, and nothing else', () => {
 
 test('a ball that clearly flies out is nobody\'s any more, and I have nothing left to call', () => {
   let n = 0;
-  for (const seed of [1, 2, 3, 4, 5, 6]) {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
     const s = new Session(newSave(setupFor(seed, 1), 0));
     for (;;) {
       s.skip();

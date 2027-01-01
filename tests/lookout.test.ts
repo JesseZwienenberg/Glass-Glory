@@ -102,8 +102,8 @@ describe('while somebody runs out of the court for their ball', () => {
       expect([b.tx * side, Math.abs(b.ty)]).toEqual([LOOKOUT.covers.x, LOOKOUT.covers.y]);
       expect(Math.sign(a.ty)).toBe(-facing(teamOf(near)));
       expect(a.x * side).toBeGreaterThanOrEqual(b.x * side);
-      // They set off after they have seen that ball leave, and well before it is hit.
-      expect(a.since).toBeGreaterThan(0.45);
+      // They set off after they have seen that ball leave, and well before it is hit. A kick that is out at once shows it early: 2 or 3 of 700 set off after 0.42 to 0.45 seconds.
+      expect(a.since).toBeGreaterThan(0.4);
       const after = new Rally(r.ctx).copyFrom(r);
       after.history = [];
       after.play(ch);
