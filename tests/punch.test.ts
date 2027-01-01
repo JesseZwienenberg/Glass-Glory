@@ -5,7 +5,8 @@ import { bodyOf, dress } from '../src/data/cast.ts';
 import { ballAt, type Film, type Stroke } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
 import { B } from '../src/view/figure.ts';
-import { swingOf, type SwingKind } from '../src/view/motion.ts';
+import { swingOf, type Cue, type SwingKind } from '../src/view/motion.ts';
+import { poseFigure } from '../src/view/pose.ts';
 import { cutFor, hurried, hurryFor, paceFor, punches } from '../src/view/punch.ts';
 import { Troupe } from '../src/view/troupe.ts';
 import { setupFor, stepOn } from './helpers.ts';
@@ -97,6 +98,75 @@ describe('how hard a ball is hit', () => {
       expect(mean(a.map((h) => h.below))).toBeGreaterThan(0.25);
       expect(mean(a.map((h) => h.open))).toBeGreaterThan(mean(b.map((h) => h.open)));
       for (const h of a) expect(h.off).toBeLessThan(0.02);
+    }
+  });
+
+  test('chops a ball with a lot of slice from above, also when it is high or when there is hardly time for it', () => {
+    const cut = strokes.filter(({ s }) => ['vol', 'bhvol'].includes(swingOf(s.shot, s.contact, s.trick)) && s.top < -170 && Math.abs(s.contact.y) > 1.5);
+    const high = cut.filter(({ s }) => s.contact.z > 1.75).slice(0, 20).map(({ f, s }) => hit(f, s, false));
+    expect(high.length).toBeGreaterThan(5);
+    // It was 7 centimetres, and then a racket can only push.
+    expect(mean(high.map((h) => h.above))).toBeGreaterThan(0.18);
+    expect(mean(high.map((h) => h.down))).toBeGreaterThan(4.5);
+    // The same volleys as a reflex: the picture shows a block then.
+    const quick = cut.filter(({ s }) => s.contact.z > 1).slice(0, 20).map(({ f, s }) => {
+      const reflex: Stroke = { ...s, contact: Object.assign(Object.create(Object.getPrototypeOf(s.contact) as object) as Stroke['contact'], s.contact, { reflex: 1 }) };
+      return hit({ ...f, strokes: f.strokes.map((q) => (q === s ? reflex : q)) }, reflex, false);
+    });
+    expect(quick.every((h) => h.kind === 'block' || h.kind === 'bhblock')).toBe(true);
+    expect(mean(quick.map((h) => h.down))).toBeGreaterThan(3.5);
+  });
+
+  test('moves both hands smoothly in a chop: neither changes its speed from one picture to the next', () => {
+    const cut = strokes.filter(({ s }) => ['vol', 'bhvol'].includes(swingOf(s.shot, s.contact, s.trick)) && s.top < -170 && s.contact.z > 0.8 && Math.abs(s.contact.y) > 1.5).slice(0, 50);
+    const most = cut.map(({ f, s }) => {
+      const { figure: { bones } } = troupe.actors[s.hitter]!;
+      const was = [B.racket, B.handL].map(() => ({ at: new THREE.Vector3(), v: new THREE.Vector3() }));
+      const worst = [0, 0];
+      for (let n = -54; n <= 24; n++) {
+        const [, x, y, z] = ballAt(f, s.at + n / 60);
+        troupe.update(f, s.at + n / 60, 1 / 60, { x, y: z, z: -y });
+        // In somebody with the racket in the left hand the other one is free.
+        [B.racket, f.left[s.hitter] ? B.handR : B.handL].forEach((b, i) => {
+          const at = new THREE.Vector3().setFromMatrixPosition(bones[b]!.matrixWorld);
+          const v = at.clone().sub(was[i]!.at).multiplyScalar(60);
+          if (n > -20) worst[i] = Math.max(worst[i]!, v.distanceTo(was[i]!.v));
+          Object.assign(was[i]!, { at, v });
+        });
+      }
+      return worst;
+    });
+    // In metres per second. The free hand was at 10.6 and the one with the racket at 14.6 for a high ball: at the hit they stood still or turned around.
+    expect(mean(most.map((m) => m[1]!))).toBeLessThan(4.5);
+    expect(mean(most.map((m) => m[0]!))).toBeLessThan(6.5);
+  });
+
+  test('stops the racket before the net when somebody volleys from right behind it', () => {
+    for (const seat of [0, 1, 2, 3]) for (const kind of ['vol', 'bhvol'] as const) for (const from of [0.35, 0.6]) {
+      const { figure, puppet } = troupe.actors[seat]!;
+      /** The ball is beside them, so the body is as close to the net as that is. */
+      const beside = (seat < 2 ? 1 : -1) * (kind === 'vol' ? -0.5 : 0.5) * (puppet.left ? -1 : 1);
+      const own = seat < 2 ? 1 : -1;
+      const swing = { t: 1, kind, at: { x: 0, y: 0.65, z: own * from }, pace: 9, to: { x: 0, z: -own * 10 }, since: 1 };
+      let [most, jump, was] = [0, 0, NaN];
+      for (let n = 0; n <= 110; n++) {
+        const t = n / 60;
+        const cue: Cue = {
+          t, x: beside, z: own * (from + 0.1), vx: 0, vz: 0, swings: [swing], skill: 1, splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: own * from - 9 * own * Math.abs(1 - t) }, keen: true,
+          them: { x: 0, z: -own * 7 }, relaxed: false,
+        };
+        puppet.advance(cue, n ? 1 / 60 : 0, 1 / 60);
+        poseFigure(figure, puppet, cue);
+        const racket = figure.bones[B.racket]!.matrixWorld;
+        const over = [0, 1, 1.5].map((u) => new THREE.Vector3(0, u * figure.dims.sweet, 0).applyMatrix4(racket)).map(({ y, z }) => (y < 0.88 ? -z * own : -9));
+        if (n > 60) most = Math.max(most, ...over);
+        const hand = new THREE.Vector3().setFromMatrixPosition(racket).z;
+        if (n > 66) jump = Math.max(jump, Math.abs(hand - was));
+        was = hand;
+      }
+      // It went through it by 15 to 20 centimetres here, and by up to half a metre in a match. And it stops, but it isn't thrown back.
+      expect(most, `${seat} ${kind} ${from}`).toBeLessThan(0.05);
+      expect(jump, `${seat} ${kind} ${from}`).toBeLessThan(0.1);
     }
   });
 
