@@ -3,14 +3,48 @@ Teeth of their own, for likeness.py: a row above and a row below that stand in a
 Those of the library are a few crooked corners that were never meant to be looked at.
 """
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 """From the middle to the back: how wide every tooth is, how high, and how much higher it ends than the first one. A hundredth is about a millimetre."""
 ABOVE = [(0.086, 0.108, 0), (0.066, 0.094, 0.009), (0.076, 0.104, 0), (0.07, 0.086, 0.01), (0.068, 0.08, 0.014), (0.1, 0.074, 0.016)]
 BELOW = [(0.054, 0.088, 0), (0.059, 0.088, 0), (0.068, 0.096, -0.006), (0.066, 0.082, -0.004), (0.066, 0.078, -0.008), (0.08, 0.07, -0.012)]
-"""Where on the picture of a head they are drawn, in dots of 1024: nothing else of the head uses that place. Left, top, right and bottom."""
+"""Where on the picture of a head they are drawn, in dots of 1024, when nothing else of the head uses that place. Left, top, right and bottom."""
 ROWS = ((380, 838, 980, 908), (380, 920, 980, 980))
 GUM = 0.05
+
+
+def room(uv, edge=10):
+    """Places for both rows on the picture of this one head: a tail or a bun is often drawn where they are for others. `uv` has the corners of all triangles."""
+    used = Image.new('L', (1024, 1024))
+    pen = ImageDraw.Draw(used)
+    for t in uv * 1024:
+        pen.polygon([tuple(q) for q in t], fill=1, outline=1)
+    used = np.array(used, np.int64)
+    used[:edge], used[-edge:], used[:, :edge], used[:, -edge:] = 1, 1, 1, 1
+
+    def free(wide, high, old=None):
+        w, h = wide + 2 * edge, high + 2 * edge
+        c = np.pad(used.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        many = c[h:, w:] - c[:-h, w:] - c[h:, :-w] + c[:-h, :-w]
+        if old and many[old[1] - edge, old[0] - edge] == 0:
+            return old
+        y, x = np.nonzero(many == 0)
+        return (int(x[-1]) + edge, int(y[-1]) + edge, int(x[-1]) + edge + wide, int(y[-1]) + edge + high) if len(x) else None
+
+    for share in np.arange(1, 0.2, -0.04):
+        out = []
+        for old in ROWS:
+            at = free(round((old[2] - old[0]) * share), round((old[3] - old[1]) * share), old if share == 1 else None)
+            if at is None:
+                break
+            out.append(at)
+            used[at[1] - 2:at[3] + 2, at[0] - 2:at[2] + 2] += 1
+        if len(out) == 2:
+            return tuple(out)
+        if out:
+            at = out[0]
+            used[at[1] - 2:at[3] + 2, at[0] - 2:at[2] + 2] -= 1
+    raise ValueError('no room for teeth')
 
 
 def bow(far, deep):
@@ -49,7 +83,7 @@ def row(teeth, upper, place, edge, arc, front, deep, longer=1.0):
     return np.array(pos), np.array(uv) / 1024, np.array(tri)
 
 
-def grow(upper, lower, gap=0.05, deep=2.4):
+def grow(upper, lower, rows=ROWS, gap=0.05, deep=2.4):
     """
     Both rows, for lips as they are in a big smile: `upper` and `lower` are points along the edge of each. Gives corners (from between the eyes), places on the picture,
     triangles, and how much light gets there.
@@ -59,14 +93,15 @@ def grow(upper, lower, gap=0.05, deep=2.4):
     # Heads are not the same on both sides, and the teeth look where the mouth looks.
     both = np.concatenate([upper, lower])
     turn = np.polyfit(both[:, 0] - mid, both[:, 2], 2)[1]
+    turn = float(np.clip(turn, -0.1, 0.1))
     edge, front = near(lower, 1) + 0.014, min(near(upper, 2), near(lower, 2)) - gap
     wide = np.abs(lower[:, 0] - mid)
     arc = np.clip(np.median(((lower[:, 1] - near(lower, 1)) / np.maximum(1e-3, wide ** 2))[wide > 0.12]), 0.3, 1.6) if (wide > 0.12).any() else 1
     # The gums stay behind the upper lip, also when somebody looks up at them.
     longer = float(np.clip((near(upper, 1) + 0.025 - edge) / ABOVE[0][1], 1, 1.35))
     out, n = [], 0
-    for teeth, up, place, e, z in ((ABOVE, True, ROWS[0], edge, front), (BELOW, False, ROWS[1], edge - 0.014, front - 0.04)):
-        pos, uv, tri = row(teeth, up, place, e, arc, z, deep, longer if up else 1.0)
+    for teeth, up, place, e, z in ((ABOVE, True, rows[0], edge, front), (BELOW, False, rows[1], edge - 0.014, front - 0.04)):
+        pos, uv, tri = row(teeth, up, place, e, arc if up else arc * 0.5, z, deep, longer if up else 1.0)
         light = (0.66 if up else 0.42) - 0.3 * np.clip((np.abs(pos[:, 0]) - 0.1) / 0.2, 0, 1)
         pos = np.stack([pos[:, 0] + mid, pos[:, 1], pos[:, 2] + turn * pos[:, 0]], 1)
         out.append((pos, uv, tri + n, light))
@@ -74,11 +109,11 @@ def grow(upper, lower, gap=0.05, deep=2.4):
     return [np.concatenate(k) for k in zip(*out)]
 
 
-def sheet(white, gum=(186, 112, 104), over=6):
+def sheet(white, rows=ROWS, gum=(186, 112, 104), over=6):
     """Draws both rows: a picture of 1024 with how much of every dot is covered. Lighter in the middle of a tooth, darker at the gum and between two of them."""
     size = 1024
     whole = np.zeros((size, size, 4), np.float32)
-    for teeth, upper, (left, top, right, bottom) in ((ABOVE, True, ROWS[0]), (BELOW, False, ROWS[1])):
+    for teeth, upper, (left, top, right, bottom) in ((ABOVE, True, rows[0]), (BELOW, False, rows[1])):
         w, h = (right - left) * over, (bottom - top) * over
         total = sum(t[0] for t in teeth)
         y, x = np.mgrid[0:h, 0:w].astype(np.float32)

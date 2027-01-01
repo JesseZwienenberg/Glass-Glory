@@ -1,5 +1,5 @@
 """
-The faces of the forty professionals in `src/data/professionals.ts`, in words and numbers. Every head is made from people of the Rocketbox library, and has nothing of a photo of the player unless `measured` is there.
+The faces of the forty professionals in `src/data/professionals.ts`, in words and numbers. Every head is made from people of the Rocketbox library. Only Galán has something of a photo in his skin; the shape of whoever has `measured` was measured on photos.
 
   who      whose head it is, with the hair                       hair     which kind of hair the game should call it
   face     whose face goes under that hair, on the picture       shape    whose faces the shape is made of, and how much of each (without it: `face`)
@@ -8,7 +8,8 @@ The faces of the forty professionals in `src/data/professionals.ts`, in words an
   skin, eyes                                                     colours
   brows    how much thicker, and how much darker                 beard    whose beard, how much of it, and perhaps only from this height down and this far to the side
 
-Somebody who is made from photos (Galán is the first) has these as well. The measures themselves are in measured/, and who took the photos is in public/LICENSES.txt:
+Somebody who is made from photos has these as well (`made` fills in what most of them have alike). The measures themselves are in measured/. Who took the photos of the skin of Galán is in
+public/LICENSES.txt; the skins of the others are mixed out of the library, until programs that compare faces take them for the player:
 
   measured   the shape: points all over the face that go to where the photos have them; comes before `sculpt`
   skinned    the skin, the brows, the beard and the hair on the head; `lashes` are drawn over it, this dark
@@ -27,6 +28,11 @@ HAPPY = {'SR_34_Mouth_Smile_Left': 0.66, 'SR_35_Mouth_Smile_Right': 0.66, 'AK_07
 """Nobody smiles on a card of a player who is known for a stern look: takes away what REST in people.py gives everybody."""
 STERN = {'AU_25_LipsPart': -0.12, 'AK_34_MouthLowerDownLeft': -0.04, 'AK_35_MouthLowerDownRight': -0.04, 'SR_34_Mouth_Smile_Left': 0.04, 'SR_35_Mouth_Smile_Right': 0.04, 'AU_12_LipCornerPuller': 0.05, 'AK_07_CheekSquintLeft': 0.1, 'AK_08_CheekSquintRight': 0.1,
          'AK_03_BrowInnerUp': 0, 'AK_01_BrowDownLeft': 0.05, 'AK_02_BrowDownRight': 0.05, 'AK_19_EyeSquintLeft': 0.65, 'AK_20_EyeSquintRight': 0.65}
+def made(name, **own):
+    """Somebody whose shape was measured on photos, and whose skin is mixed out of the library (see the top): what they all have alike."""
+    return dict(measured=name, skinned=name, **{**dict(brows=(0, 0), stubble=0, whites='#8a7a70', shut=0.004, teeth='#d2c6b6', smile=0, lashes=0.6, keeps=dict(far=0.3, near=0.85, fine=1.0, red=0.5)), **own})
+
+
 GALAN_LOCKS = dict(tones=((0.75, 0.74, 0.72), (5.5, 5.1, 4.7)), tufts=[
     # His hair is that of the photo, on the head itself; these only break the edge of it, on top and at the back.
     dict(many=26, down=(4, 24), way=(90, 270), go=(16, 26), turn=(-6, 6), wide=(0.16, 0.24), lift=(0.02, 0.03), end=(-0.03, -0.01), wave=(1, 4)),
@@ -40,7 +46,7 @@ MEN = {
                     sculpt=dict(skull=(0.91, 0.8, 0.95, 0.06), ear=(0.08, 0.11), nose=-0.03, noseLong=0.025, long=0.025, jaw=0.02, chin=0.02, cheek=-0.035, cheekbone=0.015, low=-0.05, sides=0.09, top=0.2, front=0.03), keeps=dict(far=0.3, near=0.85, fine=1.0, red=0.5), lashes=0.8, skinned='galan', locks=GALAN_LOCKS),
     'm-chingotto': dict(who='Police_Male_06', hair='crop', face='Military_Male_02', shape={'Military_Male_02': 0.6, 'Male_Adult_10': 0.4}, hair_='#120e0d', skin='#9d6a4c', brows=(2, 1.2),
                         rest=HAPPY, sculpt=dict(cheekbone=0.05, top=0.14, front=0.08, long=-0.02, nose=0.03, curl=(0.05, 0.18))),
-    'm-lebron': dict(who='Sports_Male_04', hair='crop', face='Sports_Male_04', hair_='#211713', skin='#c28d6c', brows=(2, 1.2), beard=[('Male_Adult_21', 0.55)], sculpt=dict(jaw=0.05, chin=0.03, chinOut=0.03)),
+    'm-lebron': made('lebron', who='Sports_Male_04', hair='crop', hair_='#211713', skin='#c28d6c', sculpt={}),
     'm-augsburger': dict(who='Police_Male_07', hair='curls', face='Military_Male_05', hair_='#130e0d', skin='#cc9471', brows=(2, 1.2), rest=HAPPY,
                          sculpt=dict(top=0.26, front=0.16, sides=-0.02, low=0.04, lips=0.3, nose=0.02, curl=(0.1, 0.17))),
     'm-stupaczuk': dict(who='Male_Adult_01', hair='crop', trim=-0.12, face='Business_Male_03', shape={'Business_Male_01': 1}, hair_='#2c1e18', skin='#d9a98c', brows=(1, 1.2), beard=[('Male_Adult_21', 0.35)],
@@ -49,10 +55,16 @@ MEN = {
                       sculpt=dict(long=0.08, top=0.15, front=0.12, low=0.08, curl=(0.09, 0.33), noseLong=0.03)),
     'm-sanz': dict(who='Male_Adult_02', hair='crop', trim=0, face='Police_Male_07', hair_='#16100f', skin='#dbaa8c', brows=(3, 1.2), beard=[('Male_Adult_21', 0.35)], sculpt=dict(ears=0.07, jaw=0.05, front=-0.02, top=0.04)),
     'm-paquito': dict(who='Business_Male_06', hair='crop', face='Pilot_Male_03', hair_='#33241b', skin='#d4987b', sculpt=dict(wide=0.06, jaw=0.05, cheek=0.03, top=0.08, front=0.08, curl=(0.04, 0.3))),
-    'm-di-nenno': dict(who='Business_Male_03', hair='crop', face='Police_Male_06', hair_='#281b15', skin='#d9a78a', brows=(2, 1.3), eyes='#4c5747', beard=[('Male_Adult_20', 0.3)],
-                       rest=HAPPY, sculpt=dict(wide=-0.06, long=0.03, cheekbone=0.02, cheek=-0.03, top=0.03, front=0.04)),
-    'm-guerrero': dict(who='Male_Adult_06', hair='curls', trim=0.1, face='Male_Adult_08', shape={'Male_Adult_01': 1}, hair_='#181110', skin='#d6a486', brows=(2, 1.3),
-                       sculpt=dict(wide=0.05, long=-0.03, top=0.1, front=0.14, low=0.2, sides=-0.05, curl=(0.11, 0.26), lips=0.15)),
+    'm-di-nenno': made('di-nenno', who='Business_Male_03', hair='crop', hair_='#281b15', skin='#d9a78a', eyes='#4c5747', sculpt=dict(top=0.03, front=0.04),
+        joy={'AU_12_LipCornerPuller': 0.62, 'AU_25_LipsPart': 0.42, 'HB_07_MouthSmile': 0.86, 'SR_34_Mouth_Smile_Left': 0.2, 'SR_35_Mouth_Smile_Right': 0.2,
+        'AK_34_MouthLowerDownLeft': 0.15, 'AK_35_MouthLowerDownRight': 0.15, 'AK_07_CheekSquintLeft': 0.4, 'AK_08_CheekSquintRight': 0.4, 'AK_19_EyeSquintLeft': 0.47,
+        'AK_20_EyeSquintRight': 0.47}),
+    'm-guerrero': made('guerrero', who='Police_Male_07', hair='crop', hair_='#181110', skin='#d6a486', sculpt=dict(skull=(0.95, 0.86, 0.97, 0.05), top=0.1, front=0.06, curl=(0.06, 0.2)),
+        joy={'AU_12_LipCornerPuller': 0.19, 'AU_25_LipsPart': 0.3, 'HB_07_MouthSmile': 0.26, 'SR_34_Mouth_Smile_Left': 0.15, 'SR_35_Mouth_Smile_Right': 0.15,
+        'AK_34_MouthLowerDownLeft': 0.15, 'AK_35_MouthLowerDownRight': 0.15, 'AK_07_CheekSquintLeft': 0.4, 'AK_08_CheekSquintRight': 0.4, 'AK_19_EyeSquintLeft': 0.4,
+        'AK_20_EyeSquintRight': 0.4}, locks=dict(curl=0.45, tones=((0.55, 0.55, 0.55), (5, 4.7, 4.4)), tufts=[dict(many=120, down=(2, 62), way=(0, 360), go=(11, 18), turn=(-16, 16),
+        wide=(0.11, 0.19), lift=(0.08, 0.13), end=(-0.01, 0.05), wave=(6, 16)), dict(many=90, down=(62, 86), way=(-72, 72), go=(7, 12), turn=(-14, 14), wide=(0.1, 0.17), lift=(0.07, 0.11),
+        end=(0, 0.05), wave=(6, 16))])),
     'm-alfonso': dict(who='Male_Adult_08', hair='crop', face='Male_Adult_11', hair_='#4b3424', skin='#deb095', eyes='#3f4a52', brows=(2, 1.2), beard=[('Male_Adult_21', 0.95)], sculpt=dict(jaw=0.05, wide=0.03)),
     'm-libaak': dict(who='Business_Male_06', hair='crop', face='Male_Adult_08', hair_='#21160f', skin='#ca9676', brows=(3, 1.2), sculpt=dict(jaw=0.07, chin=0.03, top=0.12, front=0.14, low=0.06)),
     'm-tello': dict(who='Police_Male_07', hair='crop', face='Military_Male_03', shape={'Military_Male_03': 0.5, 'Male_Adult_13': 0.5}, hair_='#17100e', skin='#c5906f', brows=(2, 1.3), rest=HAPPY, sculpt=dict(wide=0.09, jaw=0.06, cheek=0.04, top=0.08, curl=(0.05, 0.13))),
@@ -67,7 +79,9 @@ WOMEN = {
     'w-triay': dict(who='Female_Adult_02', hair='ponytail', face='Business_Female_04', hair_='#33211a', skin='#c69373', brows=(1, 1.2), sculpt=dict(long=0.1, wide=-0.05, cheek=-0.03, noseLong=0.02)),
     'w-brea': dict(who='Female_Adult_11', hair='ponytail', face='Female_Adult_09', hair_='#16100f', skin='#d29e7e', brows=(3, 1.4), rest=HAPPY, sculpt=dict(jaw=0.02, mouth=0.06)),
     'w-bea-gonzalez': dict(who='Female_Adult_04', hair='bun', hairline='w01', trim=-0.1, face='Female_Adult_04', hair_='#74543a', streaks=('#a27d55', 0.25, 0.7, 1.1), skin='#c99578', eyes='#6f8391', brows=(1, 1.2), rest=HAPPY, sculpt=dict(long=0.05, jaw=0.02)),
-    'w-josemaria': dict(who='Medical_Female_02', hair='ponytail', face='Security_Female_01', within=(0.56, 0.36), shape={'Female_Adult_09': 1}, hair_='#33221a', skin='#dba98c', brows=(1, 1.2), sculpt=dict(wide=0.05, cheek=0.05, long=-0.03, top=0.04)),
+    'w-josemaria': made('josemaria', who='Medical_Female_02', hair='ponytail', hair_='#271b16', skin='#cf9877', lashes=0.9, sculpt=dict(top=0.04), joy={'AU_12_LipCornerPuller': 0.63,
+        'AU_25_LipsPart': 0.3, 'HB_07_MouthSmile': 0.76, 'SR_34_Mouth_Smile_Left': 0.28, 'SR_35_Mouth_Smile_Right': 0.28, 'AK_34_MouthLowerDownLeft': 0.15,
+        'AK_35_MouthLowerDownRight': 0.15, 'AK_07_CheekSquintLeft': 0.4, 'AK_08_CheekSquintRight': 0.4, 'AK_19_EyeSquintLeft': 0.57, 'AK_20_EyeSquintRight': 0.57}),
     'w-ustero': dict(who='Business_Female_04', hair='ponytail', face='Female_Adult_05', within=(0.5, 0.28), shape={'Female_Adult_01': 1}, hair_='#1f1613', skin='#d9a789', brows=(2, 1.2), rest=HAPPY, sculpt=dict(wide=0.05, cheek=0.04, long=-0.02, chin=0.02)),
     'w-ari-sanchez': dict(who='Sports_Female_01', hair='bun', hairline='w12', face='Sports_Female_01', hair_='#80613f', skin='#dcaa8c', brows=(2, 1.2), rest=HAPPY, sculpt=dict(jaw=0.05, long=0.03, mouth=0.1)),
     'w-claudia-fernandez': dict(who='Female_Adult_01', hair='ponytail', hairline='w01', face='Medical_Female_03', within=(0.56, 0.4), hair_='#1d1512', skin='#d4a182', brows=(3, 1.6), sculpt=dict(cheek=-0.02, lips=0.2)),

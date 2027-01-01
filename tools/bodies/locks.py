@@ -19,8 +19,8 @@ def unit(v):
     return v / np.maximum(1e-9, np.linalg.norm(v, axis=-1, keepdims=True))
 
 
-def sheet(colour, light, seed=4):
-    """Sixteen locks, root above and points below, as colour and how much of it is there. `colour` and `light` are dark and lit hair, 0 to 255."""
+def sheet(colour, light, seed=4, curl=0.0):
+    """Sixteen locks, root above and points below, as colour and how much of it is there; with `curl` they wind. `colour` and `light` are dark and lit hair, 0 to 255."""
     rng = np.random.default_rng(seed)
     w, h = WIDE // ACROSS, HIGH // DOWN
     rgb = Image.new('RGB', (WIDE * FINE, HIGH * FINE), tuple(int(c) for c in colour))
@@ -33,15 +33,19 @@ def sheet(colour, light, seed=4):
         ends = np.sort(rng.uniform(0.3, 0.7, rng.integers(1, 4)))
         bend = rng.uniform(-0.16, 0.16)
         hairs = 260
+        ring = rng.uniform(1.6, 2.6)
         for i in range(hairs):
             a = rng.uniform(0.07, 0.93)
             end = ends[np.argmin(np.abs(ends - a))]
             to = end + (a - end) * rng.uniform(0.0, 0.4)
             far = 1 - 0.32 * abs(a - 0.5) - rng.uniform(0, 0.2) ** 1.0
-            t = np.linspace(0, far, 9)
+            t = np.linspace(0, far, 25 if curl else 9)
             x = a + (to - a) * t ** 1.6 + bend * np.sin(np.pi * t)
+            if curl:
+                # Curls keep to the lock: they are smaller at its edges.
+                x = 0.5 + (x - 0.5) * (1 - curl) + curl * 0.5 * np.sin(2 * np.pi * ring * t + 2.5 * a) * np.minimum(1, t * 4)
             tone = colour + (light - colour) * rng.random() ** 2.2 * (0.45 + 0.55 * np.sin(np.pi * (i / hairs)))
-            for j in range(8):
+            for j in range(len(t) - 1):
                 line = [((x0 + x[j] * w) * FINE, (y0 + 2 + t[j] * (h - 6)) * FINE), ((x0 + x[j + 1] * w) * FINE, (y0 + 2 + t[j + 1] * (h - 6)) * FINE)]
                 thick = max(2, int(round(FINE * (1.7 - 0.9 * t[j]))))
                 pens[0].line(line, fill=tuple(int(c) for c in tone), width=thick)

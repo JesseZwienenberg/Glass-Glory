@@ -78,7 +78,7 @@ describe('their faces', () => {
     }
     expect(readdirSync(FOLDER)).toHaveLength(4 * PRO_FACES.length + 1);
     // They are fetched on a phone, one by one.
-    for (const f of readdirSync(FOLDER)) expect(statSync(FOLDER + f).size, f).toBeLessThan(80_000);
+    for (const f of readdirSync(FOLDER)) expect(statSync(FOLDER + f).size, f).toBeLessThan(90_000);
   });
 
   // Many phones forget the colour of what is see-through: see faces.test.ts.

@@ -19,8 +19,8 @@ export const FACES: readonly FaceInfo[] = [
  * made up gets them.
  */
 export const PRO_FACES: readonly FaceInfo[] = [
-  ...row('m-tapia m-galan m-chingotto m-lebron m-stupaczuk m-sanz m-paquito m-di-nenno m-alfonso m-libaak m-tello m-arce m-bergamini m-leal m-esbri m-momo', 'crop'),
-  ...row('m-coello m-augsburger m-yanguas m-guerrero', 'curls'),
+  ...row('m-tapia m-guerrero m-galan m-chingotto m-lebron m-stupaczuk m-sanz m-paquito m-di-nenno m-alfonso m-libaak m-tello m-arce m-bergamini m-leal m-esbri m-momo', 'crop'),
+  ...row('m-coello m-augsburger m-yanguas', 'curls'),
   ...row('w-triay w-brea w-josemaria w-ustero w-claudia-fernandez w-martina-calvo w-araujo w-jensen w-ortega w-alonso w-salazar w-osoro w-virseda w-eugenio', 'ponytail'),
   ...row('w-bea-gonzalez w-ari-sanchez w-icardo w-guinart w-caldera w-nuria-rodriguez', 'bun'),
 ];

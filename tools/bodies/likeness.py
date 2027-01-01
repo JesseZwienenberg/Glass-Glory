@@ -30,8 +30,10 @@ from shape import moved
 
 OUT = Path(__file__).resolve().parents[2] / 'src/view/bodies/pros'
 
-"""Faces that were measured on photos: where points of the head of `who` have to go, at rest and with a smile (.npz), and the skin, brows, beard and hair of those photos without their light (-skin.png)."""
+"""Faces that were measured on photos: where points of the head of `who` have to go, at rest and with a smile (.npz), and the skin, brows, beard and hair of those photos without their light (-skin.png), or a skin that is mixed out of the library (-skin.webp)."""
 MEASURED = Path(__file__).parent / 'measured'
+def own_skin(name):
+    return Image.open(next(p for p in (MEASURED / f'{name}-skin.webp', MEASURED / f'{name}-skin.png') if p.exists())).convert('RGBA')
 
 BROWN = '#432a1b'
 
@@ -195,17 +197,19 @@ def smile(folder, who, one):
     return go
 
 
-def bite(part, eyes, white):
+def bite(part, eyes, white, wide=1.0):
     """Takes the teeth of the library out of a head, and puts a row of their own behind the lips, where a big smile shows them."""
-    u, row = part.uv[part.tri].mean(1).T * HEAD
+    u, row = (part.uv[part.tri].mean(1) * [wide, 1]).T * HEAD
     tongue = (u > 39) & (np.abs(row - 831.8) < 32) & (u < 100)
     part.tri = part.tri[~((u < 145) & (np.abs(row - 831.8) < 84)) | tongue]
-    u, row = part.uv.T * HEAD
+    skin = part.uv[part.tri] * [wide, 1]
+    rows = teeth.room(skin[(skin[..., 0] < 1.02).all(1)])
+    u, row = (part.uv * [wide, 1]).T * HEAD
     at = part.pos - eyes + part.moods[:, :3]
     lip = (part.fade != MOUTH) & (np.abs(row - SEAM) < 9) & (np.abs(u - 512) < 52)
     # The corners of the mouth belong to both lips.
     edge = lambda k: at[lip & (k | (np.abs(u - 512) > 44))]
-    pos, uv, tri, light = teeth.grow(edge(row < SEAM), edge(row > SEAM))
+    pos, uv, tri, light = teeth.grow(edge(row < SEAM), edge(row > SEAM), rows)
     # The inside of the mouth makes room for them: what hangs from the upper lip goes up behind it, and what hangs from the lower one goes down.
     inside = part.fade == MOUTH
     _, same = np.unique(part.pos.round(3), axis=0, return_inverse=True)
@@ -219,11 +223,16 @@ def bite(part, eyes, white):
         mean = np.bincount(a, to[b], minlength=len(to)) / np.maximum(1, np.bincount(a, minlength=len(to)))
         to = np.where(fixed, to, mean)
     part.pos[:, 1] += np.where(inside & ~fixed[same], 0.14 * np.sign(to[same]) * np.minimum(1, np.abs(to[same]) * 4), 0)
+    # And it stays behind the skin, also of a small chin.
+    skin = (part.fade != MOUTH) & (part.fade < 200) & (at[:, 2] > -0.3) & (np.abs(at[:, 0]) < 0.6) & (at[:, 1] < -0.3) & (at[:, 1] > -1.3) & ~lip
+    far, near = cKDTree(part.pos[skin][:, :2]).query(part.pos[:, :2], k=3)
+    front = part.pos[skin][near, 2].min(1) - 0.05
+    part.pos[:, 2] = np.where(inside & ~fixed[same], np.minimum(part.pos[:, 2], front), part.pos[:, 2])
     w = np.zeros((len(pos), part.w.shape[1]))
     w[:, BONES.index('head')] = 1
-    whole = bake.join(part, Part('head', pos + eyes, uv, w, tri, np.full(len(pos), float(MOUTH))))
+    whole = bake.join(part, Part('head', pos + eyes, uv / [wide, 1], w, tri, np.full(len(pos), float(MOUTH))))
     whole.moods = np.concatenate([part.moods, np.zeros((len(pos), part.moods.shape[1]))])
-    return whole, light
+    return whole, light, rows
 
 
 def like_hair(lin, skin, hair):
@@ -444,7 +453,7 @@ class Maker:
             mask = np.maximum(mask, 0.5 * k[..., 0])
         # Skin that was taken from photos: as much of it as its last channel says, and dark hair of it shines like hair.
         if one.get('skinned'):
-            own = np.asarray(Image.open(MEASURED / f"{one['skinned']}-skin.png").convert('RGBA'), np.float32)
+            own = np.asarray(own_skin(one['skinned']), np.float32)
             k = own[..., 3:] / 255 * on[..., None]
             head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(np.maximum(linear(own[..., :3]), 2e-3)) * k)
         if one.get('lashes'):
@@ -548,13 +557,13 @@ def main(library, folder, names):
         picture_, info = make.paint(one, picture_, info, (spots[0], np.where(iris, 3, what)))
         if one.get('skinned'):
             # The folds of the library are of somebody else: a good part of them goes where the skin is from a photo.
-            own = Image.open(MEASURED / f"{one['skinned']}-skin.png").getchannel('A').resize((HEAD // 2, HEAD // 2), Image.LANCZOS)
+            own = own_skin(one['skinned']).getchannel('A').resize((HEAD // 2, HEAD // 2), Image.LANCZOS)
             k = np.asarray(own, np.float32)[..., None] / 255 * 0.65
             bump_[:, :HEAD // 2] = (bump_[:, :HEAD // 2] * (1 - k) + np.array([128, 128, 255]) * k).round().astype(np.uint8)
         bitten = None
         if one.get('teeth'):
-            part, bitten = bite(part, eyes, one['teeth'])
-            own = teeth.sheet([int(one['teeth'][i:i + 2], 16) for i in (1, 3, 5)])
+            part, bitten, rows = bite(part, eyes, one['teeth'], wide)
+            own = teeth.sheet([int(one['teeth'][i:i + 2], 16) for i in (1, 3, 5)], rows)
             on = own[..., 3] > 0
             picture_[:, :HEAD][on] = np.dstack([own[..., :3].round().astype(np.uint8), np.zeros(on.shape, np.uint8)])[on]
             bump_[:, :HEAD // 2][on[::2, ::2]] = (128, 128, 255)
@@ -564,7 +573,7 @@ def main(library, folder, names):
             # Locks of their own, with their pictures next to that of the head.
             wide = 1.5
             tone = [screen(np.array(c) * np.array(info['hair_'])) for c in one['locks'].get('tones', (0.6, 3.2))]
-            picture_ = np.concatenate([picture_, locks.sheet(*tone)], 1)
+            picture_ = np.concatenate([picture_, locks.sheet(*tone, curl=one['locks'].get('curl', 0.0))], 1)
             bump_ = np.concatenate([bump_, np.full((HEAD // 2, pictures.LOOSE // 2, 3), (128, 128, 255), np.uint8)], 1)
             info['wide'] = wide
             part.uv = part.uv / [wide, 1]

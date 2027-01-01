@@ -2,7 +2,8 @@ The players and the people who watch are made from the Microsoft Rocketbox avata
 https://github.com/microsoft/Microsoft-Rocketbox (commit 0943055db6ec570bcef9f2c8b41c9e5467c808f9).
 Licence: MIT, Copyright (c) 2020 Microsoft. The notice has to come along with every copy: it is in public/LICENSES.txt, which the site has too.
 Who was taken, and for which face, is in tools/bodies/people.py, and for the forty professionals in tools/bodies/likenesses.py.
-The face of Ale Galán (pros/m-galan.*) was made from photos as well; who took those, and their licence, is in public/LICENSES.txt. No photo was used for the other 39.
+The face of Ale Galán (pros/m-galan.*) was made from photos as well; who took those, and their licence, is in public/LICENSES.txt. The shape of a few others (`made` in likenesses.py) was
+measured on photos too, but their skin is mixed out of the library, so nothing of a photo is in it. No photo was used for the rest.
 How they walk, run and wait (src/view/gaits.ts) comes from the animations of the same library.
 
 Changed: heads, arms, legs, hands and shoes of several people sewn to one man and one woman, a shirt with a collar of our own, wider shorts, the
