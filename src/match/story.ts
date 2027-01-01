@@ -13,7 +13,7 @@ import type { QuickPoint } from './session.ts';
 import { WATCH, worthOf, type Worth } from './worth.ts';
 
 export interface Names {
-  /** Seat of the player with the phone, called "you". */
+  /** Seat of the player with the phone, called "you", or -1 when I watch four others: then nobody is, and the words take no side. */
   me: number;
   names: readonly string[];
 }
@@ -213,11 +213,12 @@ export function endingOf(film: Film, n: Names): Ending {
   const { trick, contact: c } = s;
   const shot = shotNoun(s.shot, s.contact.kind) + (trick && trick !== s.shot ? ` ${TRICK_TEXT[trick].how}` : '');
   const you = p === n.me;
+  const ours = n.me < 0 || teamOf(p) === teamOf(n.me);
   const clipped = clipOf(s.path) !== undefined;
   switch (finish) {
     case 'theirNet':
-      if (s.contact.kind === Kind.Over) return { shout: teamOf(p) === teamOf(n.me) ? 'Into their net!' : 'Into your net!', line: you ? 'You reach over the net and put it in there' : `${who(n, p)} reaches over the net and puts it in there` };
-      return teamOf(p) === teamOf(n.me) ? { shout: 'Into their net!', line: `${whose(n, p)} ball hits their side of the net and drops dead` }
+      if (s.contact.kind === Kind.Over) return { shout: ours ? 'Into their net!' : 'Into your net!', line: you ? 'You reach over the net and put it in there' : `${who(n, p)} reaches over the net and puts it in there` };
+      return ours ? { shout: 'Into their net!', line: `${whose(n, p)} ball hits ${n.me < 0 ? 'the other' : 'their'} side of the net and drops dead` }
         : { shout: 'Into your net!', line: `${whose(n, p)} ball hits your side of the net and drops dead` };
     case 'net':
       if (s.contact.kind === Kind.Over) return { shout: 'Over the net', line: you ? 'You reach over it, but the ball comes back with you' : `${who(n, p)} reaches over it, but the ball comes back` };
@@ -250,13 +251,13 @@ export function endingOf(film: Film, n: Names): Ending {
     case 'dropped':
       return { shout: 'Down the fence!', line: `${whose(n, p)} ${shot} drops straight down the wire` };
     case 'confusion':
-      return { shout: 'Nobody\'s ball', line: teamOf(p) === teamOf(n.me) ? 'They both left it' : `You and ${n.names[partnerOf(n.me)]} both left it` };
+      return { shout: 'Nobody\'s ball', line: ours ? 'They both left it' : `You and ${n.names[partnerOf(n.me)]} both left it` };
     case 'winner': {
       const over = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls);
       if (c.kind === Kind.Outside) return { shout: 'From outside!', line: `${whose(n, p)} ${shot} does not come back` };
-      if (!trick && clipped) return { shout: teamOf(p) === teamOf(n.me) ? 'Off the tape!' : 'Unlucky', line: `${whose(n, p)} ${shot} clips the tape and ${s.path.marks.some((m) => m.on === 'turf' && Math.abs(m.y) < SHORT) ? 'drops over' : 'hops away'}` };
-      if (!trick && offFence(s)) return { shout: teamOf(p) === teamOf(n.me) ? 'Off the fence!' : 'Too good', line: `${whose(n, p)} ${shot} jumps off the fence, out of reach` };
-      return { shout: teamOf(p) === teamOf(n.me) ? (trick ? 'Magic!' : 'Winner') : 'Too good', line: `${whose(n, p)} ${shot} ${over ? 'does not come back' : 'finds the gap'}` };
+      if (!trick && clipped) return { shout: ours ? 'Off the tape!' : 'Unlucky', line: `${whose(n, p)} ${shot} clips the tape and ${s.path.marks.some((m) => m.on === 'turf' && Math.abs(m.y) < SHORT) ? 'drops over' : 'hops away'}` };
+      if (!trick && offFence(s)) return { shout: ours ? 'Off the fence!' : 'Too good', line: `${whose(n, p)} ${shot} jumps off the fence, out of reach` };
+      return { shout: ours ? (trick ? 'Magic!' : 'Winner') : 'Too good', line: `${whose(n, p)} ${shot} ${over ? 'does not come back' : 'finds the gap'}` };
     }
   }
 }
@@ -264,7 +265,7 @@ export function endingOf(film: Film, n: Names): Ending {
 /** Why I get to play this point, and what it is worth. */
 export function stakesOf(plan: PointPlan, score: Score, server: number, me: number): { title: string; swing: string } {
   const us = teamOf(me);
-  const mine = (t: Team): boolean => t === us;
+  const mine = (t: Team): boolean => me < 0 || t === us;
   const receiver = (1 - teamOf(server)) as Team;
   const ahead = leaderIn(plan.why, score, receiver);
   const title =
@@ -275,7 +276,7 @@ export function stakesOf(plan: PointPlan, score: Score, server: number, me: numb
     : plan.why === 'starPoint' ? 'Star point'
     : plan.why === 'superTiebreak' ? 'Super tiebreak'
     : plan.why === 'tiebreak' ? 'Tiebreak'
-    : standing(score, us, mine(teamOf(server) as Team));
+    : me < 0 ? '' : standing(score, us, mine(teamOf(server) as Team));
   // What else it is, when the title only tells half of it.
   const decider = deciderOf(score);
   const also = !decider ? '' : plan.why === 'goldenPoint' || plan.why === 'starPoint' ? (mine(receiver) ? 'Break point' : 'Break point against you') : DECIDER_NAMES[decider];

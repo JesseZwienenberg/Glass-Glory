@@ -15,7 +15,7 @@ const { Exhibition } = await import('../src/app/exhibition.ts');
 
 const names = ['You', 'Bea', 'Cas', 'Dee'];
 
-function stage(seed = 3, level = 2) {
+function stage(seed = 3, level = 2, me?: number) {
   const shown: { film: Film; from: number }[] = [];
   const reruns: Film[] = [];
   const encores: { film: Film; moments: readonly Moment[] }[] = [];
@@ -31,7 +31,7 @@ function stage(seed = 3, level = 2) {
     approach: (_: Film, least: number) => least, skip: (then: () => void) => then(), wake: () => {},
   };
   const done = vi.fn();
-  const e = new Exhibition(friendly(RIVALS[0]!, ['counterpuncher'], 'balanced', seed, level), names, director as unknown as Director, done);
+  const e = new Exhibition(friendly(RIVALS[0]!, ['counterpuncher'], 'balanced', seed, level), names, director as unknown as Director, done, me);
   const enter = vi.fn();
   e.start(enter);
   /** The film runs up to the last ball, and then on to its end. */
@@ -74,6 +74,21 @@ describe('a match that plays itself', () => {
     expect(s.shown.length).toBe(points);
     expect(s.e.score.value.winner).not.toBeNull();
     expect(s.done).toHaveBeenCalledOnce();
+  });
+
+  test('takes no side when none of the four is mine', () => {
+    const t = stage(3, 2, -1);
+    let points = 0;
+    while (!t.done.mock.calls.length && points++ < 400) {
+      expect(t.director.marks).toBeNull();
+      expect(t.e.about.value).not.toMatch(/against|your/i);
+      t.dies();
+      expect(t.e.shout.value!.good).toBe(true);
+      expect(`${t.e.shout.value!.text} ${t.e.caption.value}`).not.toMatch(/\byour\b|you change/i);
+      t.director.on.end!();
+      if (t.e.phase.value === 'encore') t.director.on.end!();
+    }
+    expect(t.e.shout.value!.text).toMatch(/^(You & Bea|Cas & Dee) win$/);
   });
 
   test('does not tell who wins a point before it is over', () => {

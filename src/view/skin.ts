@@ -72,6 +72,22 @@ async function bring(name: string, p: Portrait): Promise<void> {
 }
 const listeners = new Set<(name: string) => void>();
 
+/** Done when the picture of a face is on the card, or can't be had. */
+export const faceThere = (name: string): Promise<void> => {
+  const p = portrait(name);
+  return new Promise((done) => {
+    if (!(p.map instanceof THREE.DataTexture)) return done();
+    const end = (x?: string): void => {
+      if (x !== undefined && x !== name) return;
+      listeners.delete(end);
+      clearTimeout(late);
+      done();
+    };
+    const late = setTimeout(end, 4000);
+    listeners.add(end);
+  });
+};
+
 /** Takes the faces off the card that nobody has had for a while. */
 function tidy(): void {
   const idle = [...portraits].filter(([, p]) => p.users === 0);

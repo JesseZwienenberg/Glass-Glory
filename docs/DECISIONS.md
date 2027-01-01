@@ -1173,3 +1173,17 @@ One line each: what was chosen, and why.
 - **Who doesn't like the Australian formation goes back to their own side when there is time**, not at all costs: the pair is as strong as before, so it is a habit and no advantage.
 - **Somebody who always wears Padelcasa also does against me, unless I wear it**: two pairs in the same shirt can't be told apart.
 - **Three men with long hair have heads of their own instead of being in the file with all bodies**: nobody has to download them who never meets one.
+
+## The friendly match menu (1 January)
+
+Jesse asked for a menu like the team selection of FIFA, with a search, suggested partners and a way to simulate, and chose the design with one big player at a time.
+
+- **"Simulate" takes the place of "Watch a match"** on the front page: it is the same thing, and now with players to choose.
+- **Any of the four can be played by me**, not only my own player: in FIFA you are your team, and who chooses Galán wants to play as Galán.
+- **My own player needn't be in it**, but is when nothing has been chosen, so a first friendly is still one tap away.
+- **A suggestion is the first one in the row, not a choice made for you**: somebody else is one swipe away. The button with both names is for whoever wants the pair.
+- **The number of matches together is shown only when it is known.** The professionals have a partner and no count.
+- **Whoever is chosen twice swaps places**, instead of a message that it can't be done.
+- **A rematch follows a simulated match**, not the next pair: these four were chosen on purpose.
+- **No mistakes for the puzzle book when I play as somebody else**: a slip of Galán's stats says nothing about my own game.
+- **The small faces are one baked picture** (140 kB) and not drawn on the phone: a hundred faces would take seconds while somebody swipes.
