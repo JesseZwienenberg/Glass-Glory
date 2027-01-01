@@ -95,7 +95,8 @@ describe('a smash that somebody ran in for and that does not come', () => {
       const { manner } = r.ctx.seats[i]!;
       if (manner?.still || (manner?.stays ?? 0) > 0) continue;
       up++;
-      expect(Math.abs(r.later[i]!.ty)).toBe(DASH.stays.y);
+      // Behind a lob that goes over the others they stay where they are instead, see `GAINS`.
+      expect(Math.abs(r.later[i]!.ty)).toBeLessThanOrEqual(DASH.stays.y);
       if (Math.abs(at(r, i, c.t).y) > DASH.stays.y - 2) short++;
     }
     expect(up).toBeGreaterThan(20);

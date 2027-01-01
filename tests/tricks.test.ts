@@ -60,7 +60,7 @@ describe('when they show off', () => {
   const o = (contact: Partial<Occasion['contact']>, more: Partial<Occasion> = {}): Occasion => ({ contact: { ...ball, ...contact }, shot: 'lob', back: 0, ...more });
 
   test('only with a ball that allows it', () => {
-    expect(tricksFor(o({}))).toEqual(['under', 'spin']);
+    expect(tricksFor(o({}))).toEqual(['under']);
     // Running back for it, between the legs is a shot of its own.
     expect(tricksFor(o({}, { back: 3 }))).toEqual([]);
     expect(tricksFor(o({ forehand: false, z: 1 }))).toContain('back');

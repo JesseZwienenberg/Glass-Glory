@@ -21,6 +21,7 @@
     "calibrate:career": "node tools/calibrate-career.ts",
     "listen": "node tools/listen.ts",
     "puzzles": "node tools/puzzles.ts",
+    "clips": "node tools/clips.ts",
     "story": "node tools/story.ts",
     "train": "node tools/train.ts",
     "train:overheads": "node tools/train-overheads.ts",
