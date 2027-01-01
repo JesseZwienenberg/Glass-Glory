@@ -90,6 +90,8 @@ const SWERVES = 45;
  * radians, and how much further it may be to the outside than to the inside; how quickly, and how many seconds around the hit.
  */
 const YIELDS = { room: 0.17, most: 1, rather: 0.5, quick: 22, around: 0.22 } as const;
+/** So far the hips can be down in a jump, and over how many metres more a foot doesn't come up as far any more as in a run, in metres: no further than `up` in the end. */
+const CROUCHED = { low: 0.14, more: 0.14, up: 0.1 } as const;
 /** Metres between the middle of one leg and that of the other, and how far a knee turns for that at the most, in radians. */
 const APART = { room: 0.105, most: 0.6 } as const;
 /** Of every metre that the trunk makes room, how much the hips do, and how many radians the back bends. */
@@ -1578,10 +1580,13 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (reaches) drift.x = drift.z = 0;
   const [heelAt, ballAt] = [joint('ankleL', tmp.a).clone(), joint('ballL', tmp.b)];
   const feet = moveFeet(p, { ball: Math.hypot(ballAt.x - heelAt.x, ballAt.z - heelAt.z), dance: reaches ?? steps, led: flowing > 0.5 && !reaches, drift, x: a.x, z: a.z, vx: a.vx, vz: a.vz, left: { x: ex, z: ez }, places: [place(1), place(-1)], s: D.s, air, busy: near > 0.3 || a.keen, eager: a.relaxed ? 0 : carry > 0 ? SETTLES * carry : after > 0 ? 0 : a.skill, gait, ahead: p.course, calm: strolls, hips: [middleOf('hipL', 'ankleL'), middleOf('hipR', 'ankleR')], half: halfOf(a), out: a.out ?? false, low: smooth((low / deepest - 0.35) / 0.5) });
+  /** How high the feet are in a jump. They leave the floor when the legs have stretched, and not while the hips are still low. */
+  const jumps = Math.max(0, hop * 0.96 - Math.max(0, low - CROUCHED.low * D.s));
+  const crouched = smooth((low / D.s - CROUCHED.low) / CROUCHED.more);
   const around = goesAround(p, feet, { s: D.s, left: { x: ex, z: ez } });
   const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
   feet.forEach((went, i) => {
-    const stands = { ...went, x: went.x + around[i]!.x, z: went.z + around[i]!.z };
+    const stands = { ...went, x: went.x + around[i]!.x, z: went.z + around[i]!.z, up: Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched)) };
     // The one on the side of the racket goes up with a ball between the two, and then back to where it stood.
     const by = i ? a.does?.foot : null;
     const foot = by ? {
@@ -1606,7 +1611,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     if (foot.k >= 0 && !p.running && !steps) roll += 0.35 * Math.sin(Math.PI * Math.min(1, foot.k * 1.4));
     const ankleFor = (h: number): THREE.Vector3 => {
       const f = long * (1 - Math.cos(h)) + high * Math.sin(h);
-      return j.ankle.set(x + fs * f, bend.y + long * Math.sin(Math.max(0, h)) + high * Math.cos(h) + foot.up + hop * 0.96, z + fc * f);
+      return j.ankle.set(x + fs * f, bend.y + long * Math.sin(Math.max(0, h)) + high * Math.cos(h) + foot.up + jumps, z + fc * f);
     };
     // A leg that is too short lifts the heel, as long as that helps: for a foot far in front it doesn't.
     const reachable = (D.thigh + D.shin) * 0.992;
@@ -1634,7 +1639,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       j.ankle.lerp(tmp.c.set(-0.16 * D.s, 0.5 * D.s, 0.5 * D.s), kick);
       j.pole.lerp(tmp.c.set(-0.15, 1, 0.5), kick);
     }
-    const swung = side < 0 ? (key.heel ?? 0) : 0;
+    // The heel goes up in the jump, and not while the knees still bend for it.
+    const swung = side < 0 ? (key.heel ?? 0) * smooth((0.24 - (D.hipY - hips.y) / D.s) / 0.14) : 0;
     if (swung > 0) {
       j.ankle.y += 0.3 * swung * D.s;
       j.ankle.z -= 0.34 * swung * D.s;
