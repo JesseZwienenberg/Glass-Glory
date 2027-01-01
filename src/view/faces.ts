@@ -1,7 +1,7 @@
 /** Which of the faces in `bodies.ts` somebody has. Whoever has none of their own gets the one that fits the rest of their look best, always the same. */
 import * as THREE from 'three';
 import { hashText } from '../sim/rng.ts';
-import { bodies, type Face } from './bodies.ts';
+import { bodies, hasHead, infoOf, type Face } from './bodies.ts';
 import { isWoman, seedOf, type Build } from './figure.ts';
 
 const clamp = THREE.MathUtils.clamp;
@@ -21,7 +21,7 @@ const isGrey = ([r, g, b]: readonly number[]): boolean => Math.max(r!, g!, b!) -
 
 /** From what was chosen, and the rest from the face that was asked for. */
 function wishOf(l: Build): Wish {
-  const f = l.face ? bodies().faces[l.face] : undefined;
+  const f = l.face ? infoOf(l.face) : undefined;
   const color = l.hairColor ? light(l.hairColor) : (f?.hair_ ?? light('#3b2417'));
   return { hair: f?.hair ?? l.hair, beard: f ? !!f.beard : !!l.beard, old: f ? !!f.old : isGrey(color), skin: l.skin ? light(l.skin) : (f?.skin ?? light('#d99f78')), color };
 }
@@ -37,11 +37,14 @@ function unlike(name: string, f: Face, w: Wish, seed: number): number {
     + 0.9 * ((hashText(`${name}${seed}`) >>> 8) % 101) / 100;
 }
 
-/** `not` are faces that somebody else on court already has. */
+/**
+ * `not` are faces that somebody else on court already has. A professional has their own face as soon as it has been fetched, and until then the one that looks most like it.
+ * Nobody else ever gets one of those.
+ */
 export function faceOf(l: Build, woman: boolean, not: ReadonlySet<string> = new Set()): string {
   const { faces } = bodies();
   const sex = woman ? 'w' : 'm';
-  if (l.face && faces[l.face] && l.face[0] === sex && !not.has(l.face)) return l.face;
+  if (l.face && infoOf(l.face) && hasHead(l.face) && l.face[0] === sex && !not.has(l.face)) return l.face;
   const [seed, wish] = [seedOf(l), wishOf(l)];
   const all = Object.entries(faces).filter(([name]) => name[0] === sex);
   const free = all.filter(([name]) => !not.has(name));

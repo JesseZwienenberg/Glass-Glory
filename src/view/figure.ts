@@ -7,7 +7,7 @@ import type { Print } from '../data/outfits.ts';
 import type { RacketKind } from '../data/rackets.ts';
 import type { Sort } from './manner.ts';
 import { hashText } from '../sim/rng.ts';
-import { BARE, EYE, LOOSE, MOODS, MOUTH, STUFF, bodies, type Baked } from './bodies.ts';
+import { BARE, EYE, LOOSE, MOODS, MOUTH, STUFF, bodyWith, infoOf, type Baked } from './bodies.ts';
 import { Drape, loosen, mend, tuck } from './drape.ts';
 import { faceOf, skinOf } from './faces.ts';
 import { Gait } from './gait.ts';
@@ -35,7 +35,7 @@ export interface Look {
   face?: string | undefined;
   /** Which of the two bodies. Without it the rest of the look decides. */
   woman?: boolean | undefined;
-  beard?: boolean; headband?: string | undefined; cap?: string | undefined; skirt?: boolean;
+  beard?: boolean; headband?: string | undefined; cap?: string | undefined; /** Worn backwards. */ capBack?: boolean | undefined; skirt?: boolean;
   shirt: string; trim: string; shorts: string; socks: string; shoes: string; collar?: string;
   /** What is on the shirt. The name on it is `wearer`, or nothing. */
   print?: Print; wearer?: string;
@@ -290,12 +290,12 @@ class Head {
 const TILT = 0.13;
 
 /** Puts a headband or a cap on a head. The result pushes hair under it. */
-function headwear(b: Builder, head: Head, color: string, cap: boolean, eyeY: number): (p: THREE.Vector3) => void {
+function headwear(b: Builder, head: Head, color: string, cap: boolean, back: boolean, eyeY: number): (p: THREE.Vector3, loose: boolean) => void {
   const c = new THREE.Color(color);
   const m = head.middle;
   const n = 32;
   const base = eyeY - m.y + (cap ? 0.052 : 0.05);
-  const plane = (d: THREE.Vector3): number => base + TILT * (d.z - 0.09);
+  const plane = (d: THREE.Vector3): number => (back ? base - 0.004 + 0.24 * (d.z - 0.09) : base + TILT * (d.z - 0.09));
   const at = (a: number, up: number, more: number): THREE.Vector3 => {
     // From the middle of the head to a place `up` above the plane.
     const d = V(Math.sin(a), 0, Math.cos(a));
@@ -318,6 +318,7 @@ function headwear(b: Builder, head: Head, color: string, cap: boolean, eyeY: num
       if (far > most) p.copy(m).addScaledVector(d, most / far);
     };
   }
+  if (back) return backwards(b, head, c, at, plane);
   const rows: number[][] = [];
   const top = 9;
   for (let r = 0; r <= top; r++) {
@@ -354,6 +355,55 @@ function headwear(b: Builder, head: Head, color: string, cap: boolean, eyeY: num
   };
 }
 
+/** Half of the opening above the strap of a cap, around the head and up. */
+const GAP = { wide: 0.43, high: 0.5 };
+
+/** A cap worn backwards: the strap over the forehead with an opening above it where hair comes out, and the brim in the neck. */
+function backwards(b: Builder, head: Head, c: THREE.Color, at: (a: number, up: number, more: number) => THREE.Vector3, plane: (d: THREE.Vector3) => number): (p: THREE.Vector3, loose: boolean) => void {
+  const m = head.middle;
+  const n = 48, top = 9;
+  const shell = (a: number, up: number, more: number): THREE.Vector3 => {
+    const e = Math.max(0, up);
+    const d = at(a, 0, 0).sub(m).normalize().lerp(V(0, 1, -0.12).normalize(), Math.sin(e) ** 1.15).normalize();
+    return d.multiplyScalar(head.far(d) + more + 0.007 * Math.sin(2 * e)).add(m);
+  };
+  const arch = (a: number): number => GAP.high * Math.sqrt(Math.max(0, 1 - (a / GAP.wide) ** 2));
+  const vert = (p: THREE.Vector3, shade = 1): number => b.vert(p.x, p.y, p.z, c.clone().multiplyScalar(shade), B.head, 0.85);
+  // Around the opening the columns are closer together, and one is exactly on each side of it, so that it is round.
+  const g = GAP.wide;
+  const around = Array.from({ length: n }, (_, i) => (i < 17 ? g * Math.sin((i / 8 - 1) * (Math.PI / 2)) : g + ((i - 16) / (n - 16)) * 2 * (Math.PI - g)));
+  const rows = Array.from({ length: top + 1 }, (_, r) => around.map((a) => { const from = arch(a); return vert(shell(a, from + (r / top) * (Math.PI / 2 - from), 0.0095)); }));
+  b.skin(rows);
+  // The edge of the opening is a little thicker, and so is the strap.
+  const band = (points: ((k: number) => THREE.Vector3)[], count: number): void => {
+    const lines = points.map((f) => Array.from({ length: count }, (_, i) => vert(f(i / (count - 1)), 0.96)));
+    b.skin(lines, false);
+  };
+  const edge = (k: number, off: number, more: number): THREE.Vector3 => { const a = g * Math.sin((k - 0.5) * Math.PI); return shell(a, arch(a) + off, more); };
+  band([(k) => edge(k, -0.012, 0.006), (k) => edge(k, 0, 0.0125), (k) => edge(k, 0.05, 0.0125), (k) => edge(k, 0.062, 0.008)], 17);
+  const strap = (k: number, up: number, more: number): THREE.Vector3 => at((k * 2 - 1) * (g + 0.1), up, more);
+  band([(k) => strap(k, -0.005, -0.004), (k) => strap(k, -0.004, 0.011), (k) => strap(k, 0.019, 0.012), (k) => strap(k, 0.02, 0.003)], 21);
+  for (const side of [1, -1]) {
+    const brim = Array.from({ length: 5 }, (_, r) => Array.from({ length: 13 }, (_, i) => {
+      const q = (i / 12) * 2 - 1;
+      const p = at(Math.PI + q * 0.88, 0.004, 0.009);
+      const out = (r / 4) * 0.072 * Math.sqrt(Math.max(0, 1 - Math.abs(q) ** 2.6));
+      return b.vert(p.x * (1 + out * 0.6), p.y - out * 0.62 - q * q * out * 0.35 - (side < 0 ? 0.003 : 0), p.z - out, c, B.head, 0.85);
+    }));
+    b.skin(side > 0 ? brim : brim.reverse(), false);
+  }
+  return (p, loose) => {
+    const d = p.clone().sub(m);
+    const a = Math.atan2(d.x, d.z), far = d.length(), skull = head.far(d.clone().normalize());
+    const off = d.y - plane(d);
+    // Hair in the opening comes out a little, least at its edge; loose hair that would hang from under the cap is up in it.
+    const open = 1 - (a / GAP.wide) ** 2 - (Math.max(0, off - 0.012) / 0.07) ** 2;
+    const most = skull + (off > 0.008 && open > 0 ? 0.002 + 0.016 * Math.min(1, 2 * open) : loose && off <= 0.006 ? -0.014 : 0.002);
+    const much = loose ? 1 : clamp((off + 0.03) / 0.024, 0, 1);
+    if (far > most && much > 0) p.copy(m).addScaledVector(d, (far + (most - far) * much) / far);
+  };
+}
+
 /** Which parts somebody has on, from the skin outwards. The head is the last. */
 const wears = (l: Look, face: string): string[] =>
   [...(isWoman(l) ? ['bust'] : []), 'arms', 'legs', 'shirt', ...(l.skirt ? ['under', 'skirt'] : ['shorts']), 'shoes', 'socks', `head-${face}`];
@@ -377,9 +427,9 @@ export interface Grown {
 
 /** `grip` is the hand that is closed around a racket. */
 export function grow(look: Build, grip: 'L' | 'R' | null = null): Grown {
-  const all = bodies();
   const woman = isWoman(look);
-  const from: Baked = woman ? all.woman : all.man;
+  const face = faceOf(look, woman);
+  const from: Baked = bodyWith(face, woman);
   const shape = shaper(look, from);
   // From decimetres to metres, and to the length they have. The people of this game are measured a little too tall.
   const k = (look.height * 0.955) / from.joints.crown![1];
@@ -392,7 +442,7 @@ export function grow(look: Build, grip: 'L' | 'R' | null = null): Grown {
   }
   const p = V();
   return {
-    from, face: faceOf(look, woman), rest,
+    from, face, rest,
     corners(src) {
       const p3 = new Float32Array(3 * src.length);
       const hand = grip && from.grips[grip];
@@ -453,12 +503,12 @@ export function buildFigure(look: Look, left = false): Figure {
   extra.racket(RACKET, look.racket, look.racketFace, look.shape ?? 'allround');
   const head = names.at(-1)!;
   if (look.cap || look.headband) {
-    const press = headwear(extra, new Head(skull(), eyeY, rest.crown!.y), (look.cap ?? look.headband)!, look.cap !== undefined, eyeY);
+    const press = headwear(extra, new Head(skull(), eyeY, rest.crown!.y), (look.cap ?? look.headband)!, look.cap !== undefined, !!look.capBack, eyeY);
     const [a, b] = range(head);
     for (let i = a; i < b; i++) {
       if (from.fade[src[i]!] === EYE) continue;
       const p = V(p3[3 * i], p3[3 * i + 1], p3[3 * i + 2]);
-      press(p);
+      press(p, from.fade[src[i]!] === LOOSE);
       p.toArray(p3, 3 * i);
     }
   }
@@ -493,7 +543,7 @@ export function buildFigure(look: Look, left = false): Figure {
   const print = new Float32Array(2 * count).fill(-1);
   const si = new Uint8Array(4 * count);
   const sw = new Uint8Array(4 * count);
-  const skin = skinOf(bodies().faces[face]!, look.skin);
+  const skin = skinOf(infoOf(face)!, look.skin);
   const colors: Record<number, THREE.Color> = {
     [STUFF.skin]: skin, [STUFF.head]: skin, [STUFF.sock]: new THREE.Color(look.socks), [STUFF.shirt]: new THREE.Color(look.shirt), [STUFF.shorts]: new THREE.Color(look.shorts), [STUFF.shoe]: new THREE.Color(look.shoes),
   };

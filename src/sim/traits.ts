@@ -295,14 +295,17 @@ export function mannerOf({ traits }: Pick<SimPlayer, 'traits'>): Manner | null {
 
 /**
  * At the very top somebody knows what such a habit costs, and gives in to it less: this share of it is left at level 0, and all of it from level 2 on. Hands that are as good as
- * perfect already can't make up for it any more, and a level has to mean the same for everybody.
+ * perfect already can't make up for it any more, and a level has to mean the same for everybody. Below 0, where only the professionals are, the same goes for always going up, hitting
+ * as hard as they can and trying a winner: all of it at level 0, and this share from level `best` on. They still do it more than others, only not when it throws a point away.
  */
-const HABIT = { left: 0.35, from: 2 };
+const HABIT = { left: 0.35, from: 2, best: -1 };
 /** How somebody of this level plays who is like that. */
 export function mannerAt(m: Manner | null, level: number): Manner | null {
   if (!m || level >= HABIT.from) return m;
   const share = HABIT.left + (1 - HABIT.left) * Math.max(0, level / HABIT.from);
-  return { ...m, stays: m.stays * share, rooted: m.rooted * share, punch: m.punch < 0 ? m.punch * share : m.punch, winner: m.winner < 0 ? m.winner * share : m.winner };
+  const bold = HABIT.left + (1 - HABIT.left) * Math.min(1, Math.max(0, 1 - level / HABIT.best));
+  const both = (k: number): number => k * (k < 0 ? share : bold);
+  return { ...m, stays: m.stays * share, rooted: m.rooted * share, up: m.up * bold, swing: m.swing * bold, punch: both(m.punch), winner: both(m.winner) };
 }
 
 const bodies = new WeakMap<readonly Trait[], readonly Signature[]>();
