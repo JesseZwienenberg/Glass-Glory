@@ -109,13 +109,15 @@ describe('how hard a ball is hit', () => {
     // It was 7 centimetres, and then a racket can only push.
     expect(mean(high.map((h) => h.above))).toBeGreaterThan(0.18);
     expect(mean(high.map((h) => h.down))).toBeGreaterThan(4.5);
-    // The same volleys as a reflex: the picture shows a block then.
-    const quick = cut.filter(({ s }) => s.contact.z > 1).slice(0, 20).map(({ f, s }) => {
+    // The same volleys as a reflex: the picture shows a block then. Whoever takes one at full stretch only reaches for it.
+    const quick = cut.filter(({ s }) => s.contact.z > 1 && !s.contact.lunge).slice(0, 60).map(({ f, s }) => {
       const reflex: Stroke = { ...s, contact: Object.assign(Object.create(Object.getPrototypeOf(s.contact) as object) as Stroke['contact'], s.contact, { reflex: 1 }) };
       return hit({ ...f, strokes: f.strokes.map((q) => (q === s ? reflex : q)) }, reflex, false);
     });
     expect(quick.every((h) => h.kind === 'block' || h.kind === 'bhblock')).toBe(true);
-    expect(mean(quick.map((h) => h.down))).toBeGreaterThan(3.5);
+    expect(quick.length).toBeGreaterThan(40);
+    // Over 32 matches it is 3.6, and it was 0.1 when a block was only held out.
+    expect(mean(quick.map((h) => h.down))).toBeGreaterThan(3.3);
   });
 
   test('moves both hands smoothly in a chop: neither changes its speed from one picture to the next', () => {

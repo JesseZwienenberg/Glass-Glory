@@ -2,8 +2,9 @@
  * What the bodies do with a ball that is brought to the server (`bring.ts`): they bend down for it and pick it up with the hand that holds no racket, throw it with that hand
  * from below, or drop it and hit it with the racket when that is far, and whoever serves next catches it. `pose.ts` makes a body of it.
  */
-import type { Bring } from './bring.ts';
+import { EARLY, knocks, liftOf, type Bring } from './bring.ts';
 import type { Swing } from './motion.ts';
+import { footAt, racketAt, type Held, type Stepped, type Technique } from './pickup.ts';
 import { baseYaw, clamp, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 
 /** Where the free hand goes. */
@@ -17,8 +18,12 @@ export interface Grip {
   thumb: P3;
 }
 export interface Handling {
-  /** From 0 to 1: how far they are bent down to the floor. */
+  /** From 0 to 1: how far they are bent down to the floor, and for what. */
   stoop: number;
+  way?: Technique;
+  /** Where the racket goes, and the foot on that side, for whoever picks it up with those. */
+  racket?: Held;
+  foot?: Stepped | null;
   grips: Grip[];
   /** From 0 to 1: that hand has something to hold, and no time for the racket. */
   full: number;
@@ -30,8 +35,8 @@ export interface Handling {
 }
 
 /** Seconds in which somebody bends down to a ball, and stands up again with it. */
-const DOWN = 0.5;
-const UP = 0.55;
+const DOWN = { hand: 0.5, tap: 0.44, foot: 0.46 } as const;
+const UP = { hand: 0.55, tap: 0.42, foot: 0.74 } as const;
 /** How high the middle of a ball is that lies on the floor. */
 const FLOOR = 0.045;
 /** From this close to it they are turned to the ball, in metres. */
@@ -85,11 +90,20 @@ export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: numbe
   };
 
   if (seat === b.seat) {
-    const last = flight ? flight.hit + (flight.how === 'send' ? LASTS : 0.6) : b.takes + UP;
+    const { way: how } = b.pickup;
+    const last = flight ? flight.hit + (flight.how === 'send' ? LASTS : 0.6) : b.takes + UP.hand;
     if (t > last) return flight ? null : { stoop: 0, grips: [], full: 1 };
-    const stoop = t < b.takes ? smooth((t - b.takes + DOWN) / DOWN) : 1 - smooth((t - b.takes) / UP);
-    const out: Handling = { stoop, grips: [], full: smooth((t - b.takes + 0.3) / 0.25) * (flight ? 1 - smooth((t - flight.goes) / 0.3) : 1) };
-    const way = to(b.ball);
+    const lift = liftOf(b);
+    /** From when on they come up again. */
+    const up = how === 'tap' ? knocks(b).at(-1)! : b.touches;
+    const stoop = t < up ? smooth((t - b.touches + DOWN[how]) / DOWN[how]) : 1 - smooth((t - up) / UP[how]);
+    const out: Handling = { stoop, way: how, grips: [], full: smooth((t - b.touches + 0.3) / 0.25) * (flight ? 1 - smooth((t - flight.goes) / 0.3) : 1) };
+    const way = lift ? b.pickup.yaw : to(b.ball);
+    if (lift && t < b.takes + 0.4) {
+      const [racket, foot] = [racketAt(lift, t), footAt(lift, t)];
+      if (racket.much > 0) out.racket = racket;
+      if (foot && foot.much > 0) out.foot = foot;
+    }
     if (t < b.takes + 0.12) {
       const [far, fast] = [Math.hypot(b.ball.x - me.x, b.ball.z - me.z), Math.hypot(me.vx, me.vz)];
       // Nobody walks backwards or sideways to it, and they look at it as soon as they walk that way.
@@ -97,17 +111,22 @@ export function handling(b: Bring, seat: number, t: number, me: P2 & { vx: numbe
       if (out.front !== undefined || (fast > 0.8 && Math.abs(wrap(Math.atan2(me.vx, me.vz) - way)) < 0.8)) out.eyes = ball;
     }
     const picks = t < b.takes ? smooth((t - b.takes + 0.46) / 0.36) : 1 - smooth((t - b.takes - 0.04) / 0.4);
-    if (picks > 0) out.grips.push({ at: t < b.takes ? ball : { ...b.ball, y: FLOOR }, much: picks, wrist: seen(way, 0.05, 0.82, -0.56), thumb: seen(way, -0.7, 0, 0.7) });
-    if (!flight || t < b.takes) return out;
-    const { how, goes, hit } = flight;
+    // From the racket or the foot it is caught like any other ball.
+    if (b.caught) {
+      const at = { ...b.caught, y: b.caught.y - 0.08 * smooth((t - b.takes) / SOFT) };
+      const reaches = t < b.takes ? smooth((t - b.takes + 0.34) / 0.28) : picks;
+      if (reaches > 0) out.grips.push({ at, much: reaches, wrist: seen(way, 0.15, -0.35, -0.9), thumb: seen(way, -0.8, 0.5, 0) });
+    } else if (picks > 0) out.grips.push({ at: t < b.takes ? ball : { ...b.ball, y: FLOOR }, much: picks, wrist: seen(way, 0.05, 0.82, -0.56), thumb: seen(way, -0.7, 0, 0.7) });
+    if (!flight || t < b.takes - (lift ? EARLY : 0)) return out;
+    const { how: gives, goes, hit } = flight;
     const there = flight.yaw;
     if (t < hit + 0.35) {
-      out.front = turned(there, TURNS[how]);
-      out.eyes = flight.at;
+      out.front = turned(there, TURNS[gives]);
+      if (t >= b.takes) out.eyes = flight.at;
     }
     const u = t - goes;
     const has = smooth((t - b.takes) / SOON);
-    if (how === 'send') {
+    if (gives === 'send') {
       out.grips.push({ at: from(there, DROPS.x, DROPS.y, DROPS.z), much: Math.min(has, smooth((u + 0.42) / 0.36)) * (1 - smooth((u - 0.05) / 0.3)), wrist: seen(there, 0.6, 0.1, -0.8), thumb: seen(there, 0.3, 0.9, 0) });
       out.swing = { t: hit, kind: 'feed', at: flight.from, yaw: wrap(there - base), since: 9 };
       if (t > goes - 0.1 && out.eyes) out.eyes = ball;
