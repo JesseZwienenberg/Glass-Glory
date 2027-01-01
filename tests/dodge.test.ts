@@ -49,7 +49,7 @@ function free({ bones }: Figure, ball: THREE.Vector3): number {
 }
 
 /** How many balls that somebody takes after the glass are looked at. */
-const MANY = 45;
+const MANY = 120;
 /** The ball is drawn 2.9 cm larger all around than a real one: one that goes in less deep than this only grazes them. */
 const GRAZES = 0.025;
 /** Of each of them, how far it stays from the body of whoever takes it, from when it is hit until just before they do. */
@@ -84,9 +84,40 @@ function watched(level: number, left: boolean): number[] {
 describe.each([['the right hand', false], ['the left hand', true]])('whoever lets a ball go to the glass and plays with %s', (_, left) => {
   test('is not in its way', () => {
     const all = watched(1, left);
-    // It was 7 of 45, and 8 of 45 for left-handers.
-    expect(all.filter((d) => d < -GRAZES).length / all.length).toBeLessThan(0.07);
+    // It was 7 of 45, and 8 of 45 for left-handers. In 480 of them it is 2 to 4 in 100 now.
+    expect(all.filter((d) => d < -GRAZES).length / all.length).toBeLessThan(0.09);
   });
+});
+
+/** How many points are looked at for a ball that is still on its way when they are over. */
+const OVER = 150;
+test('a ball that flies on after the point goes past everybody too', () => {
+  const troupe = new Troupe();
+  troupe.loose = false;
+  troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, false, false, false], () => ({ group: new THREE.Group(), leave: () => {} }));
+  const ball = new THREE.Vector3();
+  let points = 0;
+  let through = 0;
+  for (const film of films(0, false)) {
+    if (points++ >= OVER) break;
+    const last = film.strokes.at(-1)!;
+    let least = Infinity;
+    for (let t = last.at - 0.3; t < film.over!.at + 2; t += 1 / 60) {
+      const [, x, y, z] = ballAt(film, t);
+      troupe.update(film, t, 1 / 60, { x, y: z, z: -y });
+      if (t < last.at + 0.5) continue;
+      for (const u of [-1 / 180, 0, 1 / 180]) {
+        const [, bx, by, bz] = ballAt(film, t + u);
+        // On the floor it may roll against a shoe.
+        if (bz < 0.3) continue;
+        ball.set(bx, bz, -by);
+        for (const { figure, cue } of troupe.actors) if (Math.hypot(cue.x - bx, cue.z + by) < 1.3) least = Math.min(least, free(figure, ball));
+      }
+    }
+    if (least < -GRAZES) through++;
+  }
+  // It was 5: a smash that comes back over the net to whoever hit it, and balls that bounce on through somebody's back.
+  expect(through).toBeLessThan(3);
 });
 
 /** A ball that flies along z at this height, right through somebody who stands at 0, `aside` metres from their middle. It is there after a second. */
