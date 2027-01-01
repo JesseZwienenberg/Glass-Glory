@@ -1,13 +1,15 @@
-/** Overheads that are no real chance to score (`Rules.Crossed`): most often a víbora across the court, and nobody runs in for a smash that can't end the point. */
+/** Overheads that are no real chance to score (`Rules.Crossed`): most often a víbora across the court, past whoever runs in. */
 import { describe, expect, test } from 'vitest';
 import { CHANCE, Kind, awaits, chanceOf } from '../src/sim/contact.ts';
-import { contextOf, playBy } from '../src/sim/context.ts';
-import { teamOf } from '../src/sim/court.ts';
+import { contextOf, playBy, type PointContext } from '../src/sim/context.ts';
+import { facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
-import { DASH } from '../src/sim/formation.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
-import { decide } from '../src/sim/policy.ts';
+import { ANGLED, decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
+import { hash } from '../src/sim/rng.ts';
+import { rollOnce } from '../src/sim/rollout.ts';
+import { legalShots } from '../src/sim/shots.ts';
 import type { Shot } from '../src/sim/types.ts';
 
 interface Overhead {
@@ -19,26 +21,28 @@ interface Overhead {
   across: number;
   /** Which side of the court it is hit from, seen by whoever hits it. */
   right: boolean;
-  /** Somebody of the others is on the way to the net to wait for it. */
-  ran: boolean;
 }
+
+const fourOf = (seed: number, rating: number): PointContext => {
+  const p = (k: number) => makePlayer({ id: `v${seed >> 3}-${k}`, rating });
+  return contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+};
+/** Whether somebody of the others is on the way to the net to wait for this ball. */
+const runner = (r: Rally): boolean => (teamOf(r.hitter) === 0 ? [2, 3] : [0, 1]).some((i) => r.later[i] && awaits(true, r.later[i]!));
 
 function overheads(rating: number, points: number, rules: Rules = NOW): Overhead[] {
   const out: Overhead[] = [];
   const ch = newChoice();
   for (let seed = 1; seed <= points; seed++) {
-    const p = (k: number) => makePlayer({ id: `v${seed >> 3}-${k}`, rating });
-    const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+    const ctx = fourOf(seed, rating);
     if (rules !== NOW) playBy(ctx, rules);
     const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
     while (!r.over) {
       decide(r, ch);
       const c = r.contacts[ch.contact]!;
       if (ch.contact === Kind.Overhead) {
-        const others = teamOf(r.hitter) === 0 ? [2, 3] : [0, 1];
         out.push({
           shot: ch.shot, from: Math.abs(c.y), chance: chanceOf(c, ctx.seats[r.hitter]!.green), across: -ch.tx * Math.sign(c.x), right: c.x * c.y > 0,
-          ran: others.some((i) => r.later[i] && r.later[i]!.since < c.t && awaits(true, r.later[i]!)),
         });
       }
       r.play(ch);
@@ -67,11 +71,12 @@ describe('how real a chance to score is', () => {
 
 describe.each([0, 1, 3])('an overhead that is no real chance at level %s', (rating) => {
   const now = overheads(rating, 700);
-  const before = overheads(rating, 700, Rules.Eager);
-  test('is a víbora across the court about once in four', () => {
+  const before = overheads(rating, 700, Rules.Rushes);
+  test('is a víbora across the court about two times in five', () => {
     expect(calm(now).length).toBeGreaterThan(200);
-    expect(share(calm(now), crossed)).toBeGreaterThan(0.15);
-    expect(share(calm(now), crossed)).toBeLessThan(0.42);
+    // Over 1,500 to 2,200 of them 47, 40 and 32 in 100.
+    expect(share(calm(now), crossed)).toBeGreaterThan(0.22);
+    expect(share(calm(now), crossed)).toBeLessThan(0.58);
     expect(share(calm(before), crossed)).toBeLessThan(0.1);
   });
   test('from both sides of the court', () => {
@@ -87,14 +92,29 @@ describe.each([0, 1, 3])('an overhead that is no real chance at level %s', (rati
   });
 });
 
-test('nobody runs in from far back for a smash that can hardly end the point, and for a short ball they do', () => {
-  const [now, before] = [overheads(0, 700), overheads(0, 700, Rules.Eager)];
-  const far = (all: Overhead[]): Overhead[] => all.filter((o) => o.from > DASH.sure && o.chance < DASH.chance);
-  expect(share(far(before), (o) => o.ran)).toBeGreaterThan(0.05);
-  // Somebody can still be on the way for a ball that might have been taken in another way.
-  expect(share(far(now), (o) => o.ran)).toBeLessThan(0.02);
-  const close = (all: Overhead[]): Overhead[] => all.filter((o) => o.from < DASH.sure);
-  expect(share(close(now), (o) => o.ran)).toBeGreaterThan(share(close(before), (o) => o.ran) - 0.06);
+test('goes short and wide, past whoever runs in: a deep one they take out of the air', () => {
+  const won = [0, 0];
+  let n = 0;
+  for (let seed = 1; n < 40; seed++) {
+    const ctx = fourOf(seed, 0);
+    const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+    const ch = newChoice();
+    while (!r.over && n < 40) {
+      decide(r, ch);
+      const c = r.contacts[Kind.Overhead]!;
+      if (ch.contact === Kind.Overhead && legalShots(c, false).some((q) => q.name === 'vibora') && chanceOf(c, 0) < 0.25 && runner(r)) {
+        n++;
+        const side = -Math.sign(c.x || 1);
+        const dir = facing(teamOf(r.hitter));
+        [[ANGLED.x, ANGLED.y], [4, 7.6]].forEach(([x, y], k) => {
+          for (let roll = 0; roll < 12; roll++) won[k]! += rollOnce(r, { ...ch, shot: 'vibora', risk: 'normal', power: 0.5, spin: 0.8, tx: x! * side, ty: y! * dir, px: NaN, py: NaN }, hash(seed, r.strokes, roll)) / 12;
+        });
+      }
+      r.play(ch);
+    }
+  }
+  // Over 150 balls 54 against 33 in 100.
+  expect(won[0]! / n).toBeGreaterThan(won[1]! / n + 0.08);
 });
 
 test('a beginner still seldom plays one', () => {
