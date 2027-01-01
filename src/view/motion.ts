@@ -361,10 +361,10 @@ const NO_SWING = 0.55;
 const AT_FEET = 0.4;
 
 /**
- * Whether a ball that is tapped out from here goes across the body, to the side of the free hand (`left`: they hold the racket in that one). It always leaves
+ * Whether a ball that is tapped out from here goes across the body, to the side of the free hand (`left`: they hold the racket in that one). It nearly always leaves
  * over the side that is nearest, so the place on the court says which hand it is and not where the ball comes: a forehand goes across, a backhand to the side
- * of the racket. The other way around the ball goes against the swing. Only by hand it can be aimed at the other side: `goes` says which way across the court it
- * really went, when that is known.
+ * of the racket. The other way around the ball goes against the swing. By hand it can be aimed at the other side, and the computer does that when somebody waits
+ * for it out there (`VENTURE`): `goes` says which way across the court it really went, when that is known.
  */
 export const across = (c: Contact, left: boolean, goes = 0): boolean => (goes || tapAim(c)[0] - c.x) > 0 === c.y > 0 !== left;
 /**

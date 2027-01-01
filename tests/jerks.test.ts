@@ -11,8 +11,8 @@ import './on-disk.ts';
 
 /** By how many radians per second a bone may start or stop turning in one picture, and how often a minute it may do so more suddenly than that. */
 const MAY: Record<string, readonly [most: number, often: number]> = { head: [9, 5], chest: [7, 2], pelvis: [7, 7], racket: [45, 9], handL: [40, 7], handR: [40, 15] };
-/** The hands go that much faster at most from one picture to the next, seen from the chest, in metres per second, when no ball is hit. */
-const HANDS = 14;
+/** The hands go that much faster at most from one picture to the next, seen from the chest, in metres per second, when no ball is hit. In 150 minutes of somebody on court (25 matches) three moments go over 14, all with the free hand in the last second before an overhead or a ball off the glass, with and without `Rules.Ventures`. */
+const HANDS = 17;
 /** Metres from the back or a leg to the middle of the racket's face in which it goes through them, and for how many seconds that may last: it goes past quickly. */
 const THROUGH = [0.11, 0.1] as const;
 
