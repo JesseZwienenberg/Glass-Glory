@@ -105,7 +105,8 @@ const SHOE = 0.25;
 
 const NONE: P2 = { x: 0, z: 0 };
 
-const stand = (p: Place): Foot => ({ x: p.x, z: p.z, yaw: p.yaw, vx: 0, vz: 0, k: -1, left: Infinity, to: { x: p.x, z: p.z }, rests: 9, flown: 0, up: 0, lift: 0 });
+/** A foot that stands there. */
+export const stand = (p: Place): Foot => ({ x: p.x, z: p.z, yaw: p.yaw, vx: 0, vz: 0, k: -1, left: Infinity, to: { x: p.x, z: p.z }, rests: 9, flown: 0, up: 0, lift: 0 });
 
 /** As close to the net as this foot can come down with the toes the way they point, and no jump for one that is closer already. */
 function shortOfNet({ half, s }: Ground, z: number, yaw: number, now: number): number {

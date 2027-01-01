@@ -1,0 +1,98 @@
+/** What a ball between somebody's own legs looks like from close by: the racket swings from high to low through the legs, touches neither of them, and the feet are wide apart. */
+import * as THREE from 'three';
+import { describe, expect, test } from 'vitest';
+import { bodyOf, dress } from '../src/data/cast.ts';
+import { ballAt, newFilm, shoot, type Film } from '../src/match/film.ts';
+import { contextOf } from '../src/sim/context.ts';
+import { makePlayer, mindOf } from '../src/sim/players.ts';
+import { decide } from '../src/sim/policy.ts';
+import { Rally, newChoice } from '../src/sim/rally.ts';
+import type { SimPlayer } from '../src/sim/types.ts';
+import { B } from '../src/view/figure.ts';
+import { Troupe } from '../src/view/troupe.ts';
+import './on-disk.ts';
+
+const LEFT: Film['left'] = [false, true, false, true];
+/** Strokes of this kind in points between computer players who all dare. */
+function strokes(shot: 'tweener' | 'front', most: number): { film: Film; i: number }[] {
+  const out: { film: Film; i: number }[] = [];
+  for (let seed = 1; out.length < most && seed < 1500; seed++) {
+    const p = (k: number): SimPlayer => makePlayer({ id: `b${seed}-${k}`, rating: seed % 2 ? 0 : 4, traits: ['flair'] });
+    const r = new Rally(contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf)).start(seed, seed % 4, seed % 2 === 0);
+    r.history = [];
+    const film = newFilm(r);
+    film.left = LEFT;
+    while (!r.over) shoot(film, r, decide(r, newChoice()));
+    film.strokes.forEach((s, i) => s.shot === shot && out.push({ film, i }));
+  }
+  return out.slice(0, most);
+}
+
+interface Seen { u: number; size: number; racket: THREE.Vector3; dir: THREE.Vector3; hips: THREE.Vector3; head: THREE.Vector3; sweet: THREE.Vector3; ball: THREE.Vector3; feet: [THREE.Vector3, THREE.Vector3]; gap: number; ahead: number }
+/** Looks at whoever hits it in every picture, and at how far the racket and the hand are from both legs, without what is around the bones. */
+function watch({ film, i }: { film: Film; i: number }, away: boolean): Seen[] {
+  const troupe = new Troupe();
+  troupe.cast(['a', 'b', 'c', 'd'].map((id, k) => dress(id, bodyOf(id), k < 2)), LEFT, () => ({ group: new THREE.Group(), leave() {} }));
+  const s = film.strokes[i]!;
+  /** Which way they face, along the court. */
+  const faces = (s.hitter < 2 ? -1 : 1) * (away ? -1 : 1);
+  const out: Seen[] = [];
+  for (let k = -120; k <= 50; k++) {
+    const t = s.at + k / 60;
+    if (t < 0) continue;
+    const [, x, y, z] = ballAt(film, t);
+    troupe.update(film, t, 1 / 60, { x, y: z, z: -y });
+    if (k < -36) continue;
+    const { figure: f } = troupe.actors[s.hitter]!;
+    const at = (b: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(f.bones[b]!.matrixWorld);
+    const axis = (n: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixColumn(f.bones[B.racket]!.matrixWorld, n).normalize();
+    const [racket, dir, side] = [at(B.racket), axis(1), axis(0)];
+    const size = f.dims.s;
+    const points = [[0, 0], [0, 0.08], [0, 0.15], ...[0, 1, 2, 3, 4, 5, 6, 7].map((n) => [0.115 * Math.cos((n * Math.PI) / 4), 0.27 + 0.125 * Math.sin((n * Math.PI) / 4)])].map(([w, h]) => racket.clone().addScaledVector(dir, h! * size).addScaledVector(side, w! * size));
+    const bones = [[B.thighL, B.shinL, 0.075], [B.shinL, B.footL, 0.05], [B.thighR, B.shinR, 0.075], [B.shinR, B.footR, 0.05]] as const;
+    const gap = Math.min(...bones.flatMap(([from, to, thick]) => points.map((p) => new THREE.Line3(at(from), at(to)).closestPointToPoint(p, true, new THREE.Vector3()).distanceTo(p) - thick * size)));
+    const sweet = racket.clone().addScaledVector(dir, f.dims.sweet);
+    out.push({ u: k / 60, size, racket, dir, hips: at(B.pelvis), head: at(B.head), sweet, ball: new THREE.Vector3(x, z, -y), feet: [at(B.footL), at(B.footR)], gap, ahead: (sweet.z - at(B.pelvis).z) * faces });
+  }
+  return out;
+}
+
+describe.each([['with the back to the net', 'tweener'], ['with the face to the net', 'front']] as const)('a ball between the legs %s', (_, shot) => {
+  const seen = strokes(shot, 14).map((s) => watch(s, shot === 'tweener'));
+  const at = (film: Seen[], u: number): Seen => film.reduce((a, b) => (Math.abs(b.u - u) < Math.abs(a.u - u) ? b : a));
+
+  test('the racket is on the ball, and under the hips between two feet that are wide apart', () => {
+    expect(seen.length).toBe(14);
+    for (const film of seen) {
+      const s = at(film, 0);
+      expect(s.sweet.distanceTo(s.ball)).toBeLessThan(0.01);
+      expect(s.sweet.y).toBeLessThan(s.hips.y - 0.1);
+      expect(Math.hypot(s.sweet.x - s.hips.x, s.sweet.z - s.hips.z)).toBeLessThan(0.3 * s.size);
+      expect(Math.hypot(s.feet[0].x - s.feet[1].x, s.feet[0].z - s.feet[1].z)).toBeGreaterThan(0.85 * s.size);
+      const between = s.sweet.clone().sub(s.feet[0]).dot(s.feet[1].clone().sub(s.feet[0])) / s.feet[1].distanceToSquared(s.feet[0]);
+      expect(Math.abs(between - 0.5)).toBeLessThan(0.25);
+    }
+  });
+
+  test('it swings through there', () => {
+    for (const film of seen) {
+      if (shot === 'tweener') {
+        // From above the head, down in front of them, and out behind them.
+        expect(at(film, -0.25).sweet.y).toBeGreaterThan(at(film, -0.25).head.y);
+        expect(at(film, -0.08).ahead).toBeGreaterThan(0.25);
+        expect(at(film, 0.1).ahead).toBeLessThan(-0.15);
+      } else {
+        // From behind the leg forward.
+        expect(at(film, -0.15).ahead).toBeLessThan(-0.25);
+        expect(at(film, 0.08).ahead).toBeGreaterThan(at(film, -0.15).ahead + 0.25);
+      }
+    }
+  });
+
+  test('and not through a leg, and the racket stays off the floor', () => {
+    for (const s of seen.flat()) {
+      if (Math.abs(s.u) < 0.45) expect(s.gap, `${s.u}`).toBeGreaterThan(-0.045);
+      for (const h of [0.15, 0.39]) expect(s.racket.y + s.dir.y * h * s.size).toBeGreaterThan(0.01);
+    }
+  });
+});
