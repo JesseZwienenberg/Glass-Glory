@@ -973,3 +973,14 @@ One line each: what was chosen, and why.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
 - **The way to the benches goes to a place in front of the opening first** (`LANE` in `between.ts`) for whoever would otherwise come near the net: the shortest curve through the opening went along the net for more than a second, with the racket in it. Whoever fetches a ball that lies against the net still goes there.
 - **A tap in the net is calm**: half as fast as the first try (4.5 m/s), and it stays in the net for a moment. A jab of two pictures looked like anger, and nobody sees it on a phone.
+
+## Fewer mistakes on difficult balls (1 January)
+
+- **A miss becomes a weak ball instead of the spread getting smaller** (`weak.ts`): with a smaller spread a difficult ball would come back as well as an easy one, and then pressure is worth nothing. This way it still loses the point, one ball later.
+- **It is decided on the ball that goes wrong, and not by another kind of error**: only that makes "half of the misses" a dial of its own, and leaves every ball that was good exactly where it was.
+- **Level 0 the most, level 8 half as much**: Jesse saw it most at level 0, and a beginner should miss. Per stroke it is still a third less at 7.6, because Jesse sees it there "a bit" too.
+- **An easy ball that goes wrong comes back less often than a difficult one** (4 and 7 in 10): there it is a mistake and not trouble. But it does happen, because Jesse asked for fewer mistakes as a whole.
+- **Computer players don't know about it when they choose**: with it they took more risks and lost to the same pair without it.
+- **"Safe" doesn't count weak balls, the chance to land in does**: a shot that comes back as a gift isn't a safe one.
+- **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
+- **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.

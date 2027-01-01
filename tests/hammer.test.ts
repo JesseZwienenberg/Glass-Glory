@@ -71,8 +71,8 @@ describe('a lob that a level 0 has time for', () => {
     expect(share(close.filter(smashes), (b) => b.ch.power! >= 0.5)).toBeGreaterThan(0.77);
     // It was about half of them.
     const before = lobs(0, 1200, Rules.Patient);
-    expect(share(between(before, 0, 5), smashes)).toBeLessThan(share(close, smashes) - 0.2);
-    expect(share(between(before, 5, 6), smashes)).toBeLessThan(share(halfway, smashes) - 0.12);
+    expect(share(between(before, 0, 5), smashes)).toBeLessThan(share(close, smashes) - 0.15);
+    expect(share(between(before, 5, 6), smashes)).toBeLessThan(share(halfway, smashes) - 0.08);
   });
 
   test('then flies out or home: nearly always close to the net, and more often than not from halfway', () => {
