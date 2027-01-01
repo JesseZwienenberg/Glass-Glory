@@ -1138,3 +1138,17 @@ One line each: what was chosen, and why.
 - **No dive for a ball that is too far away to get to at the speed of a sprint** (`DIVES.runs`): one dive in ten was, and in the picture that player shot across the court at up to 10 metres per second. Now 8 is the most.
 - **A front tweener by hand is as good as the best other shot, not better** (`Rules.Seen`, from the test): it is for the show, and a button that is always right isn't a choice. The others read it sooner now, instead of it going out more often: a trick that fails is no fun.
 - **In a dive every shot says so on the list, none is "Safe" and no lesson comes first** (from the test): "Hard and deep" is not what comes of it, and what it costs is the news.
+
+## The friendly match menu (1 January)
+
+Jesse asked for a menu like the team selection of FIFA, with a search, suggested partners and a way to simulate, and chose the design with one big player at a time.
+
+- **"Simulate" takes the place of "Watch a match"** on the front page: it is the same thing, and now with players to choose.
+- **Any of the four can be played by me**, not only my own player: in FIFA you are your team, and who chooses Galán wants to play as Galán.
+- **My own player needn't be in it**, but is when nothing has been chosen, so a first friendly is still one tap away.
+- **A suggestion is the first one in the row, not a choice made for you**: somebody else is one swipe away. The button with both names is for whoever wants the pair.
+- **The number of matches together is shown only when it is known.** The professionals have a partner and no count.
+- **Whoever is chosen twice swaps places**, instead of a message that it can't be done.
+- **A rematch follows a simulated match**, not the next pair: these four were chosen on purpose.
+- **No mistakes for the puzzle book when I play as somebody else**: a slip of Galán's stats says nothing about my own game.
+- **The small faces are one baked picture** (140 kB) and not drawn on the phone: a hundred faces would take seconds while somebody swipes.

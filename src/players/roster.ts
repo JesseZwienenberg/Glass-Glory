@@ -2,7 +2,7 @@
 import { PARTNER, RIVALS, type Person, type Rivals } from '../data/cast.ts';
 import { hash, hashText } from '../sim/rng.ts';
 import type { SimPlayer } from '../sim/types.ts';
-import { calledOf, strengthIn, nameIn, personFrom, type Known } from './known.ts';
+import { calledOf, strengthIn, nameIn, personFrom, type Known, type Mate } from './known.ts';
 import type { Listing, PlayerSource, Vacancy } from './source.ts';
 
 const made = new WeakMap<Known, SimPlayer>();
@@ -54,6 +54,33 @@ export class Roster implements PlayerSource {
     return best && { id: best.id, name: nameIn(best), rating: best.rating, known: best, ...(best.side ? { side: best.side } : {}), ...(best.club ? { club: best.club } : {}) };
   }
 
+  /** Who somebody plays with, the most matches first. What one of the two has said counts for both, and somebody who is said to be a partner comes after whoever has been counted. */
+  matesOf(id: string): readonly Mate[] {
+    this.mates ??= this.pairUp();
+    return this.mates.get(id) ?? [];
+  }
+  private mates: ReadonlyMap<string, readonly Mate[]> | undefined;
+
+  private pairUp(): ReadonlyMap<string, readonly Mate[]> {
+    const all = new Map<string, Map<string, number>>();
+    const add = (a: string, b: string, times: number): void => {
+      if (a === b || !this.byId.has(a) || !this.byId.has(b)) return;
+      for (const [x, y] of [[a, b], [b, a]] as const) {
+        const of = all.get(x) ?? new Map<string, number>();
+        all.set(x, of.set(y, Math.max(times, of.get(y) ?? 0)));
+      }
+    };
+    for (const k of this.people) {
+      if (k.partner) add(k.id, k.partner, 0);
+      for (const m of k.mates ?? []) add(k.id, m.id, m.times);
+    }
+    // Of two who have played as often, the one they call their partner comes first.
+    return new Map([...all].map(([id, of]) => {
+      const partner = this.byId.get(id)?.partner;
+      return [id, [...of].map(([mate, times]) => ({ id: mate, times })).sort((a, b) => b.times - a.times || Number(b.id === partner) - Number(a.id === partner))];
+    }));
+  }
+
   /** Who you would meet at this level, the best fit first. What counts is the level that everybody sees. */
   around(level: number, within = AROUND): Known[] {
     return this.people.filter((k) => Math.abs(k.rating - level) <= within + 1e-9).sort((a, b) => Math.abs(a.rating - level) - Math.abs(b.rating - level));
@@ -78,6 +105,14 @@ export function personOf(id: string, all: Roster, whole = false): Person | null 
 const TOGETHER = 0.9;
 const STRANGERS = 0.5;
 
+/** How well two people know each other's game. Somebody from a group and one of the regulars have only just met. */
+export const tieOf = (a: Person, b: Person): number => {
+  const regulars = RIVALS.find((r) => r.players.some((p) => p.id === a.id) && r.players.some((p) => p.id === b.id));
+  if (regulars) return regulars.chemistry;
+  const [x, y] = [a.known, b.known];
+  return x?.partner === b.id || y?.partner === a.id || x?.mates?.[0]?.id === b.id || y?.mates?.[0]?.id === a.id ? TOGETHER : STRANGERS;
+};
+
 const rankWords = (a: number, b: number): string => (a === b ? `Number ${a} of the world.` : `Numbers ${Math.min(a, b)} and ${Math.max(a, b)} of the world.`);
 
 /** "a 5.2", and "an 8.9". */
@@ -101,7 +136,7 @@ export function pairOf(id: string, all: Roster, whole = false): Rivals | null {
   if (regulars) return regulars;
   const [a, b] = id.split('+').map((x) => personOf(x, all, whole));
   if (!a || !b || a.id === b.id) return null;
-  return { id, title: `${a.name} & ${b.name}`, line: lineOf(a, b), chemistry: a.known?.partner === b.id || b.known?.partner === a.id ? TOGETHER : STRANGERS, players: [a, b] };
+  return { id, title: `${a.name} & ${b.name}`, line: lineOf(a, b), chemistry: tieOf(a, b), players: [a, b] };
 }
 
 /** Who stands on the left. Two for the same side keep the order they have. */

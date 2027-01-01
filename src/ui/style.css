@@ -342,7 +342,93 @@ small { font-size: 15px; line-height: 1.2; }
 .actions { display: grid; gap: 6px; }
 .home .actions .play { min-height: 68px; font-size: 30px; }
 
-.sheet { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.sheet, .spotlight { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
+:is(.sheet, .spotlight) h1 { flex: 1; min-width: 0; align-self: center; font-size: clamp(22px, 6.5vw, 27px); font-weight: 800; line-height: 1; text-shadow: 0 1px 6px #02081f; }
+.sheet h1, .sheet h1 small { white-space: nowrap; }
+.sheet h1 small { display: block; margin-top: 3px; font-size: clamp(14px, 3.6vw, 15px); font-weight: 600; }
+/* The names of the four, each as large as whoever it belongs to. */
+.on-court { position: absolute; inset: 0; overflow: hidden; }
+.on-court button { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; padding: 0; background: none; }
+.on-court .us { z-index: 1; justify-content: flex-end; }
+.on-court button:active { filter: none; }
+.on-court span { max-width: 46vw; padding: 2px 11px 4px; overflow: hidden; background: var(--panel); border-left: 5px solid var(--accent); font-size: 23px; font-weight: 800; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+.on-court button:active span { background: var(--raised); }
+.on-court .them span { border-left-color: #5b8cff; font-size: 20px; }
+.sheet > :is(.top, .rows) { z-index: 2; }
+.chances { display: flex; align-items: center; gap: 14px; line-height: 1; }
+.chances b { min-width: 62px; font-size: 38px; font-weight: 800; }
+.chances b:last-child { text-align: right; }
+.chances small { margin-left: 2px; color: var(--soft); font-size: 17px; }
+.chances i { flex: 1; height: 10px; background: linear-gradient(90deg, var(--accent) var(--us), #5b8cff var(--us)); }
+.ways.two { gap: 6px; }
+.ways.two button { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 0 12px; text-align: left; }
+.ways.two strong { display: block; color: var(--text); font-size: 21px; font-weight: 800; line-height: 1; }
+.ways.two small { display: block; margin-top: 2px; font-size: 16px; line-height: 1; }
+.ways.two span { min-width: 0; }
+.ways.who button { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 2px 0 0; font-size: 15px; overflow: hidden; border-bottom: 4px solid var(--accent); text-align: left; white-space: nowrap; }
+.ways.who .them { border-color: #5b8cff; }
+.ways.who .face { width: 34px; height: 44px; }
+.ways.who span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:is(.sheet, .spotlight) :is(.ways, .steps) > [aria-pressed='true'] { background: var(--text); color: #0b1a38; }
+:is(.sheet, .spotlight) .ways > [aria-pressed='true'] strong { color: inherit; }
+:is(.sheet, .spotlight) .ways:not(.who) > [aria-pressed='true'] { box-shadow: inset 0 -4px var(--accent); }
+.details { display: flex; align-items: center; justify-content: space-between; min-height: 48px; background: none; font-size: 19px; font-weight: 700; line-height: 1.05; }
+.details small { display: block; color: var(--soft); font-size: 16px; font-weight: 600; }
+
+/* Somebody's face, from `src/app/portraits.ts`. Without a picture it is the first letter of their name. */
+.face { display: grid; place-items: center; flex: none; width: 56px; height: 64px; background: #414e6a; color: var(--soft); font-size: 26px; font-style: normal; font-weight: 800; }
+
+/* One player at a time. Whoever stands next to them is in the dark. */
+.spotlight::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(5 11 22 / 0.86), transparent 27%, transparent 73%, rgb(5 11 22 / 0.86)), linear-gradient(rgb(5 11 22 / 0.8), transparent 26%); }
+.spotlight .pull { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+.spotlight :is(.over, .under) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; pointer-events: none; }
+.spotlight .over .top { padding-bottom: 2px; }
+.spotlight .where { min-height: 48px; padding: 0 14px 0 10px; }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 0 10px; }
+.steps button { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 50px; padding: 0 2px 0 0; overflow: hidden; background: var(--panel); border-bottom: 4px solid var(--accent); color: var(--soft); font-size: 15px; font-weight: 700; line-height: 1.1; }
+.steps .them { border-color: #5b8cff; }
+.steps .face { width: 34px; height: 46px; }
+.steps span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.groups { padding: 0 10px; }
+.groups button { min-height: 44px; background: rgb(20 35 63 / 0.85); }
+.groups small { margin-left: 5px; font-size: 15px; font-weight: 600; opacity: 0.75; }
+.spotlight h2 { padding: 0 10px; font-size: clamp(44px, calc(178vw / var(--n)), 104px); font-weight: 800; line-height: 0.95; letter-spacing: -0.02em; text-align: center; white-space: nowrap; text-shadow: 0 2px 18px rgb(5 11 22 / 0.7); }
+.spotlight .aside { position: absolute; top: 44%; width: 52px; min-height: 72px; padding: 0; background: none; }
+.aside.left { left: 2px; }
+.aside.right { right: 2px; }
+.aside .icon { display: block; width: 42px; height: 42px; margin: auto; }
+.spotlight .under { padding: 64px 0 calc(14px + var(--safe-bottom)); background: linear-gradient(transparent, rgb(5 11 22 / 0.95) 190px); text-align: center; }
+.spotlight .under > :is(p, dl, .go) { margin-inline: 12px; }
+.usual { display: flex; align-items: center; justify-self: center; gap: 7px; padding: 4px 18px 6px; background: var(--target); color: #1d1800; font-size: 21px; font-weight: 800; line-height: 1.1; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.usual .icon { width: 21px; height: 21px; }
+.about { font-size: 19px; line-height: 1.15; }
+.about span { color: var(--soft); }
+.about b { color: var(--target); font-weight: 700; }
+.spotlight dl { display: grid; grid-template-columns: repeat(3, 1fr); }
+.spotlight dl div { display: flex; flex-direction: column-reverse; line-height: 1; }
+.spotlight dd { margin: 0; font-size: 40px; font-weight: 800; line-height: 0.95; }
+.spotlight dt { color: var(--soft); font-size: 16px; }
+.strip-of-faces { position: relative; display: flex; align-items: flex-start; gap: 5px; padding: 3px calc(50% - 31px); overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; touch-action: pan-x; }
+.strip-of-faces button { flex: none; width: 62px; min-height: 0; padding: 0; background: none; color: var(--soft); opacity: 0.75; }
+.strip-of-faces .face { width: 62px; height: 71px; }
+.strip-of-faces span { display: block; overflow: hidden; font-size: 15px; line-height: 1.25; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.strip-of-faces [aria-pressed='true'] { color: var(--text); opacity: 1; }
+.strip-of-faces [aria-pressed='true'] .face { outline: 3px solid var(--target); }
+.strip-of-faces p { flex: none; align-self: center; width: 150px; color: var(--soft); font-size: 17px; }
+.spotlight .go { display: flex; gap: 6px; }
+.spotlight .go .play { min-width: 0; padding: 6px 14px; font-size: 26px; }
+.spotlight .go .second { flex: 1; min-width: 0; padding: 0 8px; font-size: 20px; font-weight: 700; line-height: 1.05; text-align: center; }
+.find { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 48px; padding-left: 12px; background: var(--raised); border-bottom: 3px solid var(--target); pointer-events: auto; }
+.find input { flex: 1; width: 0; min-width: 0; height: 45px; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 21px; font-weight: 700; user-select: text; -webkit-user-select: text; }
+.find input::placeholder { color: var(--soft); opacity: 1; }
+.find small { padding-right: 12px; color: var(--soft); font-size: 16px; white-space: nowrap; }
+.find button { display: grid; place-items: center; width: 44px; padding: 0; background: none; }
+/* With a keyboard on the screen there is room for who it is, and to choose them. */
+.spotlight.searching .under { padding-bottom: calc(10px + max(var(--kb), var(--safe-bottom))); }
+.spotlight.searching dl { display: none; }
+.spotlight.searching .aside { top: 27%; }
+/* On a small phone the face comes first. */
+@media (max-height: 700px) { .spotlight :is(dl, .steps) { display: none; } .spotlight h2 { font-size: clamp(40px, calc(178vw / var(--n)), 76px); } }
 .top { display: flex; align-items: flex-start; gap: 10px; padding: calc(10px + var(--safe-top)) 10px 0; }
 .where { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-left: auto; padding: 0 8px 0 14px; background: var(--panel); font-size: 20px; font-weight: 700; line-height: 1; text-align: left; }
 .where small { display: block; margin-bottom: 1px; color: var(--soft); font-size: 14px; font-weight: 600; }

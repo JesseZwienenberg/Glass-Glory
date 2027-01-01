@@ -1,10 +1,8 @@
-import { useState } from 'preact/hooks';
 import { goCareer, goCreate, goSlots, slots } from '../app/career.ts';
 import { book } from '../app/book.ts';
 import { shownIn } from '../app/people.ts';
-import { watchMatch } from '../app/exhibition.ts';
 import { goPuzzles, today } from '../app/puzzles.ts';
-import { giveUp, goSheet, notice, resume, saved, seatsOf, settingsOpen, stuck } from '../app/state.ts';
+import { goSheet, notice, resume, saved, seatsOf, settingsOpen, stuck } from '../app/state.ts';
 import { unsaved } from '../app/store.ts';
 import { canInstall, install } from '../app/update.ts';
 import { scoreText } from '../sim/score.ts';
@@ -43,11 +41,9 @@ function CareerButton() {
 
 export function Home() {
   const m = saved.value;
-  const [sure, setSure] = useState(false);
   const s = m?.save.state.score;
   const over = s?.winner !== null && s?.winner !== undefined;
   const bad = stuck.value;
-  const running = (m && !over) || bad;
   const now = s ? [scoreText(s), over ? '' : `${s.games[0]}-${s.games[1]}`].filter(Boolean).join(' ') : '';
   return (
     <div class="home">
@@ -64,16 +60,9 @@ export function Home() {
               <small>{shownIn(m.title, seatsOf(m.save.setup))}, <span class="nowrap">{now}</span></small>
             </button>
           )}
-          {/* A running match is only replaced after a second tap. */}
-          <button type="button" class="quiet" onClick={() => (running && !sure ? setSure(true) : bad ? void giveUp().then(goSheet) : goSheet())}>
-            {sure ? (bad ? 'Throw that match away?' : 'Leave the running match behind?') : m ? 'New friendly' : 'Play a friendly'}
-            {!m && !sure && <small>One match, no strings attached</small>}
-          </button>
-        </div>
-        <div class="friendly">
-          <button type="button" class="quiet" onClick={watchMatch}>
-            Watch a match
-            <small>The computer plays all four</small>
+          <button type="button" class="quiet" onClick={goSheet}>
+            Friendly match
+            <small>{m ? 'Play or simulate' : 'Choose four players, and play or simulate'}</small>
           </button>
         </div>
         {canInstall() && <button type="button" class="quiet small" onClick={install}>Put the game on your home screen</button>}

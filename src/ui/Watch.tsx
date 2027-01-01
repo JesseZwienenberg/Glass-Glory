@@ -4,7 +4,7 @@ import { LAYER } from '../app/back.ts';
 import { exhibition, leaveExhibition, shownLevel, watchAt, type Exhibition } from '../app/exhibition.ts';
 import { letCall } from '../app/let.ts';
 import { settings } from '../app/settings.ts';
-import { settingsOpen, theDirector } from '../app/state.ts';
+import { bendsTo, fourNow, settingsOpen, theDirector } from '../app/state.ts';
 import { FRIENDLY_LEVELS } from '../match/friendly.ts';
 import { useBack } from './back.ts';
 import { Cameras, Views } from './Cameras.tsx';
@@ -17,7 +17,7 @@ export function WatchScreen() {
   return e && <Court e={e} />;
 }
 
-/** Two arrows with the level in between: the match starts over with everybody at that level. */
+/** Two arrows with the level in between: the match starts over with everybody at that level who has none of their own. */
 function Level() {
   const now = shownLevel();
   const i = Math.max(0, FRIENDLY_LEVELS.findIndex((l) => l.level === now));
@@ -66,13 +66,13 @@ function Court({ e }: { e: Exhibition }) {
       {phase === 'encore' && <div class="lower replay encore" role="status"><Words again={e.again.value} /></div>}
       {replays ? (
         <Replay again={e.again.value} whole={() => e.fromStart()}>
-          <div class="go"><button type="button" class="play" onClick={() => e.leaveReplay()}>{over ? 'Next match' : 'Back to the match'}</button></div>
+          <div class="go"><button type="button" class="play" onClick={() => e.leaveReplay()}>{over ? 'Rematch' : 'Back to the match'}</button></div>
         </Replay>
       ) : (
         <div class="controls">
-          <Level />
+          {bendsTo(fourNow()) && <Level />}
           <button type="button" class="tool" aria-label={paused ? 'Play' : 'Pause'} onClick={() => e.pause()}>{paused ? <Go /> : <Pause />}</button>
-          <button type="button" class="onward" onClick={() => e.skip()}>{over ? 'Next match' : 'Next point'}<Forward /></button>
+          <button type="button" class="onward" onClick={() => e.skip()}>{over ? 'Rematch' : 'Next point'}<Forward /></button>
         </div>
       )}
     </div>

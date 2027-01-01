@@ -1,22 +1,19 @@
 /**
- * A match that I only watch: the four of a friendly, with the computer in my place as well. Every point comes by from the serve to
- * the last ball, at the speed and from the view that I play with, and one match follows the other until I leave. Something special comes
+ * A match that I only watch: the four of a friendly, and the computer plays them all. Every point comes by from the serve to
+ * the last ball, at the speed and from the view that I play with, and the same four start over until I leave. Something special comes
  * by once more by itself (Jesse, 1 January), and only once, because nobody is there to press a button. Nothing is saved.
  */
 import { batch, signal } from '@preact/signals';
-import { RIVALS, type Rivals } from '../data/cast.ts';
 import { playPoint } from '../match/auto.ts';
 import type { Film } from '../match/film.ts';
-import { friendly } from '../match/friendly.ts';
 import { momentsOf } from '../match/replay.ts';
 import { endingOf, stakesOf, type Names } from '../match/story.ts';
 import { Match, type MatchSetup, type PointPlan } from '../sim/match.ts';
 import { cloneScore, currentServer, type Score } from '../sim/score.ts';
 import type { Director } from '../view/director.ts';
 import { freshEyes, showAgain, showMoments, watchWith, type Again } from './again.ts';
-import { pairsFor } from './people.ts';
 import { TEMPOS, settings } from './settings.ts';
-import { ME, castFor, friendlyLevel, goHome, mateOf, myTraits, namesOf, onlyWhoJoins, pick, rivalsOf, screen, theDirector } from './state.ts';
+import { ME, castFor, friendlyLevel, goSheet, namesOf, screen, simulated, theDirector } from './state.ts';
 
 /** They walk to their places, the ball is in play, the point is over, something special in it comes by once more, or I look at it again for as long as I want. */
 export type Stage = 'walk' | 'live' | 'ending' | 'encore' | 'replay';
@@ -69,9 +66,10 @@ export class Exhibition {
   /** It only stands still because of the menu. */
   private held = false;
 
-  constructor(setup: MatchSetup, names: readonly string[], director: Director, done: () => void) {
+  /** `me` is the seat of my own player, or -1 when that is not one of them. */
+  constructor(setup: MatchSetup, names: readonly string[], director: Director, done: () => void, me = ME) {
     this.match = new Match(setup);
-    this.names = { me: ME, names };
+    this.names = { me, names };
     this.director = director;
     this.done = done;
     this.score.value = cloneScore(this.match.score);
@@ -95,7 +93,8 @@ export class Exhibition {
       end: () => this.goOn(),
     };
     this.cut(() => {
-      director.me = ME;
+      // The cameras that go along with somebody need one.
+      director.me = Math.max(0, this.names.me);
       enter();
       this.point(false);
     });
@@ -133,7 +132,7 @@ export class Exhibition {
     batch(() => {
       this.score.value = cloneScore(score);
       this.server.value = server;
-      this.about.value = plan.why === 'swing' ? '' : stakesOf(plan, score, server, ME).title;
+      this.about.value = plan.why === 'swing' ? '' : stakesOf(plan, score, server, this.names.me).title;
       this.shout.value = null;
       this.caption.value = '';
     });
@@ -151,7 +150,7 @@ export class Exhibition {
   private roll(from: number): void {
     const { director } = this;
     // The ring says which one is my own player, as it does when I play.
-    director.marks = { stand: null, going: null };
+    director.marks = this.names.me < 0 ? null : { stand: null, going: null };
     director.roll(this.film!, { from, speed: TEMPOS[settings.peek().tempo].speed, drama: true, linger: this.match.over ? LAST : LINGER, mine: true });
     // Every film starts running, also when I asked for a pause while it was still dark.
     this.rest(this.paused.peek());
@@ -162,12 +161,16 @@ export class Exhibition {
     const film = this.film!;
     const { score } = this.match;
     const { shout, line } = endingOf(film, this.names);
-    const good = film.over!.winner === 0;
+    const { me, names } = this.names;
+    const { winner } = film.over!;
+    // Whoever watches four others is for both pairs.
+    const good = me < 0 || winner === 0;
     const last = score.winner !== null;
+    const over = me < 0 ? `${names[2 * winner]} & ${names[2 * winner + 1]} win` : good ? 'Your match' : 'Their match';
     batch(() => {
       this.book();
-      this.shout.value = { text: last ? (good ? 'Your match' : 'Their match') : shout, good };
-      this.caption.value = `${line}.${film.next?.change ? ' You change ends.' : last ? ' The next match starts by itself.' : ''}`;
+      this.shout.value = { text: last ? over : shout, good };
+      this.caption.value = `${line}.${film.next?.change ? ` ${me < 0 ? 'They' : 'You'} change ends.` : last ? ' A rematch starts by itself.' : ''}`;
       this.phase.value = 'ending';
     });
     this.director.brief = momentsOf(film).length > 0;
@@ -305,51 +308,37 @@ export const exhibition = signal<Exhibition | null>(null);
 /** The level that was chosen here. Until then it is that of a friendly. */
 const chosen = signal<number | null>(null);
 export const shownLevel = (): number => chosen.value ?? friendlyLevel();
-let rivals: Rivals = RIVALS[0]!;
 let settles = 0;
 
 function open(): void {
   clearTimeout(settles);
   exhibition.peek()?.stop();
-  const { tactic, mate, changed } = pick.peek();
-  const setup = friendly(rivals, myTraits(), tactic, (Date.now() ^ (Math.random() * 0x7fffffff)) | 0, shownLevel(), changed, mateOf(mate), settings.peek().scoring);
-  const e = new Exhibition(setup, namesOf(setup, ME), theDirector(), () => {
-    // Somebody else has a turn.
-    const pairs = pairsFor(shownLevel());
-    rivals = rivalsOf(pairs[(pairs.indexOf(rivals.id) + 1) % pairs.length]!);
-    open();
-  });
+  const { setup, me } = simulated(shownLevel());
+  const e = new Exhibition(setup, namesOf(setup, me), theDirector(), open, me);
   exhibition.value = e;
-  e.start(() => castFor(setup, ME));
+  e.start(() => castFor(setup, me));
 }
 
-/** From the front page: straight on court. */
+/** The four that were chosen for a friendly, straight on court. */
 export function watchMatch(): void {
-  onlyWhoJoins();
-  rivals = rivalsOf(pick.peek().rivals);
-  // The pair from the match sheet when that was chosen there, and otherwise anybody who plays at this level.
-  if (!rivals.players.some((p) => p.known)) {
-    const pairs = pairsFor(shownLevel());
-    rivals = rivalsOf(pairs[Math.floor(Math.random() * pairs.length)]!);
-  }
+  chosen.value = null;
   batch(() => {
     open();
     screen.value = 'watch';
   });
 }
 
-/** Everybody plays at this level, in a new match. */
+/** The same match over again, with everybody who plays at any level at this one. */
 export function watchAt(level: number): void {
   chosen.value = level;
-  // Whoever comes from a group doesn't go along to another level: somebody from there takes over.
-  if (rivals.players.some((p) => p.known)) rivals = rivalsOf(pairsFor(level).find((id) => rivalsOf(id).players.some((p) => p.known)) ?? RIVALS[0]!.id);
   clearTimeout(settles);
   settles = window.setTimeout(open, SETTLES);
 }
 
+/** Back to where the four were chosen. */
 export function leaveExhibition(): void {
   clearTimeout(settles);
   exhibition.peek()?.stop();
   exhibition.value = null;
-  goHome();
+  goSheet();
 }

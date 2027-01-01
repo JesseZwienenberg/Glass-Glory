@@ -14,6 +14,9 @@ import { withStats, type StatsByHand } from './byHand.ts';
 export const GROUPS = ['pros', 'own', 'random'] as const;
 export type Group = (typeof GROUPS)[number];
 
+/** Somebody to play with, and how many matches it has been. */
+export interface Mate { id: string; times: number }
+
 export interface Known {
   /** Never changes, and is never used for somebody else. Everything that is drawn follows from it. */
   id: string;
@@ -36,6 +39,8 @@ export interface Known {
   rank?: number;
   /** The id of who they play with. */
   partner?: string;
+  /** Who they have played matches with, and how many: whoever comes first here is suggested when they are chosen for a friendly. Without it that is `partner`. */
+  mates?: readonly Mate[];
   club?: string;
   /** One short sentence for the match sheet. */
   line?: string;
