@@ -3,7 +3,7 @@
  * Whoever serves keeps the one that they picked up. A ball that has left the court is left where it is. Like the walk between two points this is worked
  * out from the film, so every camera sees the same. Only looks: the engine knows nothing of it.
  */
-import { ballAt, place, type Film } from '../match/film.ts';
+import { ballAt, ballOn, place, type Film } from '../match/film.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight } from '../sim/court.ts';
 import type { Spot } from '../sim/movement.ts';
 import { clear } from './gate.ts';
@@ -17,8 +17,10 @@ export interface Errand {
   film: Film;
   since: number;
   ball: P2;
-  /** From when on it lies still, and they have had the time to turn to it. */
+  /** From when on it lies still there, or rolls so slowly that they can stop it, and they have had the time to turn to it. */
   rests: number;
+  /** How fast it still rolls then, in m/s. */
+  rolls: number;
   /** How they pick it up, and where they stand for it. */
   pickup: Pickup;
   stand: P2;
@@ -94,62 +96,100 @@ const WAITS = { step: 0.1, most: 0.8 } as const;
 /** Metres that count for the way back in of somebody who is outside. */
 const OUTSIDE = 4;
 
-/** So near to where it stops a ball is slow enough to be picked up, in metres. */
-const SLOW = 0.05;
-/** Nobody waits longer than this for a ball that still bounces around, in seconds after the point. */
-const PATIENCE = 3.4;
+/** So fast a ball can still roll when somebody stops it with a hand, a racket or a foot, in m/s, and slower than this it lies still. */
+const STOPS = 2.2;
+const STILL = 0.1;
+/** Nobody sees it when a ball that rolls no faster than this stops a moment too early, or against a shoe. */
+export const SLOWLY = 0.3;
+/** How far somebody is turned away at least from the way that a ball goes when they stop it, in radians. */
+const BESIDE = 1.4;
+/** Higher than this the middle of a ball is not on the floor, in metres. */
+const LOW = 0.07;
+/** Nobody waits longer than this for a ball that still bounces or rolls around, in seconds after the point, and every so many seconds they look where it is. */
+const PATIENCE = 4.2;
+const LOOKS = 0.1;
 
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 
-/** Where the ball of a point that is over comes to rest, or null when that is not on the court, or takes too long. */
-export function liesAt(film: Film): (P2 & { from: number }) | null {
+/** Where the ball of a point that is over is at a moment, when it is on the floor of the court, and how fast it rolls there. */
+interface Rolls extends P2 { from: number; rolls: number; /** Which way it goes, in the scene. */ yaw: number }
+/** All of those, from the end of the point until it lies still. */
+function rollsOf(film: Film): Rolls[] {
   const { over } = film;
   const s = film.strokes.at(-1);
-  if (!over || !s) return null;
+  if (!over || !s) return [];
   // A ball can bounce back onto the court from what stands around it. What it meets after the point can still change with the camera, and by then they are on their way.
   const { then } = s.path;
-  if (then && s.at + then.t > over.at) return null;
-  const { keys } = then ?? s.path;
-  const end = keys.length - 4;
-  const [x, y] = [keys[end + 1]!, keys[end + 2]!];
-  if (Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_LENGTH) return null;
-  let i = end;
-  while (i > 0 && Math.hypot(keys[i - 3]! - x, keys[i - 2]! - y) < SLOW && keys[i - 1]! < 0.05) i -= 4;
-  const from = Math.max(over.at, s.at + keys[i]!);
-  return from - over.at < PATIENCE ? { x, z: -y, from } : null;
+  const late = then && s.at + then.t > over.at;
+  const path = late ? { ...s.path, then: null } : s.path;
+  const { keys } = path.then ?? path;
+  const end = Math.min(keys[keys.length - 4]!, late ? then.t : Infinity);
+  const out: Rolls[] = [];
+  const at = (t: number): [number, number, number, number] => [...ballOn(path, t)];
+  for (let t = over.at - s.at; t < end + LOOKS; t += LOOKS) {
+    const [, x, y, z] = at(t);
+    const [, x1, y1, z1] = at(t + LOOKS / 2);
+    if (Math.max(z, z1, at(t + LOOKS)[3]) > LOW || Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_LENGTH) continue;
+    const rolls = Math.hypot(x1 - x, y1 - y) / (LOOKS / 2);
+    out.push({ x, z: -y, from: s.at + t, rolls, yaw: Math.atan2(x1 - x, y - y1) });
+    if (rolls < STILL) break;
+  }
+  return out;
+}
+
+/** Where the ball of a point that is over comes to rest, or null when that is not on the court. */
+export function liesAt(film: Film): Rolls | null {
+  const last = rollsOf(film).at(-1);
+  return last && last.rolls < STILL ? last : null;
 }
 
 /**
- * Who goes for it, or null when nobody does. `from` says where somebody is when they set off, how they are turned then, and when the server has a hand free. Nobody goes around the net for it:
- * it is picked up by one of the two on whose side it lies.
+ * Who goes for it, or null when nobody does. `from` says where somebody is when they set off, how they are turned then, and when the server has a hand free, and `walks` how many seconds
+ * they need for so many metres. Nobody goes around the net for it: it is picked up by one of the two on whose side it is. They don't wait until it lies still, but go to where they can
+ * stop it.
  */
-export function errandOf(film: Film, from: (seat: number) => P2 & { at: number; yaw: number }): Errand | null {
+export function errandOf(film: Film, from: (seat: number) => P2 & { at: number; yaw: number }, walks: (metres: number) => number): Errand | null {
   const { next, over } = film;
-  const ball = next && liesAt(film);
-  if (!ball) return null;
-  const pair = facing(0) * -ball.z > 0 ? [2, 3] : [0, 1];
-  const far = (seat: number): number => {
-    const { x, y, out } = place(film, seat, over!.at + 0.6, spot);
+  if (!next || !over) return null;
+  const starts = new Map<number, ReturnType<typeof from>>();
+  const startOf = (seat: number): ReturnType<typeof from> => starts.get(seat) ?? starts.set(seat, from(seat)).get(seat)!;
+  const far = (seat: number, ball: P2): number => {
+    const { x, y, out } = place(film, seat, over.at + 0.6, spot);
     return Math.hypot(x - ball.x, -y - ball.z) + (out ? OUTSIDE : 0);
   };
-  const seat = far(pair[0]!) <= far(pair[1]!) ? pair[0]! : pair[1]!;
-  const start = from(seat);
-  const way = Math.hypot(ball.x - start.x, ball.z - start.z);
-  const yaw = way > 0.15 ? Math.atan2(ball.x - start.x, ball.z - start.z) : ball.z > 0 ? Math.PI : 0;
+  /** Who goes to a ball that is there, which way they turn for it, and when they are ready for it. */
+  const goesTo = (ball: Rolls): { seat: number; yaw: number; turned: number; there: number } => {
+    const [a, b] = facing(0) * -ball.z > 0 ? [2, 3] as const : [0, 1] as const;
+    const seat = far(a, ball) <= far(b, ball) ? a : b;
+    const start = startOf(seat);
+    const way = Math.hypot(ball.x - start.x, ball.z - start.z);
+    const to = way > 0.15 ? Math.atan2(ball.x - start.x, ball.z - start.z) : ball.z > 0 ? Math.PI : 0;
+    // One that rolls away from them they stop from beside its way, or it would go through their feet.
+    const off = wrap(to - ball.yaw);
+    const yaw = ball.rolls > SLOWLY && Math.abs(off) < BESIDE ? wrap(ball.yaw + (off < 0 ? -BESIDE : BESIDE)) : to;
+    // Whoever has only a step to go still has to turn around for it.
+    return { seat, yaw, turned: start.at + Math.abs(wrap(yaw - start.yaw)) / TURNS + SWAYS, there: start.at + walks(Math.max(0, way - LIES.hand.ahead)) + TOUCHES.foot };
+  };
+  const ball = rollsOf(film).find((b) => {
+    if (b.rolls < STILL) return true;
+    if (b.rolls > STOPS) return false;
+    const { turned, there } = goesTo(b);
+    return Math.max(turned, there) <= b.from;
+  });
+  if (!ball || ball.from - over.at > PATIENCE) return null;
+  const { seat, yaw, turned } = goesTo(ball);
   const left = film.left[seat]!;
   const pickup = { ...wayFor(film.levels?.[seat] ?? 8, ball, [lot(ball, 1), lot(ball, 2)]), yaw, left };
   const { ahead, aside } = LIES[pickup.way];
   const side = left ? -aside : aside;
   const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
   const stand = clear({ x: ball.x - side * cos - ahead * sin, z: ball.z + side * sin - ahead * cos }, false, Math.sign(ball.z));
-  // Whoever has only a step to go still has to turn around for it.
-  const turned = start.at + Math.abs(wrap(yaw - start.yaw)) / TURNS + SWAYS;
   const { server, places } = next;
   const gives = seat !== server && !next.change;
   const [dx, dz] = [places[server]!.x - stand.x, -places[server]!.y - stand.z];
   return {
-    seat, film, since: 0, ball: { x: ball.x, z: ball.z }, rests: Math.max(ball.from, turned), pickup, stand, turn: gives ? Math.abs(wrap(Math.atan2(dx, dz) - yaw)) / TURNS : 0,
-    gives: gives ? { to: server, how: Math.hypot(dx, dz) > FAR ? 'send' : 'toss', soonest: from(server).at + 0.4 } : null,
+    seat, film, since: 0, ball: { x: ball.x, z: ball.z }, rests: Math.max(ball.from, turned), rolls: ball.rolls, pickup, stand, turn: gives ? Math.abs(wrap(Math.atan2(dx, dz) - yaw)) / TURNS : 0,
+    gives: gives ? { to: server, how: Math.hypot(dx, dz) > FAR ? 'send' : 'toss', soonest: startOf(server).at + 0.4 } : null,
   };
 }
 
@@ -251,8 +291,9 @@ export const lies = (b: Bring, t: number): P3 => {
   const lift = t > b.touches && liftOf(b);
   return lift ? rises(lift, t) : onFloor(b, t);
 };
+/** Whoever fetches it stops it there. */
 const onFloor = (b: Bring, t: number): P3 => {
-  const [, x, y, z] = ballAt(b.film, t + b.since);
+  const [, x, y, z] = ballAt(b.film, Math.min(t, b.rests) + b.since);
   return toScene(x, y, z);
 };
 /** How racket and foot take it up, or null for somebody who does it by hand. */
