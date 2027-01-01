@@ -73,8 +73,8 @@ function heightOver(r: Rally, c: Choice): number {
 /** And my hardest kick. */
 export const overNetOf = (r: Rally, contact: ContactKind): number => (!r.ctx.physics.homes || mostBar(r, contact) < 1 ? 0 : heightOver(r, homeShot(r, contact, 1)));
 
-/** How a smash stands ready that can win the point at once: `over` is how high over the net one that flies home goes over whoever runs in, in metres, and `flat` a flat one, which is there a lot sooner, `out` how hard one over the side goes and `far` from where they stand waiting for that one as well. */
-export const FINISH = { sure: 0.5, over: 3.3, flat: 2.6, out: 0.75, far: 7 };
+/** How a smash stands ready that can win the point at once: `over` is how high over the net one that flies home goes over whoever runs in, in metres, `out` how hard one over the side goes and `far` from where they stand waiting for that one as well. */
+export const FINISH = { sure: 0.5, over: 3.3, out: 0.75, far: 7 };
 /** My usual flat one. */
 function flatShot(r: Rally, contact: ContactKind, power: number): Choice {
   const [tx, ty] = smashTarget(r, contact, FLAT);
@@ -90,7 +90,7 @@ export function punishes(r: Rally, contact: ContactKind): Choice | null {
   if (far > FINISH.far) return null;
   if (fliesFlat(r, contact) && flies(r, flatShot(r, contact, FINISH.sure))) {
     const flat = flatShot(r, contact, 1);
-    if (perfectFlight(r, flat).leftT < Infinity || heightOver(r, flat) > FINISH.flat) return flat;
+    if (perfectFlight(r, flat).leftT < Infinity || heightOver(r, flat) >= FINISH.over) return flat;
   }
   const home = comesHome(r, contact, FINISH.sure);
   if (runs === 0 ? home : overNetOf(r, contact) >= FINISH.over) return homeShot(r, contact, 1);
@@ -98,8 +98,8 @@ export function punishes(r: Rally, contact: ContactKind): Choice | null {
   return home ? flatShot(r, contact, 1) : null;
 }
 
-/** What `smashSays` wants to know about where a smash ends up: it `does` come home, it goes `out` over the side, or it `could` come home when it is hit hard. */
-type Ends = 'does' | 'out' | 'could' | null;
+/** What `smashSays` wants to know about where a smash ends up: it `does` come home, it does but so `low` that whoever runs in can reach it, it goes `out` over the side, or it `could` come home when it is hit hard. */
+type Ends = 'does' | 'low' | 'out' | 'could' | null;
 /** Whether it comes home or leaves over the side. */
 function flies(r: Rally, c: Choice): boolean {
   const { backT, leftT } = perfectFlight(r, c);
@@ -107,7 +107,8 @@ function flies(r: Rally, c: Choice): boolean {
 }
 export function homeOf(r: Rally, c: Choice): Ends {
   const { backT, leftT } = perfectFlight(r, c);
-  return backT < Infinity ? 'does' : (c.shot === 'kick' || r.ctx.physics.drives) && leftT < Infinity ? 'out' : comesHome(r, c.contact) ? 'could' : null;
+  if (backT < Infinity) return runnersOf(r).length && heightOver(r, c) < FINISH.over ? 'low' : 'does';
+  return (c.shot === 'kick' || r.ctx.physics.drives) && leftT < Infinity ? 'out' : comesHome(r, c.contact) ? 'could' : null;
 }
 
 /**
@@ -147,11 +148,12 @@ export const spunBy = (r: Rally, contact: ContactKind): boolean => r.contacts[co
 
 /** What the smash is with this much topspin, in a few words. `climb` is what the ball does with it, see `climbOf`, and `home` and `boast` as for `smashSays`. */
 export const smashNote = (bar: number, climb: number, home: Ends = null, boast = false): string =>
-  home === 'does' ? 'Hard enough to come back to your side' : bar < 0.12 ? 'Flat, to finish the point' : bar <= TURNS ? 'Between flat and a kick' : boast ? 'A kick, with the spin of their boast on top' : climb < SIDE.from ? 'A kick: better players jump it over the side' : 'A kick: it jumps for the side fence';
+  home === 'does' ? 'Hard enough to come back to your side' : home === 'low' ? 'It comes back to your side, but low' : bar < 0.12 ? 'Flat, to finish the point' : bar <= TURNS ? 'Between flat and a kick' : boast ? 'A kick, with the spin of their boast on top' : climb < SIDE.from ? 'A kick: better players jump it over the side' : 'A kick: it jumps for the side fence';
 
 /** What this place on the bar does, in one line. `most` is how far it goes for this ball, `home` where this one ends up, see `homeOf`, and `boast` whether it has the spin of one, see `spunBy`. */
 export function smashSays(bar: number, most: number, climb: number, home: Ends = null, boast = false): string {
   if (most < 1 && bar >= most - 0.01) return 'No time for a kick: you have to be under a ball that drops.';
+  if (home === 'low') return 'Hit well, it flies home, but low: whoever runs in can reach it.';
   if (boast) return boastSays(bar, home);
   if (home === 'does') return 'Hit well, it flies home: off their glass and back over the net.';
   if (home === 'out') return 'Hit well, it jumps out: off their glass and over the side fence.';
