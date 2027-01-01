@@ -190,9 +190,13 @@ export const Rules = {
   Everywhere: 77,
   /** Whoever is known for standing still sees a ball coming sooner and gets further without a step, because that is how somebody who hardly runs is as good as the others. See `PLANTED`. */
   Planted: 80,
+  /** A víbora across the court goes to another spot every time: see `VARIED`. */
+  Varied: 81,
+  /** Whoever runs out of the court after a ball runs harder than anywhere on it: see `OUT_THERE` in `movement.ts`. */
+  Sprints: 82,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Planted;
+export const NOW: Rules = Rules.Sprints;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

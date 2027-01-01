@@ -235,7 +235,11 @@ export function shoot(film: Film, r: Rally, ch: Choice, freeze: number | null = 
 }
 
 /** Who goes to wait at the net, and who covers the rest, once an opponent runs out of the court for the last ball: see `Rally.later`. */
-export const waits = (r: Rally): Turn[] => r.later.flatMap((b, seat) => [...(b ? [b] : []), ...r.onward[seat]!].map((then) => ({ seat, body: copyBody(then) })));
+export const waits = (r: Rally): Turn[] => r.later.flatMap((b, seat) => {
+  const on = r.onward[seat]!;
+  // Whoever goes up before that, because the others let the ball go by, doesn't do it any more: see `Rally.bodyOf`.
+  return [...(b && !(on[0] && on[0].since <= b.since) ? [b] : []), ...on].map((then) => ({ seat, body: copyBody(then) }));
+});
 
 /** What a player would have done after `at` no longer counts. */
 const forget = (s: Stroke, seat: number, at: number): Turn[] => (s.turns = s.turns.filter((q) => q.seat !== seat || q.body.since <= at));

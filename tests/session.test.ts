@@ -261,7 +261,8 @@ describe('running along', () => {
           news = -9;
         }
         waited = waits && s.film!.strokes.length > 0;
-        if (waits) {
+        // Once everybody can see that the point is over there is nothing to call any more.
+        if (waits && s.moment().kind !== 'done') {
           expect(s.call(t, 'swap')).toBe(true);
           expect(s.agreed.waits).toBe(true);
           expect(s.agreed.crossed).toBe(crossed);
@@ -450,8 +451,8 @@ describe('running along', () => {
       }
     }
     expect(balls).toBeGreaterThan(20);
-    // In twenty-four matches the fastest frames of all are 8 to 9.6 m/s: a sprint that catches up.
-    expect(fastest).toBeLessThan(9.8);
+    // In twenty-four matches the fastest frames of all are 8.7 to 9.8 m/s: a sprint through the gate that catches up, where they are faster since `Rules.Sprints` (9.3 before). The picture makes one even run of it (`dash.ts`).
+    expect(fastest).toBeLessThan(10.3);
   });
 
   test('a call holds until the next one or the end of the point', () => {
