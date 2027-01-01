@@ -196,8 +196,12 @@ function stride(p: Step & { at: number }, t: number, w: Way, mate: Step): void {
   const goes = w.halt && p.at > w.halt.at ? w.halt.pace(t) : w.pace;
   const free = tight ? Math.min(goes, POST.pace) : goes;
   const pace = last || halts ? Math.min(free, Math.sqrt(2 * (halts ? HALTS : w.halt ? ARRIVES : STOPS) * left), left * 4) : free;
-  let vx = left > 1e-4 ? ((to.x - p.x) / left) * pace : 0;
-  let vz = left > 1e-4 ? ((to.z - p.z) / left) * pace : 0;
+  // Whoever ran into the opening after the ball comes back in the way they came: straight to their place is through the fence.
+  const strays = !tight && Math.abs(p.x) > FENCE[0] && Math.abs(p.z) < OPENING && Math.abs(to.x) < FENCE[0] && Math.abs(to.z) > OPENING;
+  const aim = strays ? { x: Math.sign(p.x) * (FENCE[0] - 0.15), z: clamp(p.z, 0.1 - OPENING, OPENING - 0.1) } : to;
+  const far = strays ? Math.hypot(aim.x - p.x, aim.z - p.z) : left;
+  let vx = far > 1e-4 ? ((aim.x - p.x) / far) * pace : 0;
+  let vz = far > 1e-4 ? ((aim.z - p.z) / far) * pace : 0;
   const dx = p.x - mate.x;
   const dz = p.z - mate.z;
   const off = Math.max(0.05, Math.hypot(dx, dz));
@@ -212,7 +216,9 @@ function stride(p: Step & { at: number }, t: number, w: Way, mate: Step): void {
   }
   const by = Math.hypot(vx - p.vx, vz - p.vz);
   const speed = Math.hypot(p.vx, p.vz);
-  const most = (speed > goes + 0.2 || (halts && speed > pace) ? BRAKES : Math.max(w.halt ? SETS_OFF : STARTS, tight ? POST.turns * smooth((speed - 0.7) / 0.7) : 0)) * TICK;
+  // At this pace they would only turn around in the opening beside the net, or outside it.
+  const runsOut = !tight && p.vx * p.x > 0 && Math.abs(to.x) < FENCE[0] && Math.abs(p.x) + p.vx ** 2 / (2 * STARTS) > FENCE[0];
+  const most = (speed > goes + 0.2 || runsOut || (halts && speed > pace) ? BRAKES : Math.max(w.halt ? SETS_OFF : STARTS, tight ? POST.turns * smooth((speed - 0.7) / 0.7) : 0)) * TICK;
   const k = by > most ? most / by : 1;
   p.vx += (vx - p.vx) * k;
   p.vz += (vz - p.vz) * k;

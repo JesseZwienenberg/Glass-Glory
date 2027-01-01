@@ -198,8 +198,11 @@ describe('on the screen', () => {
         if (!then) continue;
         turned++;
         // Every other time I am the one who waits, and on my way there I change my mind.
-        if (turned % 2) steer(film, r, near, then.since + 0.3, 0, then.ty);
-        else steer(film, r, near, then.since - 0.1, 0, 3 * Math.sign(then.ty));
+        const late = turned % 2 === 1;
+        const when = then.since + (late ? 0.3 : -0.1);
+        // The others have hit it by then, so there is nothing to steer any more.
+        if (r.contacts.every((c) => !c.ok || c.t < when)) continue;
+        steer(film, r, near, when, 0, late ? then.ty : 3 * Math.sign(then.ty));
         expect(r.later[near]).toBeNull();
         const until = r.contacts.find((c) => c.ok)!.t;
         for (let seat = 0; seat < 4; seat++) {
