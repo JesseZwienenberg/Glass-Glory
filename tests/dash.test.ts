@@ -73,7 +73,7 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
   const troupe = new Troupe();
   troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
   const films: Film[] = [];
-  const left = { smash: 36, change: 14 };
+  const left = { smash: 64, change: 14 };
   for (let seed = 21; left.smash + left.change > 0; seed++) {
     const m = new Match(setupFor(seed, 0));
     while (!m.over && left.smash + left.change > 0) {

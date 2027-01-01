@@ -86,6 +86,8 @@ describe('a smash of a level 0', () => {
   test('is run after as soon as it is hit when nobody had gone in before it', () => {
     expect(late(best).length).toBeGreaterThan(8);
     expect(median(late(best).map((s) => Math.min(...s.off)))).toBeLessThan(1);
+    // And one of them always goes.
+    for (const s of late(best)) expect(Math.min(...s.off)).toBeLessThan(Infinity);
     // They waited until it had been to the glass, and for some time after that.
     expect(median(late(before).map((s) => Math.min(...s.off)))).toBeGreaterThan(1.5);
   });
@@ -103,7 +105,8 @@ describe('a smash of a level 0', () => {
 });
 
 test('weaker players take longer to see what a smash does', () => {
-  const four = late(smashes(3, 1600));
+  // Since `Rules.Rushes` they hardly ever both stay back.
+  const four = late(smashes(3, 1600, Rules.Fakes));
   expect(four.length).toBeGreaterThan(5);
   expect(median(four.map((s) => Math.min(...s.off)))).toBeGreaterThan(median(late(best).map((s) => Math.min(...s.off))));
 });

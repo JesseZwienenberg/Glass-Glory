@@ -551,7 +551,8 @@ function looksOut(f: Figure, p: Puppet, a: Cue): void {
         return b ? [V(...local({ x: b.x - me.x + by.x, y: b.y, z: b.z - me.z + by.z }))] : [];
       });
       const hit = a.swings.reduce((least, s) => (s.t > a.t && s.from === undefined ? Math.min(least, s.t - a.t - u) : least), 9);
-      if (balls.length > 1) aways.add(n, givesWay(parts, balls, f.dims.s, hit), seen);
+      const [from, to] = [past(u - LOOKS.every / 2), past(u + LOOKS.every / 2)];
+      if (balls.length > 1) aways.add(n, givesWay(parts, balls, f.dims.s, hit, !!from && !!to && to.z < from.z), seen);
     });
   }
   aways.goOn(a.t, p.dt, LOOKS.every);
