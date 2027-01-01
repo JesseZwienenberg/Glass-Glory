@@ -165,7 +165,7 @@ const SURE = { leaps: 0.5, sooner: 0.6 };
  * How often somebody dives for a ball that is too far for a long step, as a share of those balls: `plain` for anybody at level 0, and with `tired` legs or as somebody of level 8 (`green`) that share of it less. Whoever has flair, whoever runs for
  * everything (`Legs.eager`) and everybody on a point that matters does it that much more often, and somebody who hardly runs (`Manner.rooted`) hardly ever.
  */
-const DARING = { plain: 0.32, showy: 0.25, eager: 0.25, big: 0.35, tired: 0.5, green: 0.6, rooted: 0.8 };
+const DARING = { plain: 0.25, showy: 0.25, eager: 0.25, big: 0.35, tired: 0.5, green: 0.6, rooted: 0.8 };
 const daresTo = (legs: Seat['legs'], p: SimPlayer, fatigue: number, pressure: number, m: Manner | null): number =>
   (DARING.plain + DARING.showy * legs.showy + DARING.eager * Math.max(0, legs.eager) + DARING.big * pressure) *
   (1 - DARING.tired * fatigue) * (1 - DARING.green * Math.max(0, Math.min(1, greenOf(p.attributes)))) * (1 - DARING.rooted * (m?.rooted ?? 0));

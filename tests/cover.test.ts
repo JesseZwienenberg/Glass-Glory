@@ -52,7 +52,8 @@ function count(rating: number, rules: Rules, points: number): Count {
       const [was, now, then] = [h[j - 1]!, h[j]!, h[j + 1]!];
       const mate = partnerOf(now.hitter);
       const side = Math.sign(was.bodies[mate]!.x - was.bodies[now.hitter]!.x);
-      if (now.contact.x * side < 1 || teamOf(then.hitter) === teamOf(now.hitter)) continue;
+      // Nor whoever throws themselves at one: that is there only because nobody could reach it.
+      if (now.contact.dive > 0 || now.contact.x * side < 1 || teamOf(then.hitter) === teamOf(now.hitter)) continue;
       n.over++;
       if ([now.hitter, mate].every((i) => then.bodies[i]!.x * side > 0.3)) n.open++;
     }
