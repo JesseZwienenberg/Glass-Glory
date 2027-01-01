@@ -1027,6 +1027,10 @@ One line each: what was chosen, and why.
 - **They take about half a second to turn around afterwards** (a quarter of a second at first, which looked as if somebody spun them around): a guess, because there is no film to measure it on. Their own next ball came after 1.7 seconds at the earliest in 75 of these shots, so there is time for it.
 - **With the face to the net the racket comes from behind the thigh on its own side**: from the front it can't swing forward through the legs. That is how it is played.
 - **Who gets to which ball and what it does is the same**: only `src/view` changed.
+- **Under the leg is a whole movement as well** (Jesse, the same day: "the volleys between the legs look strange, like the racket goes through the leg"): it was the last one made of a few poses, and its racket went straight through the lifted thigh. Kept as a trick and built again, not taken out, because Jesse asked to fix it.
+- **A skirt is simulated, and not only shorter** (Jesse: "the ball just goes straight through their skirt and the racket as well"): a shorter one on the same two thighs still hung between wide legs. Cloth that hangs on the waist goes up with them by itself, and it also looks right in a dive, a sprint and a deep ball.
+- **The shirt is tucked into a skirt**: over it, patches of shirt came through the skirt whenever that moved by itself, and many players on the tour wear it like that.
+- **A ball makes a skirt swing back out of its way**: a front tweener can go up so steeply that it went through the hem in 1 of 6 of them, and a real skirt would give way too.
 
 ## The groups of players (31 December)
 

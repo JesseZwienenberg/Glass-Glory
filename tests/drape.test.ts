@@ -9,6 +9,7 @@ import { bodies, EYE } from '../src/view/bodies.ts';
 import { drapes } from '../src/view/drape.ts';
 import { B, buildFigure, type Figure, type Look } from '../src/view/figure.ts';
 import { Troupe } from '../src/view/troupe.ts';
+import { freeAt } from '../src/view/skirt.ts';
 import { setupFor, stepOn } from './helpers.ts';
 import './on-disk.ts';
 
@@ -41,6 +42,10 @@ function worn(f: Figure): { corner: (i: number) => THREE.Vector3; shirt: number[
     const rest = new THREE.Vector3().fromBufferAttribute(pos, i);
     const p = skin(i, rest, 1);
     const [first, ...much] = [at.array[4 * i]!, at.getY(i), at.getZ(i), at.getW(i)] as [number, number, number, number];
+    /** A skirt is cloth of its own. */
+    const free = first === 3 && drape.skirt !== null && drape.twirl.x > 0;
+    if (free) p.lerp(drape.skirt!.place(rest.x, rest.y, rest.z, drape.hips, now), freeAt(rest.y, drape.skirt!.cut));
+    if (free) return onLegs(p, 0.016);
     if (!Math.max(...much) || first > 4) return p;
     const own = first + much.indexOf(Math.max(...much));
     const { from, along } = drape.ends.round[own]!;
@@ -57,7 +62,11 @@ function worn(f: Figure): { corner: (i: number) => THREE.Vector3; shirt: number[
     if (own === 0) swung.addScaledVector(out, 0.3 * Math.max(0, -swung.y));
     swung.addScaledVector(out, -Math.min(0, swung.dot(out)));
     p.add(swung);
-    if (own === 0 || drape.ends.skirt) for (const s of [0, 2]) {
+    return own === 0 ? onLegs(p, 0.01) : p;
+  };
+  /** What lies on a thigh goes up with it. */
+  const onLegs = (p: THREE.Vector3, over: number): THREE.Vector3 => {
+    for (const s of [0, 2]) {
       const [hip, knee] = [drape.thighs[s]!, drape.thighs[s + 1]!];
       const a = new THREE.Vector3(hip.x, hip.y, hip.z);
       const thigh = new THREE.Vector3(knee.x, knee.y, knee.z).sub(a);
@@ -65,7 +74,7 @@ function worn(f: Figure): { corner: (i: number) => THREE.Vector3; shirt: number[
       const down = off.dot(thigh) / thigh.lengthSq();
       off.addScaledVector(thigh, -down);
       const far = off.length();
-      p.addScaledVector(off, (THREE.MathUtils.smoothstep(down, 0.1, 0.35) * Math.max(0, hip.w + (knee.w - hip.w) * down + (own === 0 ? 0.01 : 0) - far)) / far);
+      p.addScaledVector(off, (THREE.MathUtils.smoothstep(down, 0.1, 0.35) * Math.max(0, hip.w + (knee.w - hip.w) * down + over - far)) / far);
     }
     return p;
   };
@@ -128,14 +137,14 @@ describe('what hangs loose', () => {
 
   test('the graphics card knows about it', () => {
     // The names of the places in the program of three.js where it is put in.
-    for (const cloth of [true, false]) {
+    for (const [cloth, skirt] of [[true, false], [false, false], [true, true]] as const) {
       const m = new THREE.MeshStandardMaterial();
-      drapes(m, buildFigure(who('m01')).drape, cloth);
+      drapes(m, buildFigure(who(skirt ? 'w04' : 'm01', { skirt })).drape, cloth);
       const s = { vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: '', uniforms: {} } as unknown as THREE.WebGLProgramParametersWithUniforms;
       m.onBeforeCompile(s, null as never);
-      expect(s.vertexShader).toContain('transformed += swung;');
+      expect(s.vertexShader).toContain('transformed += worn - skin_ + swung;');
       expect(s.vertexShader).toContain('swung = drape.y');
-      expect(Object.keys(s.uniforms)).toEqual(['uSwing', 'uTwirl', ...(cloth ? ['uInside', 'uAlong', 'uThighs'] : [])]);
+      expect(Object.keys(s.uniforms)).toEqual(['uSwing', 'uTwirl', ...(cloth ? ['uInside', 'uAlong', 'uThighs'] : []), ...(skirt ? ['uSkirt', 'uCut'] : [])]);
     }
   });
 });
@@ -172,8 +181,7 @@ describe('while they play', () => {
           drape.swing.slice(0, 5).forEach((v, i) => {
             expect(Math.hypot(v.x, v.z)).toBeLessThan(i === 0 ? 0.051 : i < 3 ? 0.031 : 0.051);
             expect(v.y).toBeLessThan(0.02);
-            // Only a skirt hangs down from thighs that are lifted.
-            expect(v.y).toBeGreaterThan(i > 2 && drape.ends.skirt ? -0.2 : -0.02);
+            expect(v.y).toBeGreaterThan(-0.02);
           });
           most = Math.max(most, Math.hypot(drape.swing[0]!.x, drape.swing[0]!.z));
           expect(Math.abs(drape.twirl.z)).toBeLessThan(0.31);
