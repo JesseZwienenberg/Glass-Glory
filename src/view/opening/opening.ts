@@ -161,6 +161,8 @@ export class Opening {
   }
 
   private film(take: Take, dt: number): void {
+    // On the court, unless the take says otherwise: everybody has to be there in its first picture already.
+    this.now = this.stage.scene;
     switch (take.sight) {
       case 'sign': return this.filmSign(take);
       case 'place': return this.filmPlace(take);
