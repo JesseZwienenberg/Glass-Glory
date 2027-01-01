@@ -53,6 +53,18 @@ describe('looks in words', () => {
     for (let i = 0; i < 40; i++) for (const looks of ['Curly hair', 'Short hair', 'Bald']) expect(faceInfo(of({ looks }, false, `own-${i}`).body!.face)).not.toMatchObject({ id: expect.stringMatching(/m1[789]/) });
   });
 
+  test('give a tattoo all around the neck', () => {
+    for (const looks of ['Guy, full neck tattoo', 'Tattoos all around the neck', 'Whole neck covered with tattoos, short beard', 'Guy, entire neck full of tattoos']) expect(of({ looks }).body, looks).toMatchObject({ tattoo: 'whole neck' });
+    expect(of({ looks: 'Full beard and a neck tattoo' }).body).toMatchObject({ tattoo: 'neck' });
+  });
+
+  test('give a compression sleeve, also among the other things', () => {
+    for (const looks of ['Guy, compression sleeve', 'Woman with a sleeve on the playing arm', 'Tall, black arm sleeve, white hair']) expect(of({ looks }).body, looks).toMatchObject({ sleeve: '#15171c' });
+    expect(of({ looks: 'Black hair, white sleeve' }).body).toMatchObject({ sleeve: '#eef0f3' });
+    expect(of({ other: 'Wears a dark blue compression sleeve' }).body).toMatchObject({ sleeve: '#1a2440' });
+    for (const looks of ['Guy, tattoo sleeve', 'Guy, full sleeve tattoo', 'Long sleeve shirt', 'Plays without a sleeve', 'Woman, sleeveless shirt']) expect(of({ looks }).body ?? {}, looks).not.toHaveProperty('sleeve');
+  });
+
   test('give glasses, and a tattoo in the neck', () => {
     expect(of({ looks: 'Woman, glasses' }).body).toMatchObject({ glasses: 'clear' });
     expect(of({ looks: 'Tall guy, wears sports glasses, neck tattoo' }).body).toMatchObject({ glasses: 'sport', tattoo: 'neck' });

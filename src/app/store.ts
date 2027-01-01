@@ -21,6 +21,9 @@ const waiting = new Map<string, Entry>();
 let line: Promise<unknown> = Promise.resolve();
 let asked = false;
 
+/** No progress is lost when these are not kept, and they say so themselves. Another page may always replace them. */
+const EXTRAS: ReadonlySet<string> = new Set(['song']);
+
 /** True when the last write failed, for example in a private window or on a full phone. */
 export const unsaved = signal(false);
 
@@ -108,7 +111,7 @@ function write(key: string, entry: Entry, always: boolean): Promise<Kept> {
       };
       return () => kept;
     });
-    unsaved.value = !result.ok;
+    if (!EXTRAS.has(key)) unsaved.value = !result.ok;
     if (!result.ok) return 'refused';
     if (waiting.get(key) === entry) waiting.delete(key);
     if (!result.value) return 'elsewhere';
@@ -130,7 +133,7 @@ export function put(key: string, data: unknown): Promise<Kept> {
     if (typeof navigator !== 'undefined') void navigator.storage?.persist?.().catch(() => false);
   }
   const entry: Entry = { version: newestVersion(key), at: Date.now(), id: Math.random().toString(36).slice(2), data: structuredClone(data) };
-  return write(key, entry, key === 'settings');
+  return write(key, entry, key === 'settings' || EXTRAS.has(key));
 }
 
 /** What was stored, without bringing it up to date. Looking does not make it ours: see `claim`. */

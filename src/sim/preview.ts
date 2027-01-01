@@ -5,7 +5,7 @@ import { Rules } from './craft.ts';
 import { waitFor } from './formation.ts';
 import { brake, timeToReach, type Body } from './movement.ts';
 import { BALL_RADIUS, End, Ev, Flight, free, freeFlight, losesPoint, simulate, type Launch, type OwnGlass, type Physics, type ServeBox } from './physics.ts';
-import { advance, awaited, followDelay, readDelay, readiness, recoverDelay, strainOf, type Choice, type Rally } from './rally.ts';
+import { advance, awaited, followDelay, leavesNow, readDelay, readiness, recoverDelay, runsOn, strainOf, type Choice, type Rally } from './rally.ts';
 import { Rng } from './rng.ts';
 import { SHOT_SPECS, comesUp, flightTime, floatOf, intoNet, isLob, newStroke, paceOf, perturb, raised, solveLaunch, spreadFactor, spreadOf, startX, strays, strokeAt, type Spread } from './shots.ts';
 import { keptOf } from './weak.ts';
@@ -317,6 +317,8 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
     else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team], r.ctx.seats[i]!.sense);
     else b.delay = readDelay(r.ctx, i, b, h, awaited(r.ctx, c, b, read), surprise) * waitFor(r.ctx, i, isLob(SHOT_SPECS[ch.shot]));
     if (teamOf(i) !== team && r.ctx.rules >= Rules.Brake) brake(b);
+    if (teamOf(i) !== team && leavesNow(r.ctx.rules, b)) [b.delay, b.on] = [0, true];
+    else if (teamOf(i) !== team && runsOn(r.ctx.rules, b)) b.on = true;
   });
   return bodies;
 }

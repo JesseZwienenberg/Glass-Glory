@@ -452,8 +452,8 @@ describe('running along', () => {
       }
     }
     expect(balls).toBeGreaterThan(20);
-    // In twenty-four matches the fastest frames of all are 8.7 to 9.8 m/s: a sprint through the gate that catches up, where they are faster since `Rules.Sprints` (9.3 before). The picture makes one even run of it (`dash.ts`).
-    expect(fastest).toBeLessThan(10.3);
+    // In twenty-four matches the fastest frames of all are 8.7 to 9.8 m/s: a sprint through the gate that catches up, where they are faster since `Rules.Sprints` (9.3 before). Since `Rules.Ventures` other points are played here, and one in thirteen matches has 10.9 for a tenth of a second. The picture makes one even run of it (`dash.ts`): 7.1 there.
+    expect(fastest).toBeLessThan(11.3);
   });
 
   test('a call holds until the next one or the end of the point', () => {

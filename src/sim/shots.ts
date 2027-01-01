@@ -1767,12 +1767,12 @@ export const flewBack = (c: Pick<Contact, 'kind'>): boolean => c.kind === Kind.L
 
 /**
  * Where a ball from here has to come down to go out over the side that is nearest: as close behind the net as it can, and that much to the side
- * that it is at the fence when it is at its highest.
+ * that it is at the fence when it is at its highest. `way` is -1 for the other side.
  */
-export function tapAim(c: Place & Pick<Contact, 'z'>): [number, number] {
-  const side = c.x < 0 ? -1 : 1;
+export function tapAim(c: Place & Pick<Contact, 'z'>, way: 1 | -1 = 1): [number, number] {
+  const side = c.x < 0 ? -way : way;
   const depth = (Math.abs(c.y) * LEAP.net) / Math.max(0.2, c.z - LEAP.net);
-  return [c.x + side * ASIDE * (HALF_WIDTH - Math.abs(c.x)), theirs(c) * Math.max(TAP.least, Math.min(TAP.most, depth))];
+  return [c.x + side * ASIDE * (HALF_WIDTH - side * c.x), theirs(c) * Math.max(TAP.least, Math.min(TAP.most, depth))];
 }
 const ASIDE = 0.27;
 /** Metres from the net at which a tap comes down at the least and at the most. */

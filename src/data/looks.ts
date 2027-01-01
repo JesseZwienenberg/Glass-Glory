@@ -93,6 +93,16 @@ export const LOOKS: readonly LookPart[] = [
     options: [
       { id: 'none', name: 'None', body: { tattoo: undefined } },
       { id: 'neck', name: 'In the neck', body: { tattoo: 'neck' } },
+      { id: 'whole', name: 'Whole neck', body: { tattoo: 'whole neck' } },
+    ],
+  },
+  {
+    // On the arm with the racket.
+    key: 'sleeve', label: 'Arm sleeve',
+    options: [
+      { id: 'none', name: 'None', body: { sleeve: undefined } },
+      { id: 'black', name: 'Black', body: { sleeve: '#15171c' } },
+      { id: 'white', name: 'White', body: { sleeve: '#eef0f3' } },
     ],
   },
   {

@@ -495,6 +495,10 @@ One line each: what was chosen, and why.
 - **It needs a metre of room to the back glass**: nearer the racket, a hand or a foot went through the glass. A boast is there for those balls, and that one belongs close to the glass.
 - **A boast from a smash at the feet stays possible, but half of them fail** (28 December): Jesse asked for the chance to boast for whoever has been passed, and also that even good players are not accurate on a really hard ball. 92 in 100 came back at level 0. A limit on the speed took the chance away and gave the smash nine points in ten, so it pays for the speed instead, like any other hard ball.
 - **A tap out that they get back is not shown again, and one that stays in the court is called "Tapped down!"**: the replay said "Tapped out!" for every one of them, also when the point was lost after it. One that was on its way out but was hit back before the fence counts as got back (1 in 6 at level 0).
+- **One of the pair that smashed runs out before the tap, and the other one covers** (Jesse, 1 January: "one of the players of Team A can choose to preemptively walk outside of the court to try and still play back the tap out"): whoever is at the gate first, and only when that is in time. Going later is what they did already, and that is never in time for a good tap.
+- **Whoever taps it may go to the other side for that**: without it three out of four taps came back at level 0, and a tap out that nobody can reach is what makes it worth jumping for. Now it is a guess for both, and 45 in 100 come back.
+- **The runner doesn't know where the tap goes before it is hit**: they run to one place outside, 3 m from the fence and 5 m from the net, and from there to the ball. Waiting further away or closer by made hardly any difference, and setting off sooner did.
+- **My own player always goes, and the warning comes after the first tap to that side**: like at the net when they run out, it is my player's good sense, and "swap", "up" and "back" still change it. The line "has run out for this one already" stands in the list when I am the one who taps.
 - **The net keeps the feet on their own half in every stroke, not only in these**: it is one line where a step is planned, and a step of the body in the take can always go too far this close to the net.
 - **"Watch again" is a button and never comes by itself** (Jesse, 28 December: "watch the replay of any point if you think something cool happened"): replays of ordinary points made the match slow before, so only a tap costs time. It stays until the next serve, because you often only think of it when everybody walks back.
 - **It shows the last five strokes first, and "From the serve" the rest**: what was cool is nearly always at the end, and a rally of twenty strokes takes half a minute. Something rare earlier in the point is always in it.
@@ -1083,6 +1087,14 @@ One line each: what was chosen, and why.
 - **It stays dark until everybody has their face and hair**: those are pictures that take a moment to come, and somebody bald is worse than a second of nothing.
 - **In a low window the title goes on one line**: with a career and a running friendly there is no room for two.
 
+## Learning from real rallies (1 January)
+
+- **Only numbers come from the video** that Jesse gave (the best points of 2026, filmed for television): where people stand, how they stand and when they hit. No picture of it is in the repository or the game, because it is somebody else's.
+- **The same camera and the same reader of bodies for the game as for the video**: a body at the far end comes out 17 cm too short that way, in both. Comparing the video with the bones of the game would have made every professional a dwarf.
+- **The recordings stay, and the way of waiting goes on top** (`RALLIES`): nobody in a free collection of movements plays at the net of a padel court, and lean, width and height were all that was different.
+- **As much as they do by level**: a beginner who stands like a professional would look wrong, and it was professionals who were measured.
+- **How often somebody misses doesn't come from this video**: it has only the best rallies, and Jesse wants more spectacular ones than on television anyway (one miss in 15 rallies is fine where television has one in 5).
+
 ## The Spanish umpire and the commentator (1 January)
 
 - **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.
@@ -1253,3 +1265,6 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **On my screen a flat one within 3 metres only stands ready when it comes home above 3.3 metres**, as with a kick (`FINISH.over`). It was 2.6 in the first version. Those between 2.6 and 3.3 win 61 to 87 points in 100 at levels 0 to 2, and the kick that stands there now 95 to 100.
 - **The screen says when a smash comes home low** ("It flies home, but low: whoever runs in can reach it"), from that same height down and only when somebody runs in. "Hit well, it flies home" stood there for every one that gets over the net: at level 0 a full one that comes home below 3 metres wins about 30 in 100 when somebody runs in, one above 3.3 metres 96, and one that nobody runs in for 80.
 - **The computer players keep the weights they had.** Trained again on the new glass (`npm run train`, `npm run train:overheads`), they win 50.3 points in 100 at level 0 and 50.4 at level 3 against those of now (±0.2, 117,000 points): too little to measure everything that hangs on those weights again.
+- **A tattoo around the whole neck is one piece of flowers and leaves with dark between them** (Jesse, 1 January: "so his entire neck is covered"): from the other side of the court it has to read as covered, and loose drawings don't.
+- **A tattoo is only around the whole neck when that was said**: "neck tattoo" stays the small ones on both sides.
+- **The compression sleeve is black when nobody says a colour**, and so are those of Tapia and Augsburger: a black one is sold with Tapia's name on it. It ends above the elbow, like the ones players wear against injuries. It is only a look.
