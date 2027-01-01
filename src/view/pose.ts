@@ -191,7 +191,7 @@ const AFTER = 0.5;
 const JUMPED = 1;
 /** How far the tip of a racket is from the hand, in times the way to its middle, and metres that it stays away from the net before that. */
 const TIP = 1.75;
-const NET_ROOM = 0.08;
+const NET_ROOM = 0.11;
 type Ease = (q: number) => number;
 /** From one pose to the next: into the ball the hand speeds up and the racket whips through after it, then both run out. The hand first, then the racket. */
 interface Pace { usual: Ease; hit: readonly [Ease, Ease]; out: readonly [Ease, Ease]; round?: number }
@@ -926,7 +926,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const along = ([x, y, z]: N3): N3 => [x * c + z * s, y, z * c - x * s];
     Object.assign(key, { r: along(key.r), l: along(key.l), d: along(key.d) });
   }
-  if (Math.abs(p.shoulders) > 1e-3) Object.assign(key, coiled(key, key.twist + p.shoulders * hand * (1 - slump), D, p.left));
+  // On the ball they are exactly where the stroke has them.
+  const holdsBack = p.shoulders * hand * (1 - slump) * a.swings.reduce((least, s) => Math.min(least, smooth(Math.abs(t - s.t) / 0.1)), 1);
+  if (Math.abs(holdsBack) > 1e-3) Object.assign(key, coiled(key, key.twist + holdsBack, D, p.left));
   const eyes = key.twist + clamp(wrap(looks - key.twist), -NECK, NECK);
   // A ball that comes by: they stretch, lean and jump for it, and fall just short.
   const grab = p.stretch * (1 - inSwing) * (1 - slump);

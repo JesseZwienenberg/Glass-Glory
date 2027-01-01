@@ -1,0 +1,93 @@
+/** What you only see from close by: wrists, hands around the handle, feet, and where somebody outside the court looks. */
+import * as THREE from 'three';
+import { expect, test } from 'vitest';
+import { bodyOf, dress } from '../src/data/cast.ts';
+import { ballAt, type Film } from '../src/match/film.ts';
+import { HALF_WIDTH } from '../src/sim/court.ts';
+import { B } from '../src/view/figure.ts';
+import { Troupe } from '../src/view/troupe.ts';
+import { films } from './helpers.ts';
+import './on-disk.ts';
+
+const DEG = 180 / Math.PI;
+/** Plays a film and looks at every player in every picture, from half a second after the first stroke. */
+function watch(troupe: Troupe, film: Film, from: number, until: number, look: (t: number, seat: number, at: (b: number) => THREE.Vector3, axis: (b: number, i: number) => THREE.Vector3) => void): void {
+  for (let t = Math.max(0, from - 1.5); t < until; t += 1 / 60) {
+    const [, x, y, z] = ballAt(film, t);
+    troupe.update(film, t, 1 / 60, { x, y: z, z: -y });
+    if (t < from) continue;
+    troupe.actors.forEach((a, seat) => {
+      const bone = (b: number): THREE.Matrix4 => a.figure.bones[b]!.matrixWorld;
+      look(t, seat, (b) => new THREE.Vector3().setFromMatrixPosition(bone(b)), (b, i) => new THREE.Vector3().setFromMatrixColumn(bone(b), i).normalize());
+    });
+  }
+}
+const cast = (left: [boolean, boolean, boolean, boolean]): Troupe => {
+  const troupe = new Troupe();
+  troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), left, () => ({ group: new THREE.Group(), leave() {} }));
+  return troupe;
+};
+const LEFT = [false, true, false, true] as const;
+
+test('a racket stays in the same place in the hand, no wrist bends too far, and no foot goes through the other', () => {
+  const troupe = cast([...LEFT]);
+  let [pictures, held, bent, most, feet, points] = [0, 0, 0, 0, 0, 0];
+  for (const film of films(0)) {
+    if (film.strokes.length < 6) continue;
+    if (++points > 12) break;
+    watch(troupe, film, film.strokes[0]!.at + 0.3, film.strokes.at(-1)!.at + 0.3, (t, seat, at, axis) => {
+      pictures++;
+      const side = LEFT[seat] ? 'L' : 'R';
+      const hand = axis(B[`hand${side}`], 1).negate();
+      const grip = hand.angleTo(axis(B.racket, 1)) * DEG;
+      if (grip < 45 || grip > 75) held++;
+      // On the ball the racket is where the stroke wants it.
+      if (film.strokes.every((s) => s.hitter !== seat || Math.abs(s.at - t) > 0.1)) {
+        const wrist = hand.angleTo(at(B[`hand${side}`]).sub(at(B[`foreA${side}`]))) * DEG;
+        most = Math.max(most, wrist);
+        if (wrist > 62) bent++;
+      }
+      const between = (u: number, v: number): number => at(B.footL).lerp(at(B.toeL), u).distanceTo(at(B.footR).lerp(at(B.toeR), v));
+      if (Math.min(...[0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => between(u, v)))) < 0.06) feet++;
+    });
+  }
+  expect(pictures).toBeGreaterThan(20000);
+  // It was wrong in a quarter of the pictures, with wrists that bent 150 degrees.
+  expect(held / pictures).toBeLessThan(0.001);
+  expect(most).toBeLessThan(74);
+  expect(bent / pictures).toBeLessThan(0.003);
+  // It was 1.1%.
+  expect(feet / pictures).toBeLessThan(0.008);
+});
+
+test('whoever plays a ball from outside the court has it in front of them and looks at it', () => {
+  const troupe = cast([...LEFT]);
+  const out: string[] = [];
+  const pushes: number[] = [];
+  let [hits, seen, n, faced] = [0, 0, 0, 0];
+  for (const film of films(0)) {
+    const s = film.strokes.find((q) => Math.abs(ballAt(film, q.at)[1]) > HALF_WIDTH + 0.5);
+    if (!s) continue;
+    if (++hits > 20) break;
+    let best = 9;
+    const went: THREE.Vector3[] = [];
+    watch(troupe, film, s.at - 0.6, s.at + 0.02, (t, seat, at, axis) => {
+      if (seat !== s.hitter) return;
+      const [, x, y, z] = ballAt(film, t);
+      const ball = new THREE.Vector3(x, z, -y);
+      n++;
+      went.push(at(B.pelvis).setY(0));
+      if (axis(B.head, 2).angleTo(ball.clone().sub(at(B.head))) * DEG < 60) seen++;
+      if (axis(B.pelvis, 2).setY(0).angleTo(ball.clone().sub(at(B.pelvis)).setY(0)) * DEG < 90) faced++;
+      if (Math.abs(t - s.at) < 0.02) best = axis(B.pelvis, 2).setY(0).normalize().dot(ball.sub(at(B.pelvis)).setY(0));
+    });
+    for (let i = 2; i < went.length; i++) pushes.push(went[i]!.clone().sub(went[i - 1]!).sub(went[i - 1]!.clone().sub(went[i - 2]!)).length() * 3600);
+    if (best < 0) out.push(`${s.shot} ${best.toFixed(2)}`);
+  }
+  expect(hits).toBeGreaterThan(20);
+  expect(out).toEqual([]);
+  expect(seen / n).toBeGreaterThan(0.95);
+  expect(faced / n).toBeGreaterThan(0.95);
+  // And nothing pushes the body aside on the way: it was 62 metres per second squared, now and then 240.
+  expect(Math.max(...pushes)).toBeLessThan(50);
+});
