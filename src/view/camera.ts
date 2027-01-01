@@ -8,6 +8,8 @@ import { clamp, smooth } from './space.ts';
 export const FAR = 160;
 
 export interface Shot { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
+/** One that was fitted to a piece of court, and the share of the width that this takes. */
+export interface Fitted extends Shot { across: number }
 /** `x` metres to either side of the middle, unless one of the sides has a place of its own. */
 interface Box { x: number; left?: number; right?: number; z0: number; z1: number; top?: number }
 /** Parts of the screen that are covered, as a share of its height or width. */
@@ -42,7 +44,7 @@ function extentOf(cam: THREE.PerspectiveCamera, places: readonly THREE.Vector3[]
 }
 
 /** Finds the camera that fits a piece of court into the free part of the screen, seen a little from the side. */
-function fit(aspect: number, elevation: number, fov: number, box: Box, free: Free, turn = 0): Shot & { wide: boolean } {
+function fit(aspect: number, elevation: number, fov: number, box: Box, free: Free, turn = 0): Fitted & { wide: boolean } {
   const cam = new THREE.PerspectiveCamera(fov, aspect, 0.1, 500);
   const e = rad(elevation);
   const steep = elevation > 80;
@@ -76,7 +78,7 @@ function fit(aspect: number, elevation: number, fov: number, box: Box, free: Fre
     look.addScaledVector(right, now.x * half * aspect * 0.6);
   }
   const m = place();
-  return { pos: cam.position.clone(), look: look.clone(), fov, wide: m.w / (1 - 2 * free.side) >= ((m.hi - m.lo) / (top - bottom)) * 0.98 };
+  return { pos: cam.position.clone(), look: look.clone(), fov, across: m.w, wide: m.w / (1 - 2 * free.side) >= ((m.hi - m.lo) / (top - bottom)) * 0.98 };
 }
 
 /**
@@ -86,7 +88,7 @@ function fit(aspect: number, elevation: number, fov: number, box: Box, free: Fre
 export const TV = { high: 8, back: 27 };
 
 /** The camera of a broadcast stays where it is: it only turns, tilts and zooms until a piece of court fits into the free part of the screen. */
-function zoom(aspect: number, box: Box, free: Free, turn: number): Shot {
+function zoom(aspect: number, box: Box, free: Free, turn: number): Fitted {
   const cam = new THREE.PerspectiveCamera(30, aspect, 0.1, 500);
   const around = rad(turn * AROUND);
   cam.position.set(Math.sin(around) * TV.back, TV.high, Math.cos(around) * TV.back);
@@ -97,6 +99,7 @@ function zoom(aspect: number, box: Box, free: Free, turn: number): Shot {
   let half = Math.tan(rad(15));
   let yaw = around;
   let pitch = -Math.atan(TV.high / TV.back);
+  let across = 0;
   for (let i = 0; i < 40; i++) {
     cam.rotation.set(pitch, yaw, 0);
     cam.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(half));
@@ -104,26 +107,27 @@ function zoom(aspect: number, box: Box, free: Free, turn: number): Shot {
     cam.updateMatrixWorld();
     const m = extentOf(cam, corners);
     const need = Math.max(m.w / (1 - 2 * free.side), (m.hi - m.lo) / (top - bottom));
+    across = m.w;
     yaw -= m.x * half * aspect * 0.7;
     pitch += ((m.hi + m.lo) / 2 - (top + bottom) / 2) * half * 0.7;
     half *= 1 + (need - 1) * 0.7;
   }
   const look = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).multiplyScalar(TV.back).add(cam.position);
-  return { pos: cam.position.clone(), look, fov: 2 * THREE.MathUtils.radToDeg(Math.atan(half)) };
+  return { pos: cam.position.clone(), look, fov: 2 * THREE.MathUtils.radToDeg(Math.atan(half)), across };
 }
 
 /** The camera of a broadcast: while I play, while I only watch, and while time stands still. */
 export interface Broadcast {
-  live: Shot;
-  watch: Shot;
-  decide: Shot;
+  live: Fitted;
+  watch: Fitted;
+  decide: Fitted;
 }
 
 export interface Shots {
-  live: Shot;
-  decide: Shot;
-  top: Shot;
-  flat: Shot;
+  live: Fitted;
+  decide: Fitted;
+  top: Fitted;
+  flat: Fitted;
 }
 
 export interface Rig {
@@ -140,13 +144,21 @@ export interface Rig {
   /** The lowest and the highest place that the interface leaves free while I aim, from -1 to 1. */
   low: number;
   high: number;
+  /** Pixels that the picture has to move to the right while I aim, so that nothing of the court is behind the interface. `across`: see `Fitted`. Without it: as far as the middle of what is free. */
+  aside: (across?: number) => number;
 }
+
+/** A wide window: `column` pixels on the left are a menu, and while I aim the interface takes `left` of them. */
+export interface Wide { column: number; left: number }
 
 /** While the rally runs a thumb rests at the bottom of the screen, as a share of its height. Nobody should have to run underneath it. */
 const THUMB = 0.3;
 
 /** How much of a metre the camera gives up on one side for every metre it goes along on the other, while the rally runs. */
 const LETS_GO = 0.55;
+
+/** Pixels between the court and the interface beside it. */
+const EDGE = 16;
 
 /** From steep to low: a short, wide screen gets a lower camera, so the court still fills it. */
 const STEEP = 54;
@@ -156,31 +168,37 @@ function widest(aspect: number, box: Box, free: Free): number {
   for (let e = STEEP; ; e -= 2) if (e <= LOW || fit(aspect, e, 38, box, free).wide) return e;
 }
 
-/** `head` and `foot` are the pixels the interface needs during a decision. */
-export function rigFor(w: number, h: number, head: number, foot: number): Rig {
+/** `head` and `foot` are the pixels the interface needs during a decision, and `wide` is for a wide window. */
+export function rigFor(w: number, h: number, head: number, foot: number, wide: Wide | null = null): Rig {
   const aspect = w / h;
+  const left = Math.max(wide?.left ?? 0, wide?.column ?? 0);
+  // The picture moves aside by half of what is taken, so either side gives up as much.
+  const menu = (wide?.column ?? 0) / 2 / w;
+  const panel = left / 2 / w;
+  // Who plays with a mouse has no thumb on the court.
+  const thumb = wide ? 0.06 : THUMB;
   const free = { top: (head + 16) / h, bottom: (foot + 6) / h };
   const whole = { x: 5.15, z0: -10, z1: 9.9, top: 1.8 };
-  const side = { ...free, side: 0.025 };
+  const side = { ...free, side: 0.025 + panel };
   const e = widest(aspect, whole, side);
   const flat = { x: 5.2, z0: -10, z1: 10 };
   // While the rally runs the camera goes along to that side, and lets go of part of the other one.
   const wider = (box: Box, out: number, lets = 0): Box => ({ ...box, left: -box.x + out * (out < 0 ? 1 : lets), right: box.x + out * (out > 0 ? 1 : lets) });
   const make = (turn: number, out: number): Shots => ({
-    live: fit(aspect, 42, 38, wider({ x: 4.6, z0: -10, z1: 8.6, top: 2.5 }, out, LETS_GO), { top: 0.12, bottom: THUMB, side: 0 }, turn),
+    live: fit(aspect, 42, 38, wider({ x: 4.6, z0: -10, z1: wide ? 9.8 : 8.6, top: 2.5 }, out, LETS_GO), { top: wide ? 0.07 : 0.12, bottom: thumb, side: menu }, turn),
     // From the side the court needs more room: its corners may just touch the edge.
-    decide: fit(aspect, e, 38, wider(whole, out), { ...side, side: side.side * (1 - 2 * Math.abs(turn)) }, turn),
-    top: fit(aspect, 89.4, 14, wider(flat, out), { ...free, side: 0.03 }, turn),
+    decide: fit(aspect, e, 38, wider(whole, out), { ...side, side: 0.025 * (1 - 2 * Math.abs(turn)) + panel }, turn),
+    top: fit(aspect, 89.4, 14, wider(flat, out), { ...free, side: 0.03 + panel }, turn),
     // On a small phone the score takes more of it, and at their glass they would stand behind that.
-    flat: fit(aspect, 89.4, 14, wider(flat, out, LETS_GO), { top: Math.max(0.12, (head + 6) / h), bottom: THUMB - 0.05, side: 0.03 }, turn),
+    flat: fit(aspect, 89.4, 14, wider(flat, out, LETS_GO), { top: Math.max(wide ? 0 : 0.12, (head + 6) / h), bottom: wide ? 0.04 : THUMB - 0.05, side: 0.03 + menu }, turn),
   });
   let last = { turn: 0, out: 0, shots: make(0, 0) };
   const all = { x: 5.05, z0: -10, z1: 10, top: 3 };
   const broadcast = (turn: number, out: number): Broadcast => ({
-    live: zoom(aspect, wider({ ...all, z1: 9.5 }, out, LETS_GO), { top: 0.08, bottom: THUMB, side: 0.01 }, turn),
+    live: zoom(aspect, wider({ ...all, z1: 9.5 }, out, LETS_GO), { top: 0.08, bottom: thumb, side: 0.01 + menu }, turn),
     // Nobody has a thumb on the court, so this is the picture as it is on television.
-    watch: zoom(aspect, wider(all, out, LETS_GO), { top: 0.09, bottom: 0.11, side: 0.015 }, turn),
-    decide: zoom(aspect, wider({ ...all, top: 1.8 }, out), { ...side, side: 0.015 }, turn),
+    watch: zoom(aspect, wider(all, out, LETS_GO), { top: 0.09, bottom: wide ? 0.07 : 0.11, side: 0.015 + menu }, turn),
+    decide: zoom(aspect, wider({ ...all, top: 1.8 }, out), { ...side, side: 0.015 + panel }, turn),
   });
   // Only for who uses it.
   let onTv: { turn: number; out: number; shots: Broadcast } | null = null;
@@ -193,10 +211,11 @@ export function rigFor(w: number, h: number, head: number, foot: number): Rig {
       if (!onTv || turn !== onTv.turn || out !== onTv.out) onTv = { turn, out, shots: broadcast(turn, out) };
       return onTv.shots;
     },
-    aspect,
+    aspect: (w - left) / h,
     middle: free.bottom - free.top,
     low: 2 * free.bottom - 1,
     high: 1 - 2 * free.top,
+    aside: (across) => clamp(across === undefined ? left : left + EDGE - (w * (1 - across)) / 2, 0, left / 2),
   };
 }
 
