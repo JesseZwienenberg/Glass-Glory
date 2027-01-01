@@ -134,6 +134,8 @@ export interface Physics {
   clips: boolean;
   /** A fast ball that clips it keeps most of its pace and hardly hops up, see `TAPE.fast`. */
   skips: boolean;
+  /** The spin that a boast gets from the glass helps whoever smashes it with topspin, see `LENT` in `shots.ts`. False for points from before that: then a kick after a boast was like any other. */
+  lends: boolean;
   windX: number;
   windY: number;
 }
@@ -185,6 +187,7 @@ export function physicsOf(c: Conditions): Physics {
     lands: true,
     clips: true,
     skips: true,
+    lends: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -262,6 +265,8 @@ export interface Launch {
   wx: number;
   wy: number;
   wz: number;
+  /** How much of its topspin the ball had already before it was hit, in rad/s: see `LENT` in `shots.ts`. Nothing for nearly every ball. */
+  lent?: number;
 }
 
 /** A full ball path, sampled at a fixed step. Reused to avoid garbage in rollouts. */
@@ -389,6 +394,8 @@ export class Flight {
   skips = false;
   /** It was hit from outside the court, in a point with `Physics.guards`. */
   guarded = false;
+  /** It came off the hitter's own back glass, in a point with `Physics.lends`. */
+  boasted = false;
 }
 
 /** What the glass gives a ball that climbs it, in m/s, when it would give any other ball `plain`. */
@@ -430,6 +437,10 @@ export const KICK = {
   /** What is not hit hard enough: no faster and no higher than this. */
   stays: { back: 6.5, up: 4 },
   along: 1.4,
+  /**
+   * With the spin of a boast on top of its own (`LENT` in `shots.ts`) it grips the glass more: for every `per` rad/s of that it has to go in `easier` m/s less hard to fly home or out, and it goes `up` m/s faster up the glass.
+   */
+  lent: { per: 110, easier: 1.5, up: 0.5 },
   /** A flat smash does none of this. It is one from this high and this fast (m/s) on, see `Flight.smashed`. */
   flat: { high: 2, fast: 17 },
 };
@@ -449,20 +460,20 @@ export interface OffGlass {
 const mix = (a: number, b: number, by: number): number => a + (b - a) * by;
 /** How much a kick goes out over the side rather than home, 0 to 1, when it gets to the glass `x` metres from the middle and goes outwards with `aside`. */
 const sideways = (x: number, aside: number): number => ramp(Math.abs(x), KICK.out.middle, KICK.out.corner) * ramp(aside, KICK.out.goes.from, KICK.out.goes.to);
-/** How hard enough a kick is that gets to the back glass with `into`, 0 to 1. `room` is for whoever only guesses at that: the metres per second that they can be off either way. */
-export function hardEnough(ph: Physics, into: number, aside: number, x: number, room = 0): number {
+/** How hard enough a kick is that gets to the back glass with `into`, 0 to 1. `room` is for whoever only guesses at that: the metres per second that they can be off either way. `lent` is the spin of a boast on it, see `KICK.lent`. */
+export function hardEnough(ph: Physics, into: number, aside: number, x: number, room = 0, lent = 0): number {
   const { home, out } = kickOf(ph);
   const side = sideways(x, aside);
-  const from = mix(home.from, out.from, side);
+  const from = mix(home.from, out.from, side) - (KICK.lent.easier * lent) / KICK.lent.per;
   return ramp(Math.abs(into), from - room, from + mix(home.over, out.over, side) + room);
 }
 /** What `KICK` makes of a ball that would come off the glass with `v`, for one that got there going outwards with `aside`, `x` metres from the middle, and that is `hard` enough. */
-export function kicked(ph: Physics, climber: number, hard: number, into: number, aside: number, x: number, v: OffGlass): void {
+export function kicked(ph: Physics, climber: number, hard: number, into: number, aside: number, x: number, v: OffGlass, lent = 0): void {
   const { home, out, stays, along } = kickOf(ph);
   const side = sideways(x, aside);
   const more = Math.max(0, Math.min(home.harder.most, Math.abs(into) - home.usual));
   v.back += climber * (mix(Math.min(v.back, stays.back), mix(home.back + home.harder.back * more, out.back + Math.max(-out.harder.less, Math.min(out.harder.more, out.harder.by * (Math.abs(into) - out.usual))), side), hard) - v.back);
-  v.up += climber * (mix(Math.min(v.up, stays.up), mix(home.up + home.harder.up * more, out.up, side), hard) - v.up);
+  v.up += climber * (mix(Math.min(v.up, stays.up), mix(home.up + home.harder.up * more, out.up, side) + (KICK.lent.up * lent) / KICK.lent.per, hard) - v.up);
   const most = Math.min(Math.abs(aside), along);
   if (Math.abs(v.along) < most) v.along += climber * hard * (Math.sign(aside) * Math.sign(x) * most - v.along);
 }
@@ -597,8 +608,9 @@ function clip(out: Flight, t: number, over: number, rng: Rng, skips: boolean): b
   for (let i = 3; i < 6; i++) B[i] = B[i]! * (1 - TAPE.spin * bite);
   flags.climber *= 1 - bite;
   flags.slicer *= 1 - bite;
+  flags.lent *= 1 - bite;
   // Whatever it was, it is no smash any more.
-  out.kick = out.smashed = false;
+  out.kick = out.smashed = out.boasted = false;
   out.clipT = t;
   out.clipX = P[0]!;
   out.clipZ = P[2]!;
@@ -613,7 +625,7 @@ function clip(out: Flight, t: number, over: number, rng: Rng, skips: boolean): b
 const Hit = { None: 0, Floor: 1, Side: 2, Back: 3, NetPlane: 4, Far: 5 } as const;
 
 /** Flags that only matter when the ball touches something. */
-const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0, climber: 0, slicer: 0, outside: false, calm: false, passes: false };
+const flags = { stage: 0, crossed: false, cord: false, returned: false, spin: 0, climber: 0, slicer: 0, lent: 0, outside: false, calm: false, passes: false };
 
 function mark(out: Flight, kind: EvKind, t: number, x: number, y: number, z: number): void {
   const i = out.events;
@@ -855,6 +867,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
     if (serve) return End.Fault;
     if (!ownSide) return End.Out;
     if (!onGlass) return End.OwnMesh;
+    out.boasted = ph.lends && !side;
   }
   const nx = side ? -Math.sign(x) : 0;
   const ny = side ? 0 : -Math.sign(y);
@@ -874,7 +887,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
       OFF.along = glassAlong(ph, B[0]!, climber);
       OFF.back = -(B[1]! + ny * glassOn(ph, speedIn, along, x)) * Math.sign(y);
       OFF.up = B[2]!;
-      if (ph.homes && climber > 0) kicked(ph, climber, hardEnough(ph, speedIn, aside, x), speedIn, aside, x, OFF);
+      if (ph.homes && climber > 0) kicked(ph, climber, hardEnough(ph, speedIn, aside, x, 0, flags.lent), speedIn, aside, x, OFF, flags.lent);
       B[0] = OFF.along;
       B[1] = ny * OFF.back;
       B[2] = OFF.up;
@@ -930,6 +943,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   const top = (wy * vx - wx * vy) / Math.sqrt(vx * vx + vy * vy);
   flags.climber = ph.climbs ? climberOf(top) : 0;
   flags.slicer = slicerOf(top);
+  flags.lent = l.lent ?? 0;
   out.events = 0;
   out.bounced = false;
   out.wireT = Infinity;
@@ -978,6 +992,7 @@ export function simulate(out: Flight, ph: Physics, team: number, l: Launch, rng:
   out.skips = ph.skips;
   out.clip = 0;
   out.guarded = ph.guards && flags.outside;
+  out.boasted = false;
   B[3] = wx;
   B[4] = wy;
   B[5] = wz;

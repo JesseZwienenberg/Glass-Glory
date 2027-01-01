@@ -391,6 +391,8 @@ export class Contact {
   stops = false;
   /** See `Flight.guarded`. */
   guarded = false;
+  /** Topspin that a boast already has for whoever kicks it back, in rad/s: see `LENT` in `shots.ts`. Nothing for any other ball. */
+  lent = 0;
   /** What makes this ball hard for this player; filled in by `gauge` in shots.ts. */
   trouble = 1;
   paceTrouble = 0;
@@ -485,6 +487,7 @@ export class Contact {
     this.braced = o.braced;
     this.stops = o.stops;
     this.guarded = o.guarded;
+    this.lent = o.lent;
     this.trouble = o.trouble;
     this.paceTrouble = o.paceTrouble;
     this.room = o.room;
@@ -944,6 +947,7 @@ export function findContacts(
     c.wx = f.wx[stage]!;
     c.wy = f.wy[stage]!;
     c.wz = f.wz[stage]!;
+    c.lent = f.boasted ? Math.max(0, c.wx * back) : 0;
     c.walls = stage > 1 ? stage - 1 : 0;
     c.served = fromStage > 0;
     c.smashed = f.smashed;

@@ -9,7 +9,6 @@ import { Rng, hash } from './rng.ts';
 import { rhythmOf } from './signature.ts';
 import {
   SHOT_SPECS,
-  dropsFrom,
   flightTime,
   gauge,
   isLob,
@@ -23,7 +22,7 @@ import {
   spreadFactor,
   spreadOf,
   strays,
-  strokeOf,
+  strokeAt,
   type Spread,
   type Stroke,
   WORN,
@@ -665,7 +664,7 @@ export class Rally {
     // 2. The stroke, with the error this player makes on this ball.
     const strokeSeed = hash(this.seed, this.strokes, 1);
     rng.reseed(strokeSeed);
-    strokeOf(seat.skills, ch, stroke, dropsFrom(c));
+    strokeAt(seat.skills, ch, c, stroke);
     // One draw for both: a soft ball that comes up goes long as well.
     const luck = c.rise > 0 || c.pressed > 0 ? rng.gauss() : 0;
     const ty = ch.ty + dir * strays(c, stroke, luck);

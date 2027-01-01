@@ -180,9 +180,11 @@ export const Rules = {
   Stays: 72,
   /** A pair that is at the net only leaves it for a reason: a short lob or a high ball of their own, a smash from close by, or a ball that gets behind them. Not behind a good lob any more: see `HOLDS`. */
   Holds: 73,
+  /** A ball that comes off somebody's own back glass already turns the way that a kick smash turns it, so a kick after a boast has a lot more topspin: see `LENT`. */
+  Lent: 74,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Holds;
+export const NOW: Rules = Rules.Lent;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
