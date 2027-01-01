@@ -31,8 +31,8 @@ describe('the decision screen', () => {
     for (const { r } of moments(match)) {
       for (const w of waysOf(r)) {
         if (w.kind === Kind.Serve) continue;
-        // A ball that has passed me leaves the boast and nothing else, and one above my head for which I have no time to get ready the smash.
-        const only = w.kind === Kind.Behind || (w.kind === Kind.Overhead && w.shots[0] === 'smash');
+        // A ball that has passed me leaves the boast and nothing else, one above my head for which I have no time to get ready the smash, and a smash that I stop in front of the glass the block.
+        const only = w.kind === Kind.Behind || (w.kind === Kind.Overhead && w.shots[0] === 'smash') || (w.kind === Kind.Volley && w.contact.stops);
         expect(w.shots.length).toBeGreaterThanOrEqual(only ? 1 : 2);
         expect(w.shots.length).toBeLessThanOrEqual(6);
         ways++;
