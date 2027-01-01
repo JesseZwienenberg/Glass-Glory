@@ -30,6 +30,8 @@ let murmur: GainNode;
 /** The loudspeakers of the hall. */
 let tower: GainNode;
 let music: Music;
+/** Past the hall: it brings its own. */
+let front: GainNode;
 const on = { sound: true, crowd: true, music: true };
 let frozen = false;
 let playing = false;
@@ -81,6 +83,8 @@ function setUp(): AudioContext {
   murmur.gain.value = 0;
   murmur.connect(stand);
   music = new Music(c, half);
+  front = c.createGain();
+  front.connect(half);
   prepare();
   settle(0.1);
   return c;
@@ -107,6 +111,15 @@ export function setSound(sound: boolean, crowdOn: boolean, musicOn: boolean): vo
 }
 
 const ready = (): boolean => ctx !== null && ctx.state === 'running' && on.sound;
+
+/** The clip before a match brings its own music, so the piano of the menu is quiet. */
+export function solo(yes: boolean): void {
+  alone = yes;
+  settle(0.4);
+}
+let alone = false;
+/** Where that music comes out. Null while there is no music. */
+export const pit = (): { ctx: AudioContext; to: AudioNode } | null => (ready() && on.music ? { ctx: ctx!, to: front } : null);
 
 /** Where the recorded voices come out: the umpire in the hall, the commentator as on television. Null while there is no sound. */
 export const booth = (): { ctx: AudioContext; umpire: AudioNode; commentator: AudioNode } | null => (ready() ? { ctx: ctx!, umpire: tower, commentator: stand } : null);
@@ -276,7 +289,7 @@ function settle(time: number): void {
   murmur.gain.setTargetAtTime(LOUD.murmur * talk, ctx.currentTime, time);
   // Behind the front page the same rallies are only scenery.
   for (const g of [court, hits]) g.gain.setTargetAtTime(matchOn ? 1 : 0.22, ctx.currentTime, time);
-  music.set(on.music && !matchOn, matchOn ? 0.4 : 1.2);
+  music.set(on.music && !matchOn && !alone, matchOn || alone ? 0.4 : 1.2);
 }
 let matchOn = false;
 

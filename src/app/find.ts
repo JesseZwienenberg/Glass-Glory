@@ -15,14 +15,13 @@ const MOST = 60;
 /** The same letters without their accents, so that a phone keyboard finds everybody. */
 const plain = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-interface Entry { k: Known; name: string; find: string }
+interface Entry { k: Known; find: string }
 /** What there is to find of somebody in a group. Made once for a list, because it can be long and every letter asks for it. */
 const index = computed((): Readonly<Record<Group, readonly Entry[]>> => {
   const out: Record<Group, Entry[]> = { pros: [], own: [], random: [] };
   for (const k of takingPart.value.people) {
-    // By name in what is on the screen: a last name that isn't shown isn't found either.
-    const name = shownName({ id: k.id, name: nameIn(k) });
-    out[k.group].push({ k, name, find: plain(name) });
+    // By their whole name, also when only its first letter is shown: whoever types it knows it already.
+    out[k.group].push({ k, find: plain(`${k.first} ${k.last}`) });
   }
   return out;
 });
@@ -72,8 +71,8 @@ export interface Wanted {
 export function peopleIn(tab: Tab, { query = '', not, beside, level }: Wanted): { list: string[]; all: number } {
   const words = plain(query).split(/\s+/).filter(Boolean);
   const fits = (find: string): boolean => words.every((w) => find.includes(w));
-  /** A name that starts with what was typed comes before one that has it somewhere. */
-  const starts = (find: string): number => (words.length && !find.startsWith(words[0]!) ? 100 : 0);
+  /** A name that starts with what was typed comes first, then a last name that does, and then whoever has it somewhere. */
+  const starts = (find: string): number => (!words.length || find.startsWith(words[0]!) ? 0 : find.includes(` ${words[0]!}`) ? 200 : 400);
   if (tab === 'club') {
     const list = [{ id: YOU, name: 'You' }, ...CLUB].filter((p) => p.id !== not && fits(plain(p.name)));
     return { list: list.map((p) => p.id), all: list.length };

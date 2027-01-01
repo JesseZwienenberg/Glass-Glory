@@ -134,7 +134,7 @@
 .slip header { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0 16px; }
 .slip header h2 { min-width: 0; overflow-wrap: anywhere; font-size: 28px; font-weight: 800; line-height: 1; }
 .slip header .tool { flex: none; background: none; }
-.slip .inside { display: grid; gap: 12px; padding: 6px 16px calc(18px + var(--safe-bottom)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; }
+.slip .inside { display: grid; grid-auto-rows: max-content; gap: 12px; padding: 6px 16px calc(18px + var(--safe-bottom)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; }
 .slip .inside > * { min-width: 0; }
 .slip .base { display: grid; gap: 8px; padding: 8px 12px calc(12px + var(--safe-bottom)); }
 
