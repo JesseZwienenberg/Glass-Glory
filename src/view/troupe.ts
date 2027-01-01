@@ -701,6 +701,8 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
   return { at, much, step: taker < 0 ? clamp(near - 0.8, 0, 0.7) * much : 0 };
 }
 
+/** Beside the court they stand on the other side of the ball than in the engine, facing it: how far that is at the most, in metres, and from how long before the hit they go there, in seconds. */
+const OUTSIDE = { most: 1.8, sets: 1 } as const;
 /** Where somebody stands on the floor. The engine keeps the body near the ball; the swing decides on which side of it. */
 function wanted(film: Film, seat: number, left: boolean, swings: readonly Near[], t: number): P2 {
   place(film, seat, t, spot);
@@ -709,14 +711,15 @@ function wanted(film: Film, seat: number, left: boolean, swings: readonly Near[]
     const u = t - s.t;
     // For a serve they are already in their place; for a second one they step back into it.
     // Nobody sets off for a ball that they don't get before they have seen where it goes.
-    const sets = s.from === undefined ? 0.6 : Math.min(0.6, s.t - s.from);
-    const w = s.serve && u < 0 ? (s.again ? smooth((u + AHEAD) / 0.7) : 1) : u < 0 ? smooth((u + sets) / (s.from === undefined ? 0.52 : sets)) : 1 - smooth(u / 0.7);
+    const beside = Math.abs(s.at.x) > HALF_WIDTH;
+    const sets = s.from === undefined ? (beside ? OUTSIDE.sets : 0.6) : Math.min(0.6, s.t - s.from);
+    const w = s.serve && u < 0 ? (s.again ? smooth((u + AHEAD) / 0.7) : 1) : u < 0 ? smooth((u + sets) / (s.from === undefined ? sets - 0.08 : sets)) : 1 - smooth(u / 0.7);
     if (w <= 0) continue;
     const to = stanceFor(seat, left, s, skillIn(film, seat));
     place(film, seat, s.t, spot);
     const dx = to.x - spot.x;
     const dz = to.z + spot.y;
-    const k = w * Math.min(1, 0.95 / Math.max(0.01, Math.hypot(dx, dz)));
+    const k = w * Math.min(1, (beside ? OUTSIDE.most : 0.95) / Math.max(0.01, Math.hypot(dx, dz)));
     p.x += dx * k;
     p.z += dz * k;
   }

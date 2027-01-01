@@ -904,6 +904,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const along = ([x, y, z]: N3): N3 => [x * c + z * s, y, z * c - x * s];
     Object.assign(key, { r: along(key.r), l: along(key.l), d: along(key.d) });
   }
+  if (Math.abs(p.shoulders) > 1e-3) Object.assign(key, coiled(key, key.twist + p.shoulders * hand * (1 - slump), D, p.left));
   const eyes = key.twist + clamp(wrap(looks - key.twist), -NECK, NECK);
   // A ball that comes by: they stretch, lean and jump for it, and fall just short.
   const grab = p.stretch * (1 - inSwing) * (1 - slump);
