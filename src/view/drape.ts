@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { LOOSE, STUFF } from './bodies.ts';
 import { B, type Joints } from './figure.ts';
+import type { P3 } from './space.ts';
 import { FREE, SKIRTED, Skirt, cutOf, shapeOf, type Cut, type Limb, type Paddle } from './skirt.ts';
 
 /** The places that hang loose. A corner goes along with at most three of them, one after the other. */
@@ -41,7 +42,8 @@ const OVER = 0.01;
 const OVER_SKIRT = 0.016;
 /** How thick a shin is at the knee and at the ankle, for a skirt that comes that far when somebody sits down low. */
 const SHIN = [0.055, 0.045] as const;
-/** And a fore arm: at the elbow, at the wrist, and how far the hand goes on from there. */
+/** Metres around the middle of a ball that a skirt makes room for, because its points are 8 cm from each other. And a fore arm: at the elbow, at the wrist, and how far the hand goes on from there. */
+const BALL = 0.085;
 const FORE = { thick: 0.045, thin: 0.035, hand: 0.07 } as const;
 /** How much wider a trunk is than deep, and how much further out a shirt stands for every metre that it falls: hips get wider. */
 const TRUNK = 1.4;
@@ -315,6 +317,7 @@ function tuckIn(pos: Float32Array, shirt: { from: number; to: number }, skirt: {
 /** A weight that hangs on somebody: where it is now and how fast it goes. */
 interface Hangs { p: THREE.Vector3; v: THREE.Vector3; was: THREE.Vector3 }
 const reach = V();
+const FAR = V(0, -99, 0);
 const limb = (): Limb => ({ from: V(), to: V(), thick: 0, thin: 0 });
 const hangs = (): Hangs => ({ p: V(), v: V(), was: V() });
 
@@ -352,8 +355,8 @@ export class Drape {
     this.fresh = true;
   }
 
-  /** After the bones are in their place. */
-  step(bones: readonly THREE.Bone[], dt: number): void {
+  /** After the bones are in their place. A `ball` that flies past flicks a skirt out of its way. */
+  step(bones: readonly THREE.Bone[], dt: number, ball?: P3): void {
     const { ends: loose, springs, swing, twirl, yaw } = this;
     const to = (rest: THREE.Vector3, bone: number, out: THREE.Vector3): THREE.Vector3 => out.copy(rest).applyMatrix4(this.inverse[bone]!).applyMatrix4(bones[bone]!.matrixWorld);
     const hips = bones[B.pelvis]!.matrixWorld.elements;
@@ -417,6 +420,11 @@ export class Drape {
         arm.to.addScaledVector(reach.subVectors(arm.to, arm.from).normalize(), FORE.hand);
         Object.assign(arm, { thick: FORE.thick, thin: FORE.thin, arm: true });
       }
+      const flies = (this.limbs[6] ??= limb());
+      flies.from.copy(fresh || !ball ? FAR : flies.to);
+      flies.to.copy(ball ? reach.set(ball.x, ball.y, ball.z) : FAR);
+      if (flies.from.distanceTo(flies.to) > CUT) flies.from.copy(flies.to);
+      Object.assign(flies, { thick: BALL, thin: BALL, ball: true });
       const held = bones[B.racket]!.matrixWorld;
       racket.at.setFromMatrixPosition(held);
       racket.dir.setFromMatrixColumn(held, 1).normalize();

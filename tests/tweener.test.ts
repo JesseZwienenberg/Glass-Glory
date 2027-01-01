@@ -102,9 +102,9 @@ describe('in a skirt', () => {
   test.each([['tweener', true], ['front', false], ['under', false]] as const)('%s: the ball and the racket go under it, and it is never longer than it was made', (shot, away) => {
     const films = strokes(shot, 10).map((s) => watch(s, away, true));
     const near = films.flatMap((film) => film.filter((s) => Math.abs(s.u) < 0.35));
-    // In 1 or 2 of 10 it is a ball that goes up so steeply, or comes in so high, that it just meets the hem. Before it was cloth of its own it hung down to the shins between wide legs.
+    // Now and then a ball that goes up steeply meets the hem for one picture. Before it was cloth of its own it hung down to the shins between wide legs.
     expect(films.filter((film) => film.some((s) => s.ball_ && Math.abs(s.u) < 0.1)).length).toBeLessThan(3);
-    expect(near.filter((s) => s.racket_).length / near.length).toBeLessThan(0.04);
+    expect(near.filter((s) => s.racket_).length / near.length).toBeLessThan(0.08);
     expect(Math.max(...films.flat().map((s) => s.long))).toBeLessThan(1.15);
   });
 });

@@ -1030,7 +1030,7 @@ One line each: what was chosen, and why.
 - **Under the leg is a whole movement as well** (Jesse, the same day: "the volleys between the legs look strange, like the racket goes through the leg"): it was the last one made of a few poses, and its racket went straight through the lifted thigh. Kept as a trick and built again, not taken out, because Jesse asked to fix it.
 - **A skirt is simulated, and not only shorter** (Jesse: "the ball just goes straight through their skirt and the racket as well"): a shorter one on the same two thighs still hung between wide legs. Cloth that hangs on the waist goes up with them by itself, and it also looks right in a dive, a sprint and a deep ball.
 - **The shirt is tucked into a skirt**: over it, patches of shirt came through the skirt whenever that moved by itself, and many players on the tour wear it like that.
-- **In 1 or 2 of 10 front tweeners the ball still meets the hem for one picture**: those are lobs that go up so steeply that they would touch a real skirt too.
+- **A ball makes a skirt swing back out of its way**: a front tweener can go up so steeply that it went through the hem in 1 of 6 of them, and a real skirt would give way too.
 
 ## The groups of players (31 December)
 

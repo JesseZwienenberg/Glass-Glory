@@ -82,8 +82,8 @@ export function cutOf(pos: ArrayLike<number>, skirt: { from: number; to: number 
   return { middle, top, hem, points, body, hips };
 }
 
-/** A leg, or a part of one: from here to there, and how thick it is at both ends. An arm pushes a skirt to the body, and doesn't pick it up unless it comes from under it. */
-export interface Limb { from: THREE.Vector3; to: THREE.Vector3; thick: number; thin: number; arm?: boolean }
+/** A leg, or a part of one: from here to there, and how thick it is at both ends. An arm pushes a skirt to the body, and doesn't pick it up unless it comes from under it. A ball flies up in front of it, so that makes it swing back. */
+export interface Limb { from: THREE.Vector3; to: THREE.Vector3; thick: number; thin: number; arm?: boolean; ball?: boolean }
 /** A racket: where the hand has it, which way it points and which way it looks. */
 export interface Paddle { at: THREE.Vector3; dir: THREE.Vector3; face: THREE.Vector3 }
 
@@ -256,7 +256,10 @@ export class Skirt {
       const far = Math.max(1e-5, near.length());
       const thick = mix(l.thick, l.thin, down) + OFF;
       if (far >= thick) continue;
-      if (l.arm && nearby.copy(axis).multiplyScalar(down).add(l.from).applyMatrix4(inverse).y > cut.hem + LIFTS) q.addScaledVector(outward.set(sin, 0, cos).transformDirection(hipsNow), far - thick);
+      if (l.ball) {
+        outward.set(sin, 0, cos).transformDirection(hipsNow);
+        q.addScaledVector(outward, Math.min(0, -near.dot(outward) - thick));
+      } else if (l.arm && nearby.copy(axis).multiplyScalar(down).add(l.from).applyMatrix4(inverse).y > cut.hem + LIFTS) q.addScaledVector(outward.set(sin, 0, cos).transformDirection(hipsNow), far - thick);
       else q.addScaledVector(near, (thick - far) / far);
     }
     if (near.subVectors(q, now.at).lengthSq() > 0.25) return this.floor(q);
