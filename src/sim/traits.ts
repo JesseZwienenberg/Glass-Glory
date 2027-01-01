@@ -236,13 +236,13 @@ export function between(row: Rungs, rating: number, most = 1.2): number {
 export const TRAIT_WORTH: Readonly<Record<Trait, Rungs>> = {
   smasher: [-1.3, -0.3, -0.9, -0.1], flatOverhead: [-0.8, -0.5, 0.3, 0.3], hardHitter: [-1.4, -1.2, -1.9, -1.7],
   aggressive: [-1, -0.8, -1.6, -2.2], tapOutMerchant: [-0.8, 0.2, 0.1, 0.1], dropshotKing: [-0.7, 0.4, 1.7, 1.7],
-  serviceMaster: [0.1, 0.1, -0.4, 0.7], tame: [-4, -3, -1.9, -0.8], wall: [0.8, 0.2, 1.5, 1.9],
+  serviceMaster: [0.9, 0.6, 0.4, 1.8], tame: [-4, -3, -1.9, -0.8], wall: [0.8, 0.2, 1.5, 1.9],
   glassWhisperer: [0.3, 0.2, 0.7, 0.4], glassShy: [0.9, 0.2, -0.7, -0.5], blocker: [-2.4, -0.3, -0.6, -0.4],
   counterpuncher: [-1.5, -1, -1.1, -0.5], boaster: [-0.8, 0.2, 0.4, 0.5], lobber: [-0.9, -0.7, 0.4, 0.6],
   chiquitaArtist: [-4.7, 0.3, -0.3, -1.4], slicer: [-3.6, -1.3, -1.8, -2.6], tennisPlayer: [-1.7, -0.4, -1, -1.1],
-  quick: [1.7, 1, 2.1, 2.4], stationary: [-5, -4, -2.2, -0.5], netRusher: [1.5, 0.6, -0.2, 0.5],
-  backliner: [-5, -6.2, -4.4, -3.5], poacher: [-0.8, 0.3, -0.1, -0.4], escapeArtist: [0.3, 0.6, 0.2, 0], lobHunter: [-0.5, 0.1, -0.4, 0.3],
-  bodyHunter: [-4.3, -1.9, -1.7, -1.3], middleMan: [-0.6, 0, -0.8, -0.1], targetFinder: [-4.1, -0.8, -0.9, -0.3],
+  quick: [1.7, 1, 2.1, 2.4], stationary: [-5, -4, -2.2, -0.5], netRusher: [-0.3, 0.6, -0.2, 0.5],
+  backliner: [-5, -6.2, -4.4, -3.5], poacher: [-0.8, 0.3, -0.1, -0.4], escapeArtist: [1.3, 1.1, 1.2, 0.2], lobHunter: [-0.5, 0.1, -0.4, 0.3],
+  bodyHunter: [-4.3, -1.9, -1.7, -1.3], middleMan: [-0.6, 0, -0.8, -0.1], targetFinder: [-2.3, -0.8, -0.9, -0.3],
   flair: [0.1, 0.3, 0, -0.1], iceCold: [0.4, 0.5, 0.2, 0.5], choker: [-0.5, 0.2, -0.4, 0.2],
   slowStarter: [-0.5, -0.3, -1, -0.6], hothead: [0.1, -0.1, -0.5, -0.3],
 };

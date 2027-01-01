@@ -9,7 +9,8 @@ import { mySquad } from '../src/career/clubs.ts';
 import type { Career } from '../src/career/types.ts';
 import { trueLevel } from '../src/team/squad.ts';
 import { Contact, Kind } from '../src/sim/contact.ts';
-import { contextOf, refreshSeat, type PointContext } from '../src/sim/context.ts';
+import { contextOf, refreshSeat, seatOf, type PointContext } from '../src/sim/context.ts';
+import { Rules } from '../src/sim/craft.ts';
 import { goesFor, homeOf, hunterOf } from '../src/sim/formation.ts';
 import { bodyAt, type Spot } from '../src/sim/movement.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
@@ -17,6 +18,7 @@ import { decide } from '../src/sim/policy.ts';
 import { QUALITIES, qualitiesOf, worthAt } from '../src/sim/qualities.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { hash } from '../src/sim/rng.ts';
+import { strokeOf } from '../src/sim/shots.ts';
 import { MOST_TRAITS, TRAITS, goTogether, styleFrom, traitsFor, type Trait } from '../src/sim/traits.ts';
 import { STYLES, type Shot, type SimPlayer } from '../src/sim/types.ts';
 import { start } from './career/helpers.ts';
@@ -97,6 +99,35 @@ describe('traits', () => {
     expect(standouts(made(['lobber', 'stationary']))).toHaveLength(2);
     expect(standouts(made(['choker']))).toEqual(['choker']);
     expect(knownFor(made([]))).toBe('All-rounder');
+    // Whoever slices every ball is known for that, and not for what shows on a few points.
+    for (let i = 0; i < 20; i++) expect(standouts(made(['dropshotKing', 'counterpuncher', 'hothead', 'slicer'], `c${i}`))).toContain('slicer');
+  });
+
+  test('leave somebody who stands still slow, and not the best there is at everything else', () => {
+    const [still, plain] = [['stationary'], []].map((traits) => {
+      const all = Array.from({ length: 60 }, (_, i) => statsOf(makePlayer({ id: `st${i}`, rating: 0, traits: traits as Trait[] })));
+      const mean = (of: (s: (typeof all)[number]) => number): number => all.reduce((a, s) => a + of(s), 0) / all.length;
+      return { speed: mean((s) => s.speed), all: mean((s) => Object.values(s).reduce((a, b) => a + b, 0) / Object.values(s).length) };
+    }) as [{ speed: number; all: number }, { speed: number; all: number }];
+    // It was 93 before `Rules.Planted`, with a speed of 70.
+    expect(still.all).toBeLessThan(88);
+    expect(still.speed).toBeLessThan(60);
+    expect(plain.speed).toBeGreaterThan(70);
+  });
+
+  test('do what they do now only in points of now', () => {
+    const at = (traits: Trait[], rules: Rules): ReturnType<typeof seatOf> => {
+      const p = makePlayer({ id: 'then', rating: 2, traits });
+      return seatOf(p, 0, mindOf(p), 0, 0, rules);
+    };
+    const [then, now] = [at(['stationary'], Rules.Crossed), at(['stationary'], Rules.Planted)];
+    expect(now.legs.reaction).toBeCloseTo(0.8 * then.legs.reaction, 6);
+    expect(now.legs.stretch).toBeGreaterThan(then.legs.stretch);
+    expect(at(['quick'], Rules.Planted).legs).toEqual(at(['quick'], Rules.Crossed).legs);
+    const heavy = (rules: Rules, traits: Trait[] = ['serviceMaster']): number => strokeOf(at(traits, rules).skills, { shot: 'serve', risk: 'normal' }).heavy;
+    expect(heavy(Rules.Planted)).toBeGreaterThan(0.3);
+    expect(heavy(Rules.Crossed)).toBe(0);
+    expect(heavy(Rules.Planted, [])).toBe(0);
   });
 
   test('can be up to six, and the level stays what it is', () => {
