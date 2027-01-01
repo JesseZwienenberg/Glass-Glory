@@ -6,6 +6,7 @@ import { glowTexture, world } from '../fx.ts';
 import { shaded } from '../lamplight.ts';
 import type { Stuff } from '../../match/loose.ts';
 import { END, Solids, endBit, lampBit, partOf, type End } from '../solids.ts';
+import { BENCH } from '../space.ts';
 import { watchers, type Watcher } from '../watchers.ts';
 
 /** Where the lamps of a court next door belong that stands beside ours: with that court, although they hang a little past the end of ours. */
@@ -221,8 +222,6 @@ function bench(lit: Props, x: number, z: number, long: number, plank: string, bl
     for (const s of [-1, 1]) lit.box(x, 0.22, z + s * (long / 2 - 0.2), 0.46, 0.44, 0.36, blocks);
   });
 }
-/** Where the benches of the players stand: near the corners, where next to nobody runs after a ball. The rest of the floor beside the court has to stay free. */
-export const BENCH = { x: 6.5, z: 8.1 } as const;
 /** Two for each side of the court, on either side of the net. */
 export function benches(lit: Props, plank: string, blocks: string): void {
   for (const x of [-BENCH.x, BENCH.x]) for (const z of [-BENCH.z, BENCH.z]) bench(lit, x, z, 2.4, plank, blocks);
