@@ -419,8 +419,8 @@ export class Rally {
   private exposed = false;
   /** They are changing sides while this ball flies. */
   private changing = false;
-  /** Who runs across to smash this lob over their partner, or -1. */
-  hunting = -1;
+  /** On which side whoever takes this ball belongs when it is hit, as the sign of x. By the time that they play it their partner may have taken that side over. */
+  belongs = 0;
   /** Somebody has changed sides in this point, so partners can meet. */
   private mixed = false;
   /** Per pair what one of them has called in this point: see `call`. */
@@ -490,7 +490,7 @@ export class Rally {
     this.usual = o.usual;
     this.exposed = o.exposed;
     this.changing = o.changing;
-    this.hunting = o.hunting;
+    this.belongs = o.belongs;
     this.mixed = o.mixed;
     for (let i = 0; i < 4; i++) {
       copyBody(this.bodies[i]!, o.bodies[i]!);
@@ -1581,7 +1581,6 @@ export class Rally {
       ub *= this.fancies(b, optionsB);
     }
     const hunter = receiver < 0 && guard < 0 && lob ? this.hunterIn(team) : -1;
-    this.hunting = hunter;
     // A ball in the corner of the partner is theirs, unless somebody has agreed to take them all.
     if (ctx.rules >= Rules.Cover && receiver < 0 && guard < 0 && hunter < 0 && ua > 0 && ub > 0) {
       ua *= this.onTheirSide(a, optionsA);
@@ -1628,6 +1627,7 @@ export class Rally {
     }
     this.contacts[Kind.Serve]!.ok = false;
     this.hitter = taker;
+    this.belongs = Math.sign(homeOf(ctx, taker, this.called[team].crossed));
     const mate = partnerOf(taker);
     // Whoever runs across for a lob does that for the smash, whatever else they could do with it.
     const o = this.contacts[hunter >= 0 ? Kind.Overhead : best]!;
