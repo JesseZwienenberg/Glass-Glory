@@ -167,7 +167,7 @@ export const Rules = {
    */
   Unaided: 66,
   /** A ball that comes off somebody's own back glass already turns the way that a kick smash turns it, so a kick after a boast has a lot more topspin: see `LENT`. */
-  Lent: 72,
+  Lent: 73,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Lent;
