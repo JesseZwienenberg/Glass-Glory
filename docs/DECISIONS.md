@@ -970,6 +970,7 @@ One line each: what was chosen, and why.
 - **The head may turn up to 83 degrees out there** (it was 60): they have to look back at the ball, as people do, and turning the whole body further took the shoulder away from the court.
 - **The racket is fixed in the hand**: with a wrist that is free to go anywhere each pose was easy to make, but the handle came out of the fingers. It costs nothing at the hit, because the arm takes up the difference.
 - **The free hand touches the racket with its fingertips and doesn't close around the throat**: for that its fingers would have to bend by themselves, and real players do both.
+- **Only after a bounce do the hips stay higher for a high ball, and not in a volley**: the filmed volleys cover every height, and there professionals do sit deep for a ball at the hip.
 - **The fingers are bent once, by a script, and not at every picture**: the bodies have no bones in their fingers, and the hand hardly changes its grip during a point.
 
 ## The groups of players (31 December)
