@@ -294,6 +294,8 @@ const THICK = 0.055;
 const KEEPS = { wide: 0.08, from: 0.18, quick: 45 } as const;
 /** How near a hand gets to its own shoulder, as a part of the arm. */
 const FOLDS = 0.36;
+/** And how near the hand with the racket gets to it when it goes by all the same, as somebody gets up from the floor for example. It goes around the shoulder then, at most so many radians a second, or the elbow would be on the other side from one picture to the next. */
+const GOES_AROUND = { least: 0.18, turns: 45 } as const;
 /** So many metres before the post of the gate a hand begins to give way to the fence behind it. */
 const OPENS = 0.45;
 /** How much of that a recording already has in it, for somebody who stops and who sets off. In turns there is next to nothing: people were recorded on straight lines. */
@@ -438,6 +440,8 @@ function keyOf(m: Moment, { s, hipY, shoulderY, upper, fore, fist, rest }: Dims,
 const SWINGS_ALONG = { racket: [1.3, 2.2], free: [0.5, 1.1] } as const;
 /** How far the head of the racket points ahead in a run, at least, and to the side that is away from the body when the hand is behind it. And how far to its own side the elbow of an arm that hangs points at least. */
 const BESIDE = { ahead: 0.3, out: -0.2, elbow: 0.25 } as const;
+/** How much of a further lean the racket doesn't go along with, and how many metres the hands come up, and ahead or the elbows would end up in the belly, for every radian of it. */
+const HEAD_UP = { racket: 0.8, hands: 0.12 } as const;
 /** Not more than `most`, and close to it already a bit less. */
 const notOver = (v: number, most: number): number => most - 0.12 * Math.log1p(Math.exp((most - v) / 0.12));
 /**
@@ -456,6 +460,13 @@ function carried(m: Moment, D: Dims, left: boolean, ready: Key, speed: number, h
   const lerp = (a: N3, b: N3, k: number): N3 => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
   const [r, l] = [along(ready.r), along(ready.l)];
   const still = fk.to.set(...ready.d).normalize().applyQuaternion(was.back).applyQuaternion(is.turn).toArray();
+  // Whoever leans further forward for the ball keeps the head of the racket up, and the hands a little.
+  const bent = clamp(key.pitch - ready.pitch, 0, 0.5) * (1 - hangs);
+  still[1] += HEAD_UP.racket * bent;
+  for (const hand of [r, l]) {
+    hand[1] += HEAD_UP.hands * bent;
+    hand[2] += HEAD_UP.hands * bent;
+  }
   // In a run the racket follows the forearm, with its head up a little. On a walk it hangs.
   const swings = fk.to.set(...m.foreR).multiplyScalar(0.8).add(fk.d.set(0.15, mix(0.75, -0.3, hangs), mix(0.1, 0.35, hangs))).normalize().applyQuaternion(is.back);
   // But the head never swings behind the back: it keeps pointing ahead, and beside the body when the hand goes back.
@@ -1390,6 +1401,26 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const least = FOLDS * (D.upper + D.fore);
     h.addScaledVector(tmp.a.set(0.35 * side, -0.2, 0.9).applyMatrix4(rot.chest), (side > 0 ? 1 : giving) * least * Math.exp(-((h.distanceTo(shoulder) / least) ** 2)));
   };
+  /** Nor does the hand with the racket go right through it when it comes from behind or from below. */
+  const passesBy = (h: THREE.Vector3, shoulder: THREE.Vector3): void => {
+    const least = GOES_AROUND.least * (D.upper + D.fore);
+    const way = tmp.a.subVectors(h, shoulder);
+    const far = way.length();
+    way.normalize();
+    const was = p.holds[6];
+    if (was && far < 2 * least) {
+      const old = tmp.b.set(...was);
+      const by = old.angleTo(way);
+      const may = (GOES_AROUND.turns * p.dt) / Math.max(0.05, (1 - near) * (1 - smooth((far - least) / least)));
+      if (by > may) {
+        const axis = tmp.c.crossVectors(old, way);
+        if (axis.lengthSq() < 1e-4) axis.set(0, 1, 0).applyMatrix4(rot.chest);
+        way.copy(old).applyAxisAngle(axis.normalize(), may);
+      }
+    }
+    p.holds[6] = way.toArray();
+    if (far < 2 * least) h.copy(shoulder).addScaledVector(way, Math.max(far, least));
+  };
   /** How much the racket hangs down. Then it is flat beside the leg, as a hand holds it: with its face to the front it would go through that leg at every step. */
   const flat = smooth((-j.dir.y - HANGS_FLAT.from) / HANGS_FLAT.more) * (1 - inSwing);
   const facesTo = (out: THREE.Vector3): THREE.Vector3 => out.set(mix(0.15, 1, flat), 0.1, 1 - flat);
@@ -1648,6 +1679,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     j.handR.z += z;
   }
   if (flies > 0) j.handR.y = Math.max(j.handR.y, LEANS * D.s + Math.max(0, wanted.y));
+  if (p.dt > 0) passesBy(j.handR, j.shR);
   p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), most);
   reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
   if (flies > 0) offFloor(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR, LEANS * D.s, -1);
