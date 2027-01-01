@@ -1,0 +1,127 @@
+/**
+ * What Jesse wrote about somebody in a few plain words ("Tall guy, 50, short grey hair", "Strong left"), turned into what the game knows. The words travel as they are and are read here,
+ * so the game can learn to show more of them without anybody having to send the list again. Words that it doesn't know change nothing. Pure.
+ * The examples here and in the tests are made up: what was really written is only in the Padel app and on the phone (`docs/REAL_PLAYERS.md`).
+ */
+import type { Body } from '../data/cast.ts';
+import { FACES } from '../data/faces.ts';
+import { STATS } from '../data/stats.ts';
+import { TRAIT_TEXT } from '../data/traits.ts';
+import { hash, hashText } from '../sim/rng.ts';
+import { MOST_TRAITS, TRAITS, goTogether, type Trait } from '../sim/traits.ts';
+import type { StatsByHand } from './byHand.ts';
+import type { Known } from './known.ts';
+
+/** The columns of the list. */
+export interface Said { looks?: string; traits?: string; side?: string; other?: string }
+
+type Described = Partial<Pick<Known, 'woman' | 'leftHanded' | 'side' | 'insists' | 'traits' | 'stats' | 'body'>>;
+
+const plain = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const letters = (s: string): string => plain(s).replace(/[^a-z]/g, '');
+const parts = (s = ''): string[] => plain(s).split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+
+const TRAIT_BY = new Map<string, Trait>(TRAITS.flatMap((t) => [[letters(t), t], [letters(TRAIT_TEXT[t].name), t]]));
+const STAT_BY = new Map(STATS.map((s) => [letters(s.name), s.id]));
+
+/** What an average stat of this rating is, on the scale of the screens: see `SCALE` in `src/data/stats.ts`. */
+const usual = (rating: number): number => 76 - 6 * rating;
+/** How far "good" and "bad" are from that, and how far a remark about technique is. */
+const CLEAR = 18;
+const SOME = 11;
+
+function traitsIn(words: string[]): Trait[] {
+  const out: Trait[] = [];
+  for (const w of words) {
+    const t = TRAIT_BY.get(letters(w));
+    if (t && out.length < MOST_TRAITS && out.every((x) => goTogether(x, t))) out.push(t);
+  }
+  return out;
+}
+
+function statsIn(words: string[], rating: number): StatsByHand {
+  const out: StatsByHand = {};
+  const at = (by: number): number => Math.round(Math.max(3, Math.min(97, usual(rating) + by)));
+  for (const w of words) {
+    const [, how, what] = /^(?:very )?(good|great|strong|bad|weak|poor) (.+)$/.exec(w) ?? [];
+    const stat = what && STAT_BY.get(letters(what));
+    if (stat) out[stat] = at(/good|great|strong/.test(how!) ? CLEAR : -CLEAR);
+    if (/(lot|lots|many) .*(error|mistake)s/.test(w)) out.consistency = at(-CLEAR);
+    if (/(few|hardly any|no) (error|mistake)s/.test(w)) out.consistency = at(CLEAR);
+    if (/technique/.test(w)) out.touch = at(/\bnot\b|\bbad\b|\bugly\b/.test(w) ? -SOME : SOME);
+  }
+  return out;
+}
+
+/** The first that fits counts, so what says most comes first. */
+type Words<T> = readonly (readonly [RegExp, T])[];
+const first = <T>(text: string, list: Words<T>): T | undefined => list.find(([r]) => r.test(text))?.[1];
+
+const HAIR_COLORS: Words<string> = [
+  [/black hair/, '#1d1512'], [/dark brown hair/, '#2f1d13'], [/light brown hair/, '#8a6a48'], [/brown hair/, '#5a3a22'], [/dark(er)? blond/, '#94744a'], [/blond/, '#c3a06a'],
+  [/(red|ginger) hair/, '#9a4a24'], [/gr[ea]y hair/, '#8d8a86'], [/white hair/, '#cfccc6'],
+];
+/** Where somebody is from says something about skin and hair, when nothing else was said about those. */
+const FROM: Words<{ skin: string; hair: string }> = [
+  [/indonesian/, { skin: '#b5835c', hair: '#1d1512' }], [/chinese/, { skin: '#dcae88', hair: '#1d1512' }], [/egyptian/, { skin: '#b98a62', hair: '#1d1512' }],
+  [/turkish/, { skin: '#cfa27c', hair: '#2f1d13' }], [/spanish|portuguese/, { skin: '#d3a580', hair: '#2f1d13' }],
+];
+const SKINS: Words<string> = [[/(dark|black) skin/, '#6b452e'], [/brown skin/, '#8f6242'], [/(light|pale) skin/, '#ecc3a3']];
+/** For a man. A woman is a hand shorter, whatever is said. */
+const HEIGHTS: Words<number> = [[/very tall/, 2.18], [/(pretty|quite|rather) tall/, 2.05], [/\btall/, 2.11], [/very (short|small) (guy|man|woman)/, 1.7], [/(pretty|quite|rather) (short|small)/, 1.83], [/\b(short|small)\b(?! \w+ \w+ hair| \w+ hair| hair)/, 1.77]];
+const SHORTER = 0.14;
+const SIZES: Words<readonly [number, number]> = [[/very fat/, [1.4, 1]], [/pretty fat/, [1.27, 0.85]], [/\bfat\b/, [1.34, 1]], [/pretty chubby/, [1.23, 0.7]], [/chubby/, [1.17, 0.55]], [/\b(thin|slim|skinny)\b/, [0.84, 0]]];
+
+function bodyIn(text: string, id: string, woman: boolean | undefined): Partial<Body> {
+  if (!text) return {};
+  const chance = (k: number): number => (hash(hashText(id), k) >>> 0) / 2 ** 32;
+  const age = Number(/\b([1-9]\d)\b/.exec(text)?.[1] ?? NaN);
+  const from = first(text, FROM);
+  const color = first(text, HAIR_COLORS);
+  const old = age >= 50 || (!(age < 50) && /(gr[ea]y|white) hair/.test(text));
+  const skin = first(text, SKINS) ?? from?.skin;
+  const height = first(text, HEIGHTS);
+  // Nobody has to say that somebody is not fat.
+  const [girth, belly] = first(text, SIZES) ?? [0.88 + 0.12 * chance(71), 0.2 * chance(72)];
+  const out: Partial<Body> = { girth, belly };
+  if (height) out.height = height - (woman ? SHORTER : 0);
+  if (skin) out.skin = skin;
+  if (/\b(wears|with) a cap\b/.test(text)) Object.assign(out, { cap: '#f3f6fb', headband: undefined });
+  if (/head ?band/.test(text)) Object.assign(out, { headband: '#ffffff', cap: undefined });
+  if (/(not|never) wears? (a )?(dress|skirt)/.test(text)) out.skirt = false;
+
+  // A face only when something was said about it, and only when it is known whose: otherwise the one that is drawn is as good.
+  const about = /hair|bald|beard|goatee|ponytail/.test(text) || old || from;
+  if (!about || woman === undefined) return out;
+  const bald = /\bbald\b/.test(text);
+  const hair = bald ? 'bald' : /curly|curls/.test(text) ? 'curls' : /ponytail/.test(text) ? (woman ? 'ponytail' : 'curls') : /\bbun\b/.test(text) ? 'bun' : /\blong\b[^,]*hair/.test(text) ? 'curls' : /\bshort\b[^,]*hair/.test(text) || !woman ? 'crop' : undefined;
+  const beard = /beard|goatee/.test(text);
+  const fits = (f: (typeof FACES)[number]): number => (hair && f.hair !== hair ? 4 : 0) + (!!f.beard === beard ? 0 : 2) + (!!f.old === old ? 0 : 1);
+  const all = FACES.filter((f) => (f.id[0] === 'w') === woman);
+  const least = Math.min(...all.map(fits));
+  const best = all.filter((f) => fits(f) === least);
+  out.face = best[Math.floor(chance(73) * best.length)]!.id;
+  const dye = color ?? (bald ? undefined : from?.hair);
+  if (dye) out.hairColor = dye;
+  return out;
+}
+
+/** `woman` is what the database says, for when the words don't. */
+export function described(said: Said, k: { id: string; rating: number; woman?: boolean | undefined }): Described {
+  const looks = plain(said.looks ?? '');
+  const extra = [...parts(said.traits), ...parts(said.other)];
+  const woman = /\b(woman|girl|lady)\b/.test(looks) ? true : /\b(man|guy|boy)\b/.test(looks) ? false : k.woman;
+  const [, much, side] = /^(always|strong)? ?(left|right)$/.exec(plain(said.side ?? '').trim()) ?? [];
+  const traits = traitsIn(parts(said.traits));
+  const stats = statsIn(extra, k.rating);
+  const hand = /\b(left|right)[- ]handed/.exec(plain(said.other ?? ''))?.[1];
+  const body = bodyIn(looks, k.id, woman);
+  return {
+    ...(woman === undefined ? {} : { woman }),
+    ...(hand ? { leftHanded: hand === 'left' } : {}),
+    ...(side ? { side: side as 'left' | 'right', insists: much === 'always' ? 2 : much === 'strong' ? 1 : 0 } : {}),
+    ...(traits.length ? { traits } : {}),
+    ...(Object.keys(stats).length ? { stats } : {}),
+    ...(Object.keys(body).length ? { body } : {}),
+  };
+}

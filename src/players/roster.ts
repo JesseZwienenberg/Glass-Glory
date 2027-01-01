@@ -104,9 +104,15 @@ export function pairOf(id: string, all: Roster, whole = false): Rivals | null {
   return { id, title: `${a.name} & ${b.name}`, line: lineOf(a, b), chemistry: a.known?.partner === b.id || b.known?.partner === a.id ? TOGETHER : STRANGERS, players: [a, b] };
 }
 
-/** Who stands on the left. Two for the same side keep the order they have. */
-export const seated = (a: Pick<SimPlayer, 'id' | 'side'>, b: Pick<SimPlayer, 'id' | 'side'>): string =>
-  (a.side === b.side || a.side === 'left' ? pairId(a.id, b.id) : pairId(b.id, a.id));
+type Seat = Pick<SimPlayer, 'id' | 'side'> & { known?: Known | undefined };
+/** How much somebody wants their side: what was said about it counts for more than what was drawn. */
+const wants = ({ known }: Seat): number => (known?.side ? 1 + (known.insists ?? 0) : 0);
+/** Who stands on the left. Of two for the same side whoever wants it most gets it, and otherwise they keep the order they have. */
+export function seated(a: Seat, b: Seat): string {
+  const aLeft = a.side !== b.side ? a.side === 'left' : wants(a) === wants(b) || (wants(a) > wants(b)) === (a.side === 'left');
+  return aLeft ? pairId(a.id, b.id) : pairId(b.id, a.id);
+}
+const seatOf = (k: Known): Seat => ({ id: k.id, side: playerOf(k).side, known: k });
 
 /** So many pairs of a group there are to choose from at a time. Professionals all have a partner of their own. */
 const PAIRS = 6;
@@ -120,7 +126,7 @@ function pairsIn(people: readonly Known[], seed: number): string[] {
   for (const k of people) {
     const mate = free.has(k.id) ? real(k) : undefined;
     if (!mate) continue;
-    out.push(seated(playerOf(k), playerOf(mate)));
+    out.push(seated(seatOf(k), seatOf(mate)));
     free.delete(k.id);
     free.delete(mate.id);
   }
@@ -130,7 +136,7 @@ function pairsIn(people: readonly Known[], seed: number): string[] {
   while (out.length < most && rest.length > 1) {
     const a = rest.shift()!;
     const other = rest.findIndex((k) => playerOf(k).side !== playerOf(a).side);
-    out.push(seated(playerOf(a), playerOf(rest.splice(Math.max(0, other), 1)[0]!)));
+    out.push(seated(seatOf(a), seatOf(rest.splice(Math.max(0, other), 1)[0]!)));
   }
   return out;
 }
