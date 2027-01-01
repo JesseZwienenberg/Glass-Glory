@@ -7,7 +7,7 @@ import type { Side, Style } from '../sim/types.ts';
 import type { Known } from '../players/known.ts';
 import type { Look } from '../view/figure.ts';
 import { FIRST_NAMES, HER_NAMES } from '../career/content/names.ts';
-import { faceInfo, facesOf } from './faces.ts';
+import { WHITE, faceInfo, facesOf, whiteFacesOf } from './faces.ts';
 import { OUTFITS, THEIRS, type Clothes } from './outfits.ts';
 
 /** What somebody looks like, whatever they wear. A racket of their own has its own frame. */
@@ -124,7 +124,7 @@ export function bodyOf(id: string, name = '', given: Partial<Body> = {}): Body {
   const drawn = (FIRST_NAMES as readonly string[]).includes(first) ? HER_NAMES.has(first) : rng.next() < 0.4;
   // The order of the draws stays the same, so nobody from before looks different now.
   const woman = given.woman ?? (given.face ? given.face[0] === 'w' : drawn);
-  const { id: face, hair, old } = pick(facesOf(woman));
+  const { id: face, hair, old } = pick(given.skin === WHITE ? whiteFacesOf(woman) : facesOf(woman));
   const heavy = rng.next() ** 2;
   const made = body({
     face, hair, woman, belly: heavy, girth: rng.range(0.84, 1) + heavy * 0.32,
