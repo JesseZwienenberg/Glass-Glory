@@ -9,6 +9,7 @@ import { Kind } from '../src/sim/contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from '../src/sim/court.ts';
 import { NOW } from '../src/sim/craft.ts';
 import { STRETCH, isOutside } from '../src/sim/movement.ts';
+import { End } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
@@ -46,6 +47,12 @@ const spot = { x: 0, y: 0, vx: 0, vy: 0 };
 const diesOffFence = (film: Film, i: number): boolean => i === film.strokes.length - 1 && film.strokes[i]!.path.marks.some((m) => m.strays !== undefined);
 const share = (level: number, which: (t: Tried) => boolean): number => (100 * tried.get(level)!.filter(which).length) / POINTS;
 
+/** A smash that flew home or out past somebody at the back: too fast or too low to get a racket in front of it, and it isn't coming back off the glass for them. */
+const tooGood = ({ film, i, seat, at }: Tried): boolean => {
+  const { path, end } = film.strokes[i]!;
+  return i === film.strokes.length - 1 && path.smashed === true && (end === End.CameBack || path.out !== null) && Math.abs(place(film, seat, at, { ...spot }).y) > 5;
+};
+
 describe('a ball that somebody only just does not get', () => {
   test('makes them reach for it at every level, a few times in every game', () => {
     for (const level of LEVELS) {
@@ -55,10 +62,11 @@ describe('a ball that somebody only just does not get', () => {
   });
 
   test('is out of reach, but not by more than an arm, and nobody hits it', () => {
-    for (const { film, i, seat, at, it, last } of all) {
+    for (const t of all) {
+      const { film, i, seat, at, it, last } = t;
       if (it.how === 'tap') continue;
-      // Within reach is only a ball that dropped dead off the fence before they were there.
-      if (it.short === 0) expect(diesOffFence(film, i), `stroke ${i}`).toBe(true);
+      // Within reach is only a ball that dropped dead off the fence before they were there, or a smash that was too good.
+      if (it.short === 0) expect(diesOffFence(film, i) || tooGood(t), `stroke ${i}`).toBe(true);
       expect(it.short).toBeLessThan(0.7);
       if (it.home) continue;
       place(film, seat, at, spot);

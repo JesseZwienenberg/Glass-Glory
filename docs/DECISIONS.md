@@ -1108,6 +1108,11 @@ One line each: what was chosen, and why.
 - **A smash stays what it is up to 6 metres from the net, although it is rarer there on television** (`PATIENT`, `Rules.Measured`): Jesse wants bad lobs punished and rallies more spectacular than on television, so only what nearly nobody does there, a smash from 6 metres and further, went out. And not all of it: every smash less is a ball less that somebody runs out of the court for. Taking it out from 5 metres on was tried: then there were half as many smashes, and more volleys instead.
 - **Not for weaker players**: nobody measured those, and a smash from far back does win them points.
 - **Half a metre further from the net and not the whole difference of 0.8** (`FURTHER`): with 0.8 they lose 1 or 2 points in 100, probably because a low ball gets down to their feet there.
+- **More lobs and not deeper ones** (`LOFTS`, `Rules.Lofts`; our own next step, not something Jesse asked for): overheads are hit further from the net on television, so lobs seemed to be too short here. Measured one by one they land as deep as there, and what was missing was lobs: a third of the overheads here came after a drive that was too high.
+- **Not as many as on television** (32 long balls in 100 where that is 40): then it has to be off strong volleys as well, and Jesse wants those to be hard to lob. With more of them off easy balls, three in four of those would be a lob, and everybody would see it coming.
+- **A wish on top and not another look at what a lob is worth**: what the computer players think of a lob is right. They think too well of the best of all the other shots, as anybody does who picks the best-looking one out of thirty.
+- **The víbora that stands ready goes across the court and short** (`acrossFrom`): aimed at the middle and deep, as the button does, it wins less than the smash that it takes the place of.
+- **What stands ready goes by the same wishes as the computer players** (`estimateCalmly`): with more lobs for them alone, playing what stands ready won a little less at level 0 (43.4 points in 100 instead of 43.7, and 43.9 now).
 - **How often somebody misses doesn't come from this video**: it has only the best rallies, and Jesse wants more spectacular ones than on television anyway (one miss in 15 rallies is fine where television has one in 5).
 
 ## The Spanish umpire and the commentator (1 January)
@@ -1305,3 +1310,12 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **The same 5.5 metres for weak smashers**: for level 6 it was 3.5 at first, and then whoever stayed lost 4 points in 100.
 - **Behind their own smash that comes back low off the glass the pair stays at the net** (`Rules.Braves`, found by the test of `Rules.Gains`): running back was our own choice of 29 December, it loses 4 points in 100 by now, and two who leave the net for no visible reason is what Jesse keeps seeing.
 - **Only behind one that the others can hit down, from 1.05 metres up, they still run**: Jesse calls the fear of getting punished a good reason, and staying wins nothing there.
+
+## A last-ditch block instead of a run that is too late (1 January)
+
+- **When nobody can be at the net for a smash, whoever is at the back tries to block it before the glass whenever a racket gets there** (`Rules.Blocks`, 1 January, Jesse: "they would be better off just blocking it"): every one of those balls was a lost point, so a block that mostly fails only gains.
+- **Somebody counts as up for it within 4 metres of the net, or when they can be there 0.6 seconds before the ball is**: with less than that the jump worked once in 100 times, so waiting for it was no choice.
+- **With somebody up for it nothing changes**: Jesse calls letting it go to the glass and hoping for the jump a fine choice then.
+- **The runner who goes in before the smash stays** (Jesse, 31 December: "Always at least one of the players should walk up"): only the one at the back does something else now.
+- **A last-ditch block comes back 2 times in 3 and wins 15 points in 100**: it is an effort and no way out, and a good smash has to stay worth hitting.
+- **In the picture they only run when they could just make it at a sprint**: the run is a hope then, and otherwise it is what Jesse saw and didn't believe.

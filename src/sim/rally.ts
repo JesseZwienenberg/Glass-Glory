@@ -93,6 +93,8 @@ interface InAir {
   /** The service box of a serve. */
   side: 1 | -1 | 0;
   heavy: number;
+  /** See `Flight.alone`. */
+  alone: boolean;
 }
 
 const newBody = (): Body => ({ x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0, steered: false, pace: 1, out: false, over: 0, bow: 0, keeps: false, on: false, flows: false, light: 0 });
@@ -339,6 +341,11 @@ function heightAt(f: Flight, depth: number, dir: number): number {
  * Since `Rules.Braves` only when it is at least `down` metres up, so that the others can hit it down. Behind a lower one they stay.
  */
 const COMES_UP = { near: 4.5, high: 0.55, down: 1.05, sees: 0.2, time: 0.5 };
+/**
+ * Somebody who is less than `near` metres from the net when a smash is hit may catch it there. Whoever is on the way only gets it when they can be `at` metres from it at least `spare` seconds before
+ * the ball is over it again, or over the fence: with less than that it hardly ever works. With nobody like that whoever is at the back has to stop it before the glass, see `LAST_BLOCK`.
+ */
+const UP_FOR = { near: 4, at: 1.5, spare: 0.6 };
 const pass = [newBody(), newBody()] as const;
 const spots = [{ x: 0, y: 0, vx: 0, vy: 0 }, { x: 0, y: 0, vx: 0, vy: 0 }] as const;
 const ready = new Float64Array(3);
@@ -734,7 +741,7 @@ export class Rally {
     this.strokes++;
     this.hits[h]!++;
     if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0, sent === ch ? null : sent.shot);
-    this.ball = this.steerable >= 0 ? { launch: { ...launch }, seed: flightSeed, side: serving ? serveBox.side : 0, heavy: stroke.heavy } : null;
+    this.ball = this.steerable >= 0 ? { launch: { ...launch }, seed: flightSeed, side: serving ? serveBox.side : 0, heavy: stroke.heavy, alone: false } : null;
 
     if (serving) {
       if (flight.end === End.Let) {
@@ -1319,6 +1326,7 @@ export class Rally {
     if (ball.side) serveBox.side = ball.side;
     simulate(flight, this.ctx.physics, 1 - teamOf(this.hitter), ball.launch, rng, ball.side ? serveBox : null);
     if (this.ctx.rules >= Rules.Thrown && !ball.side) flight.dare = this.dare();
+    flight.alone = ball.alone;
     return ball;
   }
 
@@ -1578,6 +1586,10 @@ export class Rally {
     const from = serve ? 1 : 0;
     const receiver = serve ? this.receiver : -1;
     if (strays && !serve) this.expect(team);
+    if (ctx.rules >= Rules.Blocks && flight.smashed) {
+      flight.alone = ![a, b].some((i) => this.upFor(i));
+      if (this.ball) this.ball.alone = flight.alone;
+    }
     let ua = 0;
     let ub = 0;
     if (receiver !== b) ua = findContacts(flight, team, bodies[a]!, seats[a]!.legs, seats[a]!.player.leftHanded, 0, from, optionsA, null, this.free(a));
@@ -1687,6 +1699,15 @@ export class Rally {
     else if (ctx.rules >= Rules.Force) this.fallBack((1 - team) as Team, o);
     if (ctx.rules >= Rules.Home) this.dash((1 - team) as Team);
     if (ctx.rules >= Rules.Ventures && best === Kind.Leap) this.venture((1 - team) as Team, o);
+  }
+
+  /** Whether player `i` is at the net for the smash that is in the air, or can be there by the time that it comes back or leaves the court: see `UP_FOR`. */
+  private upFor(i: number): boolean {
+    const b = this.bodies[i]!;
+    const depth = Math.abs(b.y);
+    if (depth < UP_FOR.near) return true;
+    if (!awaits(true, b)) return false;
+    return timeToReach(b, this.ctx.seats[i]!.legs, b.tx, Math.sign(b.y) * UP_FOR.at) < Math.min(flight.backT, flight.leftT) - UP_FOR.spare;
   }
 
   /** Their own smash is about to be caught at the net: one of them is on the way out of the court already for the tap out that is coming, and the other one covers the whole court. See `VENTURE`. */
