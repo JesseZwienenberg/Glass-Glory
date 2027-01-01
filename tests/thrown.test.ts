@@ -171,6 +171,22 @@ describe('in the picture', () => {
   };
   const dives = strokes.filter(({ s, i }) => s.contact.dive > 0 && i > 0).slice(0, 40);
 
+  test('nobody gets to a dive faster than somebody sprints', () => {
+    const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+    let fastest = 0;
+    for (const { film, s, i } of strokes) {
+      if (!(s.contact.dive > 0) || i === 0) continue;
+      const was = { ...spot, ...place(film, s.hitter, film.strokes[i - 1]!.at, { ...spot }) };
+      for (let t = film.strokes[i - 1]!.at + 0.02; t < s.at + 0.1; t += 0.02) {
+        const now = place(film, s.hitter, t, { ...spot });
+        fastest = Math.max(fastest, Math.hypot(now.x - was.x, now.y - was.y) / 0.02);
+        Object.assign(was, now);
+      }
+    }
+    // Before `DIVES.runs` one in ten was for a ball so far away that it took up to 10.
+    expect(fastest).toBeLessThan(8.6);
+  });
+
   test('somebody who dives flies to the ball, lies on the floor and gets up again, without a jerk and without going through anything', () => {
     for (const { film, s } of dives) {
       const seat = s.hitter;
