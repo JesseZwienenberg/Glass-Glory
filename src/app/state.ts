@@ -21,6 +21,7 @@ import { Director } from '../view/director.ts';
 import type { Look } from '../view/figure.ts';
 import { isRegular, pairId } from '../players/roster.ts';
 import { callThem, joins, knownBy, looksBy, matePerson, outfitBy, rivalsBy, titleToKeep } from './people.ts';
+import { arena, attract as highlights } from './front.ts';
 import { endIntro, introduce } from './intro.ts';
 import { Play } from './play.ts';
 import { remember } from './book.ts';
@@ -228,6 +229,7 @@ function fetchFaces(looks: readonly Look[]): void {
 
 /** Only me, for a page where I stand alone. */
 export function castMe(name: string, body: Partial<Body>, leftHanded: boolean, kit?: OutfitId | null): void {
+  arena.value = null;
   again = () => {
     const me = dressMe(name, body, kit);
     theDirector().cast([me, me, me, me], [leftHanded, leftHanded, leftHanded, leftHanded]);
@@ -238,6 +240,8 @@ export function castMe(name: string, body: Partial<Body>, leftHanded: boolean, k
 
 /** Puts the right people on court. */
 export function castFor(s: MatchSetup, me: number, look: Partial<Body> = {}, kit?: OutfitId | null): void {
+  // The arena of the front page goes before anybody is shown, and not when the page changes: a clip may start before that.
+  arena.value = null;
   again = () => enter(s, me, look, kit);
   again();
   theDirector().evening(s.conditions);
@@ -466,23 +470,11 @@ export async function resume(): Promise<void> {
   }
 }
 
-/** Behind the front page two pairs just keep playing. */
+/** Behind the front page there is one highlight after the other, see `front.ts`. */
 export function attract(): void {
-  const d = theDirector();
-  const { setup } = plannedFrom(0, (Date.now() / 1000) | 0);
-  castFor(setup, ownSeat(setup));
-  const s = new Session(newSave(setup, ME));
-  let films = s.watch();
-  const next = (): void => {
-    if (!films.length) films = s.watch();
-    const film = films.shift();
-    if (!film) return attract();
-    d.roll(film, { from: -d.approach(film, 0, true), speed: 0.9, linger: 1.4, lift: 0.13 });
-  };
-  d.on = { ...d.on, freeze: undefined, over: undefined, drag: undefined, end: next };
-  d.setTags([]);
-  d.view = 'behind';
-  next();
+  // Those people wear what they have on, whatever I choose for myself.
+  again = () => {};
+  highlights(theDirector(), () => screen.value === 'home');
 }
 
 /** Puts away the match of a host, which has its own copy. */

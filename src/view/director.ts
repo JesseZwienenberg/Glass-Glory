@@ -34,6 +34,7 @@ import { Post } from './post.ts';
 import { surround } from './solids.ts';
 import { clamp, mix, smooth, toScene, type P3 } from './space.ts';
 import { arrange, type Placed, type Rect, type Side } from './tags.ts';
+import type { Take } from './trailer.ts';
 import { Troupe, tapOf } from './troupe.ts';
 import { INDOORS, type Evening } from './weather.ts';
 
@@ -220,6 +221,12 @@ const WISH = 1.8;
 const SLIDE = 38;
 /** Milliseconds after time has stopped in which a finger was still busy with the rally. */
 const BUSY = 350;
+
+/** Seconds on the clock in which the front page goes dark at the end of a moment, and how near something may come to its cameras, in metres. */
+const FADES = 0.22;
+const CLOSE_UP = 0.1;
+/** Seconds of film that everybody has been moving for when a take starts, so that hair, clothes and feet have settled. */
+const SETTLES = 0.7;
 
 const straight = (): Record<View, number> => ({ behind: 0, tv: 0, head: 0, above: 0, eyes: 0 });
 
@@ -486,6 +493,7 @@ export class Director {
 
   /** Films what comes before a match with whoever is on court, until something else starts. It comes out of the dark. */
   open(showing: Showing, on: Cues): void {
+    this.untone();
     this.closeOpening();
     const { renderer, scene, camera, hall, troupe, post } = this;
     this.mode = 'opening';
@@ -525,7 +533,54 @@ export class Director {
     this.plan(film);
   }
 
+  /**
+   * The highlights behind the front page: these takes of one point, once, with the look of a film. The next film or anything else that is shown ends that. `make` gets
+   * width by height of the picture.
+   */
+  trailer(film: Film, make: (aspect: number) => readonly Take[]): void {
+    this.load(film, { from: 0 });
+    this.takes = make(this.camera.aspect);
+    this.once = true;
+    this.watching = 'film';
+    this.view = 'behind';
+    this.tone();
+    const { from } = this.takes[0]!;
+    for (let t = Math.max(0, from - SETTLES); t < from; t += 0.05) {
+      const [, x, y, z] = ballAt(film, t);
+      this.troupe.update(film, t, 0.05, toScene(x, y, z));
+    }
+    this.begin([...this.takes]);
+  }
+
+  /** Nothing can be seen until something is shown. */
+  blackout(): void {
+    this.covered = true;
+    this.leaving = null;
+    this.dark = 1;
+    this.veil.style.opacity = '1';
+  }
+
+  /** The takes of the front page while they are shown, and how much of their look this phone had to give up: first what is out of focus, then all of it. */
+  private takes: readonly Take[] | null = null;
+  private plainer = 0;
+  private get take(): Take | null {
+    return this.takes?.find((q) => q === this.part) ?? null;
+  }
+
+  private tone(): void {
+    this.post.cinema(this.takes !== null && this.level > 0 && this.plainer < 2);
+    this.post.blurs = this.level > 1 && this.plainer < 1;
+  }
+
+  /** Everything else has the look of the game. */
+  private untone(): void {
+    if (!this.takes) return;
+    this.takes = null;
+    this.tone();
+  }
+
   private load(film: Film, o: PlayOptions): void {
+    this.untone();
     const same = this.film === film && this.mode === 'film' && o.from === undefined;
     if (this.opening) this.closeOpening();
     const jumps = this.mode === 'film' && this.film !== null && this.onward !== film && !(o.freezeAt ?? null);
@@ -630,7 +685,8 @@ export class Director {
     // When no time goes by in between it is a cut and no more. Otherwise it goes through the dark.
     if (!goesOn) {
       this.t = part.from;
-      this.dark = Math.max(this.dark, again ? BLINK : 1);
+      // In a trailer one picture simply follows the other.
+      if (first || !this.takes) this.dark = Math.max(this.dark, again ? BLINK : 1);
     }
     this.cut ||= !goesOn || this.watching === 'film';
     const rest = this.reel.slice(i + 1);
@@ -650,6 +706,7 @@ export class Director {
 
   /** One pair at the net, facing the camera, or `all` four: the second pair behind the first. */
   parade(pair: 0 | 1, o: { mood?: number; lift?: number; solo?: boolean; near?: boolean; all?: boolean; row?: readonly (number | null)[] } = {}): void {
+    this.untone();
     if (this.opening) this.closeOpening();
     this.mode = 'parade';
     this.posing = { pair, mood: o.mood ?? 0, solo: o.solo ?? false, near: o.near ?? false, all: o.all ?? false, row: o.row ? [...o.row] : null, apart: this.shape.wide ? 0.85 : 0.43 };
@@ -848,6 +905,7 @@ export class Director {
     this.hall.quality(level);
     this.post.soft = level > 0;
     this.troupe.loose = level > 0;
+    this.tone();
     this.resize();
   }
 
@@ -1088,7 +1146,7 @@ export class Director {
     if (this.paused) return;
     const before = this.t;
     const { filming } = this;
-    const pace = this.slowly ? SLOW : filming ? paceOf(filming, before) : 1;
+    const pace = this.take ? this.take.pace(before) : this.slowly ? SLOW : filming ? paceOf(filming, before) : 1;
     this.t += dt * pace;
     this.report(f, before, this.t, pace < 0.7);
     if (this.t < part.to) return;
@@ -1192,7 +1250,7 @@ export class Director {
   private dim(dt: number): void {
     const f = this.mode === 'film' ? this.film : null;
     const { part } = this;
-    const leaves = part ? (this.following > this.nth || this.once ? 0 : BLINK * smooth((this.t - part.to + DIP.skips) / DIP.skips))
+    const leaves = this.takes ? (this.finishes && part ? smooth((this.t - part.to) / FADES + 1) : 0) : part ? (this.following > this.nth || this.once ? 0 : BLINK * smooth((this.t - part.to + DIP.skips) / DIP.skips))
       : f?.next?.change && this.told.over && !this.brief ? smooth((this.t - closes(f, this.play.linger) + DIP.ends) / DIP.ends) : 0;
     this.dark = Math.max(leaves, this.dark + (this.leaving ? dt / DIP.skips : -dt / DIP.back));
     if (this.leaving && this.dark >= 1) {
@@ -1391,7 +1449,9 @@ export class Director {
     this.aim(f, ball, dt);
     const k2 = this.filming ? 30 : this.roams ? 20 : this.turning ? 18 : this.looking && !this.frozen ? 14 : this.frozen ? 5 : this.low && this.mine ? (this.waits ? 11 : this.since < 0.6 ? 9 : 12) : this.since < 1.2 ? 9 : 6.5;
     this.chaser.level = this.roams;
-    this.chaser.update(this.camera, dt, k2, this.cut, this.still);
+    // A camera of a trailer knows exactly where it has to be.
+    this.chaser.update(this.camera, dt, k2, this.cut || this.takes !== null, this.still);
+    this.style();
     this.overlay.update(this.show, this.camera.position, {
       pulse: this.still ? 1 : 0.5 + 0.5 * Math.sin(this.clock * 3), dragging: this.dragging, close: this.close, dt,
     });
@@ -1399,6 +1459,21 @@ export class Director {
       ball, calm: this.calm, top: this.top, camera: this.camera,
       glass: { age: glass ? age - glass.t : 9, p: glass ? toScene(glass.x, glass.y, glass.z) : ball }, beside: this.aside, roams: this.roams || filming !== null, crew: filming !== null,
     });
+  }
+
+  /** What a camera of the front page does that no other one does: the horizon tilts, and something may come very close. */
+  private style(): void {
+    const { take, camera, post } = this;
+    if (!take) return;
+    const { roll, focus, aperture } = take.style(this.t);
+    camera.rotateZ(THREE.MathUtils.degToRad(roll));
+    camera.near = CLOSE_UP;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    Object.assign(post.lens, { focus, aperture });
+    // Signs for somebody who plays.
+    this.ring.visible = false;
+    this.aimed.visible = false;
   }
 
   private drawTrail(s: Stroke | null, age: number, radius: number, dent: Dent | null): void {
@@ -1851,6 +1926,12 @@ export class Director {
     f.slow = rate < 46 ? f.slow + 1 : Math.max(0, f.slow - 1);
     if (f.slow < 3 || this.level === 0) return;
     f.slow = 0;
+    // The front page asks for more than a match, and says nothing about how well that goes.
+    if (this.takes && this.plainer < 2) {
+      this.plainer++;
+      this.tone();
+      return;
+    }
     this.setQuality(this.level - 1);
     this.on.quality?.(this.level);
   }

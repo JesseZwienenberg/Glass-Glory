@@ -332,15 +332,28 @@ small { font-size: 15px; line-height: 1.2; }
 
 /* --- Front page and match sheet ---------------------------------------------------------------- */
 
-.home { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 20px calc(28px + var(--safe-bottom)); background: linear-gradient(transparent 45%, rgb(5 11 22 / 0.94) 82%); }
+/* A film at the top, and the menu below it. `--film` is what the menu leaves of the height, see `Home.tsx`. */
+html:not(.wide) #frame:has(.home) :is(#stage, #tags) { bottom: auto; height: max(160px, var(--film)); }
+.home { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+html:not(.wide) .home::before { content: ''; position: absolute; top: calc(var(--film) - 105px); left: 0; right: 0; height: 106px; background: linear-gradient(transparent, var(--night)); }
+.front { position: relative; display: grid; gap: 10px; padding: 14px 20px calc(18px + var(--safe-bottom)); background: linear-gradient(transparent, var(--night) 16px); }
+.caption { position: relative; padding: 0 20px; font-size: 17px; font-weight: 600; line-height: 1.2; text-shadow: 0 1px 8px var(--night), 0 0 2px var(--night); animation: fades 0.5s; }
+.caption strong { display: block; font-size: 1.3em; font-weight: 800; }
 .corner-tool { position: absolute; top: calc(10px + var(--safe-top)); right: 10px; }
 .notice { margin-bottom: 14px; padding-left: 10px; border-left: 4px solid var(--target); font-size: 19px; line-height: 1.2; text-wrap: balance; }
 .notice.bad { border-left-color: var(--accent); }
-.home h1 { margin-bottom: 26px; font-size: min(27vw, 122px); font-weight: 800; line-height: 0.8; letter-spacing: -0.02em; }
-.home h1 span { display: block; }
+.front .notice { margin: 0; }
+.home h1 { margin-bottom: 8px; font-size: min(17.2vw, 76px); font-weight: 800; line-height: 0.85; letter-spacing: -0.02em; white-space: nowrap; }
 .home h1 span + span { color: var(--accent); }
+.home .play { min-height: 84px; font-size: 33px; }
+.home .play small { font-size: 17px; }
+.way { display: flex; align-items: center; justify-content: space-between; min-height: 80px; padding: 6px 24px 6px 30px; font-size: 27px; font-weight: 800; line-height: 1; clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); }
+.way small { display: block; margin-top: 6px; color: var(--soft); font-size: 17px; font-weight: 600; }
+.others { display: flex; justify-content: center; gap: 4px; }
+.others .quiet { flex: 0 1 auto; min-height: 48px; padding: 0 10px; font-size: 19px; line-height: 1.1; }
+.others small { display: block; color: var(--soft); font-size: 15px; font-weight: 600; }
 .actions { display: grid; gap: 6px; }
-.home .actions .play { min-height: 68px; font-size: 30px; }
+@keyframes fades { from { opacity: 0; } }
 
 .sheet, .spotlight { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
 :is(.sheet, .spotlight) h1 { flex: 1; min-width: 0; align-self: center; font-size: clamp(22px, 6.5vw, 27px); font-weight: 800; line-height: 1; text-shadow: 0 1px 6px #02081f; }
@@ -644,14 +657,18 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
   .views .named small { font-size: 13px; }
   .rows { gap: 4px; }
   .row { min-height: 80px; }
-  .home h1 { margin-bottom: 14px; }
+  .front { gap: 7px; padding-top: 8px; padding-bottom: calc(10px + var(--safe-bottom)); }
+  .home h1 { margin-bottom: 4px; }
+  .home .play { min-height: 70px; font-size: 30px; }
+  .way { min-height: 66px; font-size: 25px; }
+  .way small { margin-top: 4px; }
 }
 
-/* A phone on its side is too low for either layout. */
-@media (max-height: 480px) and (orientation: landscape) {
-  #frame { visibility: hidden; }
-  #turn { display: grid; }
-}
+/* A phone on its side is too low for either layout, and so is a very low window on a computer. */
+.flat #frame { visibility: hidden; }
+.flat #turn { display: grid; }
+@media (pointer: fine) { #turn span:first-child { display: none; } }
+@media not (pointer: fine) { #turn span:last-child { display: none; } }
 
 /* --- A wide window ------------------------------------------------------------------------------ */
 
@@ -672,7 +689,25 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
 .wide .menu .review { padding-top: 0; }
 .wide .menu .review > :not(.stay) { background: none; }
 .wide .overlay > :is(.settings, .slip) { width: var(--column); max-height: 100%; }
-.wide .home h1 { font-size: 112px; }
+/* On the front page the film fills the window, and the dark side of it is for the menu. */
+.wide .menu:has(.home)::before { inset: 0 -420px 0 0; background: linear-gradient(90deg, var(--night), rgb(5 11 22 / 0.92) 42%, rgb(5 11 22 / 0.66) 62%, transparent); }
+.wide .home { justify-content: center; right: auto; width: calc(var(--column) + 62px); padding-left: 62px; }
+.wide .front { gap: 12px; padding: 20px 0; background: none; }
+.wide .home h1 { margin-bottom: min(3vh, 30px); font-size: min(calc(var(--column) * 0.35), 21vh); line-height: 0.82; }
+.wide .home h1 span { display: block; }
+.wide .home .play { min-height: clamp(70px, 9.6vh, 104px); font-size: 38px; }
+.wide .way { min-height: clamp(64px, 8.7vh, 94px); font-size: 31px; }
+.wide .others { justify-content: flex-start; margin-left: -4px; }
+.wide .home .corner-tool { position: fixed; top: 24px; right: 24px; }
+.wide .caption { position: fixed; right: 40px; bottom: 32px; font-size: 22px; text-align: right; }
+/* In a low window, as on a laptop with the page made larger, the title goes on one line, so that everything has room. */
+@media (max-height: 600px) {
+  .wide .front { gap: 8px; padding: 10px 0; }
+  .wide .home h1 { margin-bottom: 6px; font-size: calc(var(--column) * 0.2); }
+  .wide .home h1 span { display: inline; }
+  .wide .home .play { min-height: 58px; font-size: 32px; }
+  .wide .way { min-height: 56px; font-size: 26px; }
+}
 
 .wide .match .head, .wide .screen:not(.menu) .career .head { inset: 20px 20px auto; }
 .wide .match .corner { display: block; }
