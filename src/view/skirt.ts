@@ -34,6 +34,8 @@ const OFF = 0.012;
 const KEEPS = { aside: 0.45, near: 0.6 } as const;
 /** How far it stands off at the most, in radians from straight down along the body, beyond the thigh that is up the furthest. A skirt whose legs are straight doesn't open like an umbrella, also not in a dive. */
 const OPENS = 0.55;
+/** And no further up than its own waist, or than what is on top of the thighs: how thick those are, how steep at the most, and how much is left. */
+const OVER = { thick: 0.1, steep: 0.35, free: 0.04 } as const;
 /** How much rather a thigh pushes cloth to the side where that belongs than straight away from itself: or it slides off to the inside of a leg that is far in front, and that leg is bare. */
 const OWN_SIDE = 0.8;
 /** Arm or racket less than this many metres above the hem go under it, and lift it. */
@@ -120,8 +122,12 @@ export class Skirt {
   private readonly down: number[];
   /** For every thigh, which way the cloth of every column lies on it: as around a leg that hangs straight down, turned along with that leg. */
   private readonly sides: THREE.Vector3[][] = [];
+  /** Which way is out for every column: away from the body, and on a thigh that is up away from that. */
+  private readonly outs = Array.from({ length: COLS }, () => V());
   /** Radians from straight down that every column may stand off now. */
   private readonly open = Array.from({ length: COLS }, () => 0);
+  /** Both thighs, seen from the hips. */
+  private readonly thighs: { from: THREE.Vector3; to: THREE.Vector3 }[] = [];
   private readonly limbs: Limb[] = [];
   private readonly had: Limb[] = [];
   /** The racket in the picture before, a moment ago and now. */
@@ -171,9 +177,12 @@ export class Skirt {
       v[i]!.set(0, 0, 0);
     });
     this.open.fill(OPENS);
+    this.ways.forEach(({ sin, cos }, col) => this.outs[col]!.set(sin, 0, cos).transformDirection(hipsNow));
     straight.set(0, -1, 0).transformDirection(hipsNow);
+    this.thighs.length = 0;
     limbs.forEach((l, i) => {
       if (!l.thigh) return;
+      this.thighs.push({ from: l.from.clone().applyMatrix4(inverse), to: l.to.clone().applyMatrix4(inverse) });
       axis.subVectors(l.to, l.from).normalize();
       const up = axis.angleTo(straight);
       goes.copy(axis).transformDirection(inverse).setY(0).normalize();
@@ -182,7 +191,10 @@ export class Skirt {
       this.ways.forEach(({ sin, cos }, col) => {
         own[col]!.set(sin, 0, cos).transformDirection(hipsNow).applyQuaternion(turns);
         // Only on the side where that thigh is.
-        this.open[col] = Math.min(Math.PI, Math.max(this.open[col]!, OPENS + up * smooth((sin * goes.x + cos * goes.z + 0.3) / 0.8)));
+        const much = smooth((sin * goes.x + cos * goes.z + 0.3) / 0.8);
+        if (OPENS + up * much <= this.open[col]!) return;
+        this.open[col] = Math.min(Math.PI, OPENS + up * much);
+        this.outs[col]!.set(sin, 0, cos).transformDirection(hipsNow).lerp(own[col]!, much).normalize();
       });
     });
     limbs.forEach((l, i) => {
@@ -260,7 +272,8 @@ export class Skirt {
     const { sin, cos, wide } = this.ways[own]!;
     const away = Math.max(KEEPS.near * wide, near.x * sin + (near.z - cut.middle) * cos);
     const aside = clamp(near.x * cos - (near.z - cut.middle) * sin, -KEEPS.aside * away, KEEPS.aside * away);
-    near.set(away * sin + aside * cos, Math.min(near.y, cut.top - Math.cos(this.open[own]!) * this.down[i]!), cut.middle + away * cos - aside * sin);
+    const [x, z] = [away * sin + aside * cos, cut.middle + away * cos - aside * sin];
+    near.set(x, Math.min(near.y, this.highest(x, z), cut.top - Math.cos(this.open[own]!) * this.down[i]!), z);
     q.copy(near).applyMatrix4(hipsNow);
     // The body itself, around the hips.
     const low = smooth((near.y - cut.hips + 0.12) / 0.06);
@@ -286,7 +299,7 @@ export class Skirt {
       if (l.ball) {
         outward.set(sin, 0, cos).transformDirection(hipsNow);
         q.addScaledVector(outward, Math.min(0, -near.dot(outward) - thick));
-      } else if (l.arm && nearby.copy(axis).multiplyScalar(down).add(l.from).applyMatrix4(inverse).y > cut.hem + LIFTS) q.addScaledVector(outward.set(sin, 0, cos).transformDirection(hipsNow), far - thick);
+      } else if (l.arm && nearby.copy(axis).multiplyScalar(down).add(l.from).applyMatrix4(inverse).y > cut.hem + LIFTS) q.addScaledVector(this.outs[own]!, far - thick);
       else if (l.thigh) {
         outward.copy(near).divideScalar(thick).addScaledVector(this.sides[k]![own]!, OWN_SIDE).normalize();
         const along = near.dot(outward);
@@ -303,6 +316,21 @@ export class Skirt {
       if (more > 0 && more < RACKET.pushes && (sign * now.face.y < 0.5 || nearby.copy(now.at).addScaledVector(now.dir, clamp(along, 0, RACKET.middle)).applyMatrix4(inverse).y < cut.hem + LIFTS)) q.addScaledVector(now.face, sign * more);
     }
     this.floor(q);
+  }
+
+  /** How high a place may be that is so far to the side and to the front of the hips: on the thighs, and in between from one to the other. */
+  private highest(x: number, z: number): number {
+    let [sum, all] = [0, 0];
+    for (const { from, to } of this.thighs) {
+      const [dx, dz] = [to.x - from.x, to.z - from.z];
+      const wide = dx * dx + dz * dz;
+      const u = clamp(((x - from.x) * dx + (z - from.z) * dz) / Math.max(0.01, wide), 0, 1);
+      // The nearest one counts most. Straight above the middle of a steep one it is further to the top of it.
+      const w = 1 / (0.002 + (x - from.x - u * dx) ** 2 + (z - from.z - u * dz) ** 2);
+      sum += w * (mix(from.y, to.y, u) + OVER.thick / Math.max(OVER.steep, Math.sqrt(wide) / from.distanceTo(to)) + OVER.free);
+      all += w;
+    }
+    return all ? Math.max(this.cut.top, sum / all) : Infinity;
   }
 
   private floor(q: THREE.Vector3): void {
