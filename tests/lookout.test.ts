@@ -222,7 +222,8 @@ describe('on the screen', () => {
 
   test('my own player goes there too', () => {
     let [asked, there] = [0, 0];
-    for (let seed = 1; seed <= 120 && asked < 5; seed++) {
+    // With five of them one that goes elsewhere more is a failure: over sixty it is 58 and more.
+    for (let seed = 1; seed <= 400 && asked < 15; seed++) {
       const s = new Session(newSave(setupFor(seed, 0), 0));
       for (;;) {
         s.skip();
