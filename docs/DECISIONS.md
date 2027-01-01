@@ -969,6 +969,7 @@ One line each: what was chosen, and why.
 - **"Play" goes under the right thumb there, and how to hit it under the left**: that is how a phone is held on its side. The court gives up a little on either side for it, so no finger is ever over the players.
 - **The bench asks its question across the court on such a phone**: nobody plays between the sets, and all four answers have to be in sight within ten seconds.
 - **With a lesson above them the shots only show their names there**: there is no height for both, and what a shot is for comes as soon as it is tapped.
+- **With a keyboard on such a phone the search shows only the field, the faces where they fit, and "Choose"**: half of the height is left, the button says the name already, and the player stands beside it.
 - **Turning the phone never counts as a swipe**: fingers that were on the screen are forgotten, and a target that was being dragged goes back, because a finger that holds the phone moves along.
 
 ## The short replays from beside the court (1 January)
