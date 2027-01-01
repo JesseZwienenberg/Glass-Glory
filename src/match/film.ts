@@ -1046,6 +1046,8 @@ export function tryOf(film: Film, i: number, seat: number): Try | null {
 }
 
 const on: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+/** Somebody who is this close to the net when a smash gets to the glass waits for it there, and then their partner lets it go. */
+const WAITS = 4;
 function findTry(film: Film, i: number, seat: number, until: number): Try | null {
   const s = film.strokes[i]!;
   const last = i === film.strokes.length - 1 && film.over !== null;
@@ -1059,8 +1061,8 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
   const back = -facing(teamOf(seat));
   // They see a hard smash coming back off the glass, so nobody throws themselves at it before that.
   const wall = path.smashed || path.kick ? path.marks.find((m) => (m.on === 'glass' || m.on === 'mesh') && m.t <= path.dead)?.t : undefined;
-  // Unless it doesn't stay there: who is at the back then has to stop it before the glass, or nobody does (`letsGo`).
-  const stabs = last && path.smashed === true && wall !== undefined && (s.end === End.CameBack || path.out !== null) && Math.abs(me(wall).y) >= FLIES.deep;
+  // Unless it doesn't stay there and nobody waits for it at the net: who is at the back then has to stop it before the glass, or nobody does (`letsGo`).
+  const stabs = last && path.smashed === true && wall !== undefined && (s.end === End.CameBack || path.out !== null) && Math.abs(me(wall).y) >= FLIES.deep && Math.abs(place(film, seat ^ 1, s.at + wall, on).y) >= WAITS;
   const home = last && s.end === End.CameBack && !stabs ? homeOver(path, back) : null;
   if (home) {
     // One of the two: whoever is nearer to it.
@@ -1075,7 +1077,7 @@ function findTry(film: Film, i: number, seat: number, until: number): Try | null
   const touches = s.end === End.Out ? path.marks[0]?.t : undefined;
   const thrown = s.turns.findLast((q) => q.seat === seat && q.thrown)?.body.since;
   const found = tryFor({
-    ball, me, last, flies: s.end === End.Out, stabs, from: stabs ? 0 : (wall ?? 0), knows: drops ? 0 : (strays ?? 0), drops, until: Math.min(until, touches ?? Infinity, thrown ?? Infinity), bounce: path.marks.find((m) => m.on === 'turf')?.t ?? Infinity,
+    ball, me, last, flies: s.end === End.Out, ...(stabs ? { stabs: wall } : {}), from: stabs ? 0 : (wall ?? 0), knows: drops ? 0 : (strays ?? 0), drops, until: Math.min(until, touches ?? Infinity, thrown ?? Infinity), bounce: path.marks.find((m) => m.on === 'turf')?.t ?? Infinity,
     home: home && home.t, green: film.green[seat] ?? 1, leap: film.legs[seat]!.leap, masters: film.masters[teamOf(seat)],
   });
   // Whoever still lies on the floor after a dive has to let it go.

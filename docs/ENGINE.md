@@ -337,7 +337,7 @@ At the levels below that a kick is worth what it was as well (59 to 60 at 2 to 4
 
 A racket that only just gets there saves less: since these rules a block that goes wrong comes back weakly (`KEPT`) only `blocks` (0.1) times as often when it has no time to spare, and as often as ever with `calmly` (0.5 s).
 
-In the picture (`letsGo` in `src/match/film.ts`) nobody at the back runs forward any more when they can't even be there at a sprint by the time that the ball is over the net or the fence. The one who is nearest to it goes for it before the glass, and reaches for it when it is just out of reach (`src/match/tries.ts`), which happens with four in ten, and the other one stays. Whoever was on the way already runs on, and so does somebody who could just make it.
+In the picture (`letsGo` in `src/match/film.ts`) nobody at the back runs forward any more when they can't even be there at a sprint by the time that the ball is over the net or the fence. The one who is nearest to it goes for it before the glass, and with two out of three they reach for it and just miss (`stabs` in `src/match/tries.ts`), and the other one stays. With a partner at the net they let it go, as before. Whoever was on the way already runs on, and so does somebody who could just make it.
 
 Smashes that stayed in, in 100, by where the others are when it is hit (23,000 to 43,000 points for each, before / now):
 
