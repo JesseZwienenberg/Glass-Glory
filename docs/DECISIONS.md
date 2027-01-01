@@ -1074,6 +1074,8 @@ One line each: what was chosen, and why.
 - **The real arenas of the tour, whatever court was chosen**: they are the places where these pairs play, and it shows what there is to choose from.
 - **The blur is given up before the quality of a match**: the front page asks for more than a match, and says nothing about how well that will go.
 - **A film as high as the menu leaves room for**: Jesse asked for more space for the menu, so the menu decides, and a small phone gets a smaller film instead of smaller buttons.
+- **It stays dark until everybody has their face and hair**: those are pictures that take a moment to come, and somebody bald is worse than a second of nothing.
+- **In a low window the title goes on one line**: with a career and a running friendly there is no room for two.
 
 ## The Spanish umpire and the commentator (1 January)
 
