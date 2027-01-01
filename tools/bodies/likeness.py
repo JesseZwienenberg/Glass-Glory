@@ -25,9 +25,12 @@ from bake import BONES, EYE, LOOSE, MOUTH, Part, Somebody, faces_out, smooth01, 
 from likenesses import LIKENESSES
 from people import MOODS, picture
 from pictures import GREY, HEAD, around, linear, screen, smooth
-from shape import POINTS, clay, places
+from shape import POINTS, clay, moved, places
 
 OUT = Path(__file__).resolve().parents[2] / 'src/view/bodies/pros'
+
+"""Faces that were measured: where points of the head of `who` have to go."""
+MEASURED = Path(__file__).parent / 'measured'
 
 BROWN = '#432a1b'
 
@@ -112,6 +115,19 @@ def sculpt(p, hair, o):
     dy -= o.get('low', 0) * np.exp(-(((y - 0.62) / 0.26) ** 2)) * smooth01((z + 0.55) / 0.5) * smooth01((0.75 - np.abs(x)) / 0.2)
     dx -= side * o.get('narrow', 0) * np.abs(x) * smooth01((y + 1.3) / 0.4) * (1 - eyes) * (1 - 0.5 * front)
     out = p + np.stack([dx, dy, dz], 1)
+    if 'skull' in o:
+        # The head above and behind the face: as a share of how wide, how high and how deep it was, and how much lower its crown is.
+        w, h, d, *crown = o['skull']
+        out[:, 0] *= 1 + (w - 1) * smooth01((y - 0.1) / 0.45)
+        out[:, 1] += (h - 1) * np.maximum(0, y - 0.5) * smooth01((y - 0.5) / 0.3)
+        out[:, 1] -= (crown or [0])[0] * smooth01((-0.3 - z) / 0.7) * smooth01((y - 0.4) / 0.6)
+        out[:, 2] += (d - 1) * np.minimum(0, z + 0.6) * smooth01((-0.6 - z) / 0.3) * smooth01((y + 1.3) / 0.6)
+    if 'ear' in o:
+        # Ears that sit lower or further to the front, and the back of the head comes along.
+        low, ahead = o['ear']
+        back = smooth01((-0.15 - z) / 0.5) * smooth01((y + 1.5) / 0.5)
+        out[:, 1] -= low * back * smooth01((np.abs(x) - 0.62) / 0.14) * np.exp(-(((y + 0.1) / 0.5) ** 4))
+        out[:, 2] += ahead * back
     # Hair stands out from the head: on top, at the sides, and in front over the forehead.
     if hair is not None:
         centre = np.array([0, 0.1, -0.75])
@@ -222,6 +238,31 @@ class Maker:
             ball = np.zeros(n, bool)
             ball[np.unique(t.ravel()[eyeball])] = True
             new[k & ~ball] += clay(marks, {**stay, **one['points']}, still)(new[k & ~ball])
+        if one.get('measured'):
+            # The eyes stay round, and below the collar nothing moves.
+            ball = np.zeros(n, bool)
+            ball[np.unique(t.ravel()[eyeball])] = True
+            m = np.load(MEASURED / f"{one['measured']}.npz")
+            q = k & ~ball
+            go = (moved(new[q], m['src'], m['goal'], m['soft']) - new[q]) * np.clip((new[q, 1:2] + 2.4) / 0.6, 0, 1)
+            # Teeth go along in one piece, a little further back.
+            teeth = (uv[:, 0] < 0.17) & (np.abs(uv[:, 1] - 0.82) < 0.05)
+            tooth = (mine & (np.bincount(t.ravel(), ~teeth, minlength=n) == 0))[q]
+            go[tooth] = go[tooth].mean(0) * [0, 1, 1] - [0, 0, 0.012]
+            go[tooth, 0] += one.get('teeth', 0) * new[q][tooth, 0]
+            new[q] += go
+            if one.get('slit'):
+                # Eyes that are open further to both sides than those of the library: only the lids go, over the eyeball.
+                px, py, pz = new[q].T
+                d = np.abs(px) - 0.319
+                go = one['slit'] * d * np.exp(-((d / 0.19) ** 4) - ((py + 0.01) / 0.11) ** 2) * smooth01((pz + 0.15) / 0.2)
+                new[q] += np.stack([np.sign(px) * go, 0 * go, -0.8 * np.abs(go)], 1)
+            if one.get('shut'):
+                # Lips that touch, so that no teeth are seen between them.
+                skin = (uv[:, 1] < 0.6) & (np.abs(uv[:, 0] - 0.5) < 0.06)
+                row = np.bincount(t.ravel()[skin], uv[skin, 1], minlength=n) / np.maximum(1, np.bincount(t.ravel()[skin], minlength=n)) * HEAD
+                lip = (row > 0) & (np.abs(new[:, 0]) < 0.3)
+                new[:, 1] += lip * one['shut'] * np.where(row < 413.2, -1, 1) * np.exp(-(((row - 413.2) / 7) ** 2)) * smooth01((0.3 - np.abs(new[:, 0])) / 0.1)
         new[k] = sculpt(new[k], hairy[k], one.get('sculpt', {}))
         who.pos = new + mid
         return who
@@ -306,6 +347,23 @@ class Maker:
             bare = (1 - np.clip(np.maximum(mask, np.where(on, amount[..., 0], 0)), 0, 1))[..., None]
             head = np.where((on | (what == 0))[..., None], head * (goal / skin) ** bare, head)
             skin = goal
+        # Stubble in the picture is hair and skin through each other: this much of it, in the colour of the hair instead of that of the skin. With 0 it is shaved off.
+        if 'stubble' in one:
+            line = -0.60 + 0.72 * smooth01((0.12 - z) / 0.95) ** 1.4
+            area = np.maximum(smooth01((line - y) / 0.2), smooth01((-0.48 - y) / 0.05) * smooth01((0.42 - x) / 0.1)) * smooth01((y + 1.5) / 0.3) * smooth01((z + 1.0) / 0.25) * on
+            area = area * (1 - np.clip(3 - 2.5 * np.hypot(x / 0.24, (y + 0.735) / 0.075), 0, 1))
+            deep = np.log((skin @ GREY) / (colour @ GREY))
+            s = np.clip((np.log(skin @ GREY) - np.log(np.maximum(head, 1e-3) @ GREY)) / deep, 0, 1)
+            k = np.clip(s * one['stubble'], 0, 0.97)
+            k = (k * area)[..., None]
+            plain = np.log(skin) + (np.log(np.maximum(head, 1e-3)) - np.log(skin)) * (1 - smooth(s, 0.05, 0.3) * area)[..., None]
+            head = np.where(on[..., None], np.exp(plain * (1 - k) + np.log(np.maximum(colour, 2e-3)) * k), head)
+            mask = np.maximum(mask, 0.5 * k[..., 0])
+        # Skin that was taken from photos: as much of it as its last channel says, and dark hair of it shines like hair.
+        if one.get('skinned'):
+            own = np.asarray(Image.open(MEASURED / f"{one['skinned']}-skin.png").convert('RGBA'), np.float32)
+            k = own[..., 3:] / 255 * on[..., None]
+            head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(np.maximum(linear(own[..., :3]), 2e-3)) * k)
         # What was drawn by hand goes over the skin: how much of every dot it covers, in the colour of the hair or another one.
         for how, tint, more in one.get('drawn', ()):
             cover = getattr(draw, how)(**more)
@@ -322,6 +380,15 @@ class Maker:
             k = (smooth(r, iris * 0.36, iris * 0.5) * (1 - smooth(r, iris * 0.92, iris * 1.02)))[..., None]
             lum = (head @ GREY)[..., None]
             head = head * (1 - k) + k * want(one.get('eyes', BROWN)) * np.clip(lum / np.median(lum[(r > iris * 0.5) & (r < iris * 0.9)]), 0.4, 2)
+        if one.get('whites'):
+            # The white of an eye is never white, and the lid above it throws a shadow on it.
+            cx, cy, iris, _ = [k * HEAD / 1000 for k in pictures.IRIS]
+            r = np.hypot(u - cx, v - cy)
+            ball = 1 - smooth(r, 0.060 * HEAD, 0.064 * HEAD)
+            k = (ball * smooth(r, iris * 0.96, iris * 1.06))[..., None]
+            head = head * (1 - k + k * want(one['whites']) / np.maximum(0.05, np.quantile(head[(r > iris * 1.1) & (r < iris * 2)], 0.85, 0)))
+            shadow = smooth(cy - v, iris * -0.3, iris * 1.0) * 0.55 + smooth(np.abs(u - cx), iris * 1.0, iris * 2.2) * 0.45
+            head = head * (1 - ball * np.clip(shadow, 0, 0.75))[..., None]
         # Another colour of hair keeps the light and dark of every hair, and can be lighter at the ends.
         if one.get('hair_'):
             strong = (mask > 0.75) & on & (y > -0.2)
@@ -364,8 +431,8 @@ def main(library, folder, names):
         sex = 'man' if key[0] == 'm' else 'woman'
         parts, joints = dressed[sex]
         who = make.body(one)
-        face = {k: one[k] for k in ('who', 'hair', 'beard_', 'old', 'pale', 'hairline', 'rest', 'keeps') if k in one}
-        part = bake.with_moods(folder, who, face, lambda: bake.head_of(who, who.bones, parts['shirt'], joints, 14.55 if sex == 'man' else None))
+        face = {k: one[k] for k in ('who', 'hair', 'beard_', 'old', 'pale', 'hairline', 'rest', 'joy', 'keeps') if k in one}
+        part = bake.with_moods(folder, who, face, lambda: bake.head_of(who, who.bones, parts['shirt'], joints, 14.55 if sex == 'man' else None), make.get(one['who']).pos if one.get('measured') else None)
         eyes = (joints['eyeL'] + joints['eyeR']) / 2
         # The map is of the head as it was before it was sculpted: a brow is a brow, however low it hangs.
         plain = make.get(one['who'])
@@ -382,6 +449,11 @@ def main(library, folder, names):
         photo = make.face_photo(one, (spots[0], np.where(iris, 3, what)))
         picture_, bump_, info = pictures.head(library, key, spots, face, screen(photo).round().astype(np.uint8))
         picture_, info = make.paint(one, picture_, info, (spots[0], np.where(iris, 3, what)))
+        if one.get('skinned'):
+            # The folds of the library are of somebody else: a good part of them goes where the skin is from a photo.
+            own = Image.open(MEASURED / f"{one['skinned']}-skin.png").getchannel('A').resize((HEAD // 2, HEAD // 2), Image.LANCZOS)
+            k = np.asarray(own, np.float32)[..., None] / 255 * 0.65
+            bump_[:, :HEAD // 2] = (bump_[:, :HEAD // 2] * (1 - k) + np.array([128, 128, 255]) * k).round().astype(np.uint8)
         more = None
         if one.get('locks') and wide == 1:
             # Locks of their own, with their pictures next to that of the head.
