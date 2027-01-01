@@ -59,6 +59,8 @@ describe('a point that the tape of the net wins', () => {
       expect(sorry.from).toBeGreaterThan(overFor(f, sorry.seat));
       expect(five.at - RAISES).toBeGreaterThan(sorry.to - 0.01);
       expect(five.fists).toEqual([0, 0]);
+      // The short slap at the chest, and not hands in front of the face.
+      expect(five.rise).toBeLessThan(0);
       // It doesn't hold up the game: only somebody who has to come back into the court or get up takes longer.
       expect(five.at - f.over!.at).toBeLessThan(5);
     }
