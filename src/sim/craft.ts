@@ -182,9 +182,11 @@ export const Rules = {
   Wears: 74,
   /** A smash without topspin is a lot faster, and a hard one from close to the net also flies back off the glass. The best choose it there. See `BULLET` and `RICOCHET`. */
   Bullet: 76,
+  /** One of the pair also runs in for a smash from further back when good players below the very top hit it, as they did at level 0. See `RUSH`. */
+  Everywhere: 77,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Bullet;
+export const NOW: Rules = Rules.Everywhere;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

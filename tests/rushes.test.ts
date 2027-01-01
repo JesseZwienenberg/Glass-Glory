@@ -71,8 +71,21 @@ describe('a smash off a slow ball at level 0', () => {
   });
 
   test('wins as much as it did', () => {
-    expect(Math.abs(share(now, (s) => s.won) - share(before, (s) => s.won))).toBeLessThan(0.07);
+    // Later rules made the smash itself better: `Rules.Bullet`.
+    const then = slow(smashes(0, 900, Rules.Rushes));
+    expect(Math.abs(share(then, (s) => s.won) - share(before, (s) => s.won))).toBeLessThan(0.07);
   });
+});
+
+test('at level 3 somebody also goes for one from further back, and it still wins as much (`Rules.Everywhere`)', () => {
+  const far = (rules: Rules): Smash[] => slow(smashes(3, 1200, rules)).filter((s) => s.from > 4 && s.from < 8);
+  const [now, before] = [far(NOW), far(Rules.Bullet)];
+  expect(now.length).toBeGreaterThan(150);
+  const back = (all: Smash[]): number => share(all, (s) => s.there > 5.5);
+  expect(back(now)).toBeLessThan(0.13);
+  expect(back(before)).toBeGreaterThan(back(now) + 0.05);
+  expect(share(now, (s) => s.ran === 2)).toBeLessThan(0.02);
+  expect(Math.abs(share(now, (s) => s.won) - share(before, (s) => s.won))).toBeLessThan(0.1);
 });
 
 test('beginners still hardly ever run in, because there is nothing to catch', () => {
