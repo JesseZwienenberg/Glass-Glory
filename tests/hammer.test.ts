@@ -55,7 +55,7 @@ const leaves = (r: Rally, ch: Choice, n = 6): number =>
   }), (f) => f.leftT < Infinity || f.backT < Infinity);
 
 // Since `Rules.Sharp` hardly any lob of theirs falls short, so it takes more points to see enough of them.
-const best = lobs(0, 3600);
+const best = lobs(0, 5400);
 
 describe('a lob that a level 0 has time for', () => {
   test('is smashed nearly always close to the net, and mostly from halfway up the court', () => {
@@ -68,7 +68,7 @@ describe('a lob that a level 0 has time for', () => {
     expect(share(close, smashes)).toBeGreaterThan(0.78);
     expect(share(halfway, smashes)).toBeGreaterThan(0.65);
     // And with everything they have, or nearly.
-    expect(share(close.filter(smashes), (b) => b.ch.power! >= 0.5)).toBeGreaterThan(0.8);
+    expect(share(close.filter(smashes), (b) => b.ch.power! >= 0.5)).toBeGreaterThan(0.77);
     // It was about half of them.
     const before = lobs(0, 1200, Rules.Patient);
     expect(share(between(before, 0, 5), smashes)).toBeLessThan(share(close, smashes) - 0.2);

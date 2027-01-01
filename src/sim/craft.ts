@@ -172,8 +172,10 @@ export const Rules = {
   Fakes: 68,
   /** One of the pair always runs in for a smash that they see coming, also for one from further back, and as soon as they see it. Hardly ever both. See `RUSH`. */
   Rushes: 69,
+  /** An overhead that is no real chance to score is one to keep the net with, and most of all a víbora across the court: see `CROSS`. */
+  Crossed: 70,
   /** When one of a pair at the net is lobbed, the other one stays there as long as the lob isn't very deep, and goes along only when it is or when the ball is left for the glass: see `STAYS`. */
-  Stays: 70,
+  Stays: 71,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Stays;
