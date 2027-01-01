@@ -213,6 +213,8 @@ export const Rules = {
   Ventures: 90,
   /** Nobody who is up the court gives ground behind a ball that the others can't punish, most of all behind a lob that has gone over them, also when they are not at the net yet: see `GAINS`. */
   Gains: 91,
+  /** In a long rally everybody gets into it: a little more accurate, and a little sooner in for something special. See `FLOW` in `rally.ts`. */
+  Flow: 92,
   /** And a pair at the net stays there when their own smash comes back off the glass, unless the others can hit it down: see `COMES_UP` in `rally.ts`. */
   Braves: 94,
 } as const;

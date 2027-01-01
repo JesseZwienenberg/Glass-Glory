@@ -246,11 +246,23 @@ export const followDelay = (b: Body, chemistry: number, sense = 0): number => Ma
 /** Metres that somebody without much sense of position is off the right spot. Nobody is better than right. */
 const offOf = (sense: number): number => Math.max(-0.2, -CRAFT.sense.off * sense);
 
-/** Tired legs and nerves, and for a player with signatures also how the rally went so far. */
+/**
+ * What a long rally does to all four (Jesse: "it should just make the chance of a long rally being really cool a little bit higher"). It begins with the ball after `from` strokes, the serve included, grows with every stroke and is there in full at `full`.
+ * `sure` is the share that goes off the spread of every stroke then, and `dares` how much more often somebody feels like something special: a ball between the legs, a dive or a stroke that is only for show. Nobody is told: the
+ * ring on the floor is the real one, and that is all there is to see of it.
+ */
+export const FLOW = { from: 10, full: 20, sure: 0.12, dares: 0.5 };
+/** How much of that there is for the ball that is played now, 0 to 1. */
+export const flowOf = ({ ctx, shots }: Pick<Rally, 'ctx' | 'shots'>): number => (ctx.rules >= Rules.Flow ? inFull((shots - FLOW.from + 1) / (FLOW.full - FLOW.from + 1)) : 0);
+/** How much more often they do something special with it. */
+export const daringIn = (r: Pick<Rally, 'ctx' | 'shots'>): number => 1 + FLOW.dares * flowOf(r);
+
+/** Tired legs and nerves, and how the rally went so far: a long one helps everybody a little, and some signatures go by it. */
 export function strainOf(r: Rally, s: Seat, tx: number): number {
   const f = s.flair;
-  if (!f) return s.strain;
-  return s.strain * rhythmOf(f, r.shots, r.lastSide[s.index]!, sideOf(teamOf(s.index), tx));
+  const strain = s.strain * (1 - FLOW.sure * flowOf(r));
+  if (!f) return strain;
+  return strain * rhythmOf(f, r.shots, r.lastSide[s.index]!, sideOf(teamOf(s.index), tx));
 }
 
 const bestIn = (list: readonly Contact[]): Contact => list.reduce((best, k) => (k.ok && (!best.ok || k.comfort > best.comfort) ? k : best));
@@ -722,7 +734,6 @@ export class Rally {
     this.strokes++;
     this.hits[h]!++;
     if (this.history) this.remember(ch, c, flightSeed, serving ? serveBox.side : 0, sent === ch ? null : sent.shot);
-    if (ctx.rules >= Rules.Thrown && !serving) flight.dare = this.dare();
     this.ball = this.steerable >= 0 ? { launch: { ...launch }, seed: flightSeed, side: serving ? serveBox.side : 0, heavy: stroke.heavy } : null;
 
     if (serving) {
@@ -741,6 +752,7 @@ export class Rally {
       }
     }
     this.shots++;
+    if (ctx.rules >= Rules.Thrown && !serving) flight.dare = this.dare();
     if (!serving) this.lastSide[h] = sideOf(team, sent.tx);
     this.incoming = sent.shot;
     this.loose = this.contacts[ch.contact]!.lunge > 0;
@@ -1312,7 +1324,7 @@ export class Rally {
 
   /** How much somebody has to feel like it to throw themselves at the ball in the air. It hangs on the rally alone, so the same ball always gets the same answer. */
   private dare(): number {
-    return (hash(this.seed, this.strokes, 51) >>> 0) / 2 ** 32;
+    return (hash(this.seed, this.strokes, 51) >>> 0) / 2 ** 32 / daringIn(this);
   }
 
   /** The one who had the ball cannot get there any more: their partner tries. */

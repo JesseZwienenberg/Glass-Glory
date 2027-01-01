@@ -281,7 +281,7 @@ export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hi
     let was = is(s.at).out;
     for (let t = s.at + LOOKS; t < last + LOOKS; t += LOOKS) {
       const now = is(Math.min(t, last)).out;
-      if (now !== was) flips.push({ k, crosses: t - LOOKS / 2, now });
+      if (now !== was) flips.push({ k, crosses: Math.min(t - LOOKS / 2, last), now });
       was = now;
     }
   });
@@ -314,7 +314,7 @@ export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hi
         const rests = turns.findLast((q) => q.rest);
         let to = crosses;
         // Whoever goes out for a tap that hasn't been hit yet (`VENTURE`) doesn't know where it will come, so the rest of the way is another run.
-        if (now) to = Math.min(hit, rests ? s.at + rests.body.since : Infinity, crosses + (by.steered ? after : before), next && next.hitter !== seat && next.at > crosses ? next.at : Infinity);
+        if (now) to = Math.min(hit, rests ? s.at + rests.body.since : Infinity, crosses + (by.steered ? after : before), next && next.hitter !== seat ? next.at : Infinity);
         else {
           far = 0;
           for (let u = crosses; u <= Math.min(hit, crosses + after); u += LOOKS) {

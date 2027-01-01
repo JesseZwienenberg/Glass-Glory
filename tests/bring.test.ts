@@ -328,7 +328,7 @@ describe('in the picture', () => {
 
   test('nobody has their head or their racket in the glass, the fence or the net while they pick it up by hand right beside it', () => {
     const n = { wall: 0, net: 0 };
-    for (const f of matches[2]!) {
+    for (const f of [...matches[2]!, ...matches[0]!]) {
       const b = f.next && pauseAfter(f)?.bring;
       if (!b || f.next!.change) continue;
       const { x, z } = b.ball;
