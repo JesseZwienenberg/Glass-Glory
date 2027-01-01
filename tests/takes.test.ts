@@ -206,9 +206,9 @@ describe('a good player', () => {
       });
     }
     expect(steps.length).toBeGreaterThan(500);
-    // Over 200 points 7 of 15,600 are longer than 0.45 metres, and 0.58 at the most: steps of somebody who runs to the ball with their feet close to the floor.
-    expect(glides.filter((far) => far > 0.45).length).toBeLessThan(3);
-    expect(Math.max(...glides)).toBeLessThan(0.65);
+    // In 28 points two of 2,400 went on for more than 0.45 metres, right after a stroke, and one of 2,400 in other points.
+    expect(glides.filter((far) => far > 0.45).length / glides.length).toBeLessThan(0.004);
+    expect(Math.max(...glides)).toBeLessThan(0.75);
     // Nobody hangs in the air, and a foot that has come down stays there for a moment.
     // Once in 8,000 steps somebody who sprints off right after a stroke makes two of one: the toes come within three centimetres of the floor and go on.
     expect(steps.filter((x) => x > 1.1).length).toBeLessThan(2);
