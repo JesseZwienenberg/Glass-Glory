@@ -552,15 +552,16 @@ const [fingers, palmTo] = [V(), V()];
 
 /** Seconds before and after a hit in which the hips go to a ball that the arm doesn't reach by itself, and come back. */
 const GOES = 0.32;
-/** How that ball changes on the way: this quickly the way of the hips follows. */
+/** How that ball changes on the way: this quickly the way of the hips follows. And this quickly the last centimetres go away again that were only needed at the ball itself. */
 const LEARNS = 30;
+const FADES = 25;
 /** Works out beforehand how far the hips have to go at the hits that are close, so that they do it bit by bit. */
 function foresee(f: Figure, p: Puppet, a: Cue): void {
   p.goes = p.goes.filter((g) => Math.abs(a.t - g.t) < GOES && a.swings.some((s) => Math.abs(s.t - g.t) < 0.1));
   for (const s of a.swings) {
     if (!s.stands || Math.abs(a.t - s.t) > GOES) continue;
     let going = p.goes.find((g) => Math.abs(g.t - s.t) < 0.1);
-    const is = [s.kind, s.take, s.t, s.at.x, s.at.y, s.at.z, s.stands.x, s.stands.z].map((x) => (typeof x === 'number' ? x.toFixed(2) : x)).join();
+    const is = [s.kind, s.take, s.t, s.at.x, s.at.y, s.at.z, s.stands.x, s.stands.z, p.aways.leans(s.t, LOOKS.every)].map((x) => (typeof x === 'number' ? x.toFixed(2) : x)).join();
     if (!going || (going.for !== is && a.t < s.t)) {
       const then: Puppet = Object.assign(Object.create(Object.getPrototypeOf(p) as object) as Puppet, p, { dt: 0, turn: p.want - p.after, sides: [new Map(), new Map()] satisfies Puppet['sides'] });
       const to = pose(f, then, { ...a, t: s.t, ...s.stands }, true);
@@ -1083,12 +1084,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       hop += Math.max(0, g.hips.y * k);
       bow(tmp.b.copy(g.back as THREE.Vector3).multiplyScalar(k));
     }
-    if (!tells) {
-      // For a ball that goes past them the hips go aside a bit, and the back bends away from it.
-      const gives = aways('trunk', tmp.a);
-      hips.addScaledVector(gives, SWAYS.hips);
-      bow(tmp.b.set(gives.z, 0, -gives.x).multiplyScalar(SWAYS.back / D.s));
-    }
+  }
+  if (!tells) {
+    // For a ball that goes past them the hips go aside a bit, and the back bends away from it. At the hit the arm has to reach from there too.
+    const gives = aways('trunk', tmp.a);
+    hips.addScaledVector(gives, SWAYS.hips);
+    bow(tmp.b.set(gives.z, 0, -gives.x).multiplyScalar(SWAYS.back / D.s));
   }
   const trunk = (): void => {
     put(B.pelvis, joint('pelvis', j.up).sub(middle).applyMatrix4(rot.pelvis).add(hips), rot.pelvis);
@@ -1379,13 +1380,22 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   }
   j.fist.copy(j.handR);
   let wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, HELD, p.holds[3]!);
+  // What they went further a moment ago goes away bit by bit, also right after the hit.
+  if (!asks && !tells && Math.abs(p.short.x) + Math.abs(p.short.y) + Math.abs(p.short.z) > 1e-4) {
+    const e = Math.exp(-FADES * p.dt);
+    for (const i of ['x', 'y', 'z'] as const) hips[i] += p.short[i] *= e;
+    hop += Math.max(0, p.short.y);
+    trunk();
+    shoulderOf(-1, j.fist, j.shR);
+    wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, HELD, p.holds[3]!);
+  }
   // What the arm is still short of a ball, the whole body goes further: a hop for a high one, the knees for a low one.
   let spare = 0;
   for (let i = 0; i < 7 && missed.much > 0; i++) {
     const d = tmp.a.copy(j.handR).sub(whips).sub(j.shR);
     const far = d.length() - (D.upper + D.fore) * 0.998;
-    // Only at the ball it has to be exact.
-    if (i === 0) spare = Math.max(0, far) * (1 - smooth(missed.much * 2 - 1));
+    // Only at the ball it has to be exact, and they don't jump there.
+    if (i === 0) spare = Math.max(0, far) * (1 - smooth(missed.much));
     const short = far - spare;
     if (short < 0.002) break;
     d.setLength(Math.min(short, FURTHER * D.s));
@@ -1410,6 +1420,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, HELD, p.holds[3]!);
   }
   if (asks) return went;
+  if (p.dt > 0) for (const i of ['x', 'y', 'z'] as const) p.short[i] += went.hips[i];
   p.holds[3] = wrist;
   const wanted = tmp.c.copy(j.handR).sub(j.fist).clone();
   unfolds(j.handR, j.shR, -1);
