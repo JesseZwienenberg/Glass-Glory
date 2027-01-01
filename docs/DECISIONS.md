@@ -1024,6 +1024,7 @@ One line each: what was chosen, and why.
 - **Both are a whole movement now, and the old poses are gone** (Jesse: "The tweener animation is really bad. The shots between the legs, I mean."): the arm did it alone, poked down within 75 ms and came back the same way, with the legs close together, and from close by the racket went through a thigh. Poses of an arm can't make a swing like that, because it lives from the legs, the back and the head.
 - **Made from what coaches write, not from film**: racket up early, over the ball, feet wider than the shoulders, a swing like a pendulum, contact low and slightly behind them. There is no film of it with a licence that we could measure.
 - **A hop with the back to the net, and two feet on the floor with the face to it**: whoever runs after a ball at 3 to 5 m/s can't stand still with their legs wide at the hit, and whoever waits for it can.
+- **They take about half a second to turn around afterwards** (a quarter of a second at first, which looked as if somebody spun them around): a guess, because there is no film to measure it on. Their own next ball came after 1.7 seconds at the earliest in 75 of these shots, so there is time for it.
 - **With the face to the net the racket comes from behind the thigh on its own side**: from the front it can't swing forward through the legs. That is how it is played.
 - **Who gets to which ball and what it does is the same**: only `src/view` changed.
 
@@ -1194,6 +1195,9 @@ One line each: what was chosen, and why.
 - **A front tweener by hand is as good as the best other shot, not better** (`Rules.Seen`, from the test): it is for the show, and a button that is always right isn't a choice. The others read it sooner now, instead of it going out more often: a trick that fails is no fun.
 - **In a dive every shot says so on the list, none is "Safe" and no lesson comes first** (from the test): "Hard and deep" is not what comes of it, and what it costs is the news.
 - **Every arena of the tour gets the big clip before a match, not only Milano** (1 January, Jesse: "When the match is played on the Milano P1 court make sure it says that like you see in the clip"): all 28 are tournaments of the same tour, and each says its own name.
+- **The clip before a match has music of our own, not that of Premier Padel** (1 January, Jesse: "Can you add the Premiere Pedal intro music to the intro video?"): that recording and its melody belong to somebody else, and this page and repository are public. Ours is in the same style, after measuring Jesse's recording of a broadcast (Jesse: "make it sound a bit similar"): its tempo, its kinds of sounds, how full it is and how it builds up. Notes, chords and rhythms are drawn by the game itself, and nothing of the recording is in here.
+- **Whoever wants other music picks a file of their own** (1 January, Jesse: "Can you not just use the original Premiere Padel music?"): this page is public, so a recording of somebody else can't be in it, but what somebody has on their own phone they may play there. It stays in that browser.
+- **The music is written by the game for every clip**, not one file: no clip is the same as the one before, the cuts stay on the beat however long a take lasts, and there is nothing to download.
 - **At a club the clip is shorter and has no crowd, tunnel or sign** (Jesse: "make it a bit more casual as there are not a lot of fans").
 - **The photo of the four at the net comes in about half of the clips** (Jesse: "sometimes"): often enough to see it, and seldom enough to be glad of it.
 - **The round on the board is drawn** ("Quarter final"): a friendly has none, and the board of the example has one. A match of a career shows its own title.
@@ -1238,8 +1242,6 @@ Jesse asked for a menu like the team selection of FIFA, with a search, suggested
 - **Chances show after 50 matches of the computer** (from the test): before that the number jumped up to 20 points and looked as certain as the last one.
 - **My own pair is complete after one choice** (from the test): two taps on the same big button put somebody else in my place.
 - **A last name is found although only its letter is shown** (from the test): in a list of hundreds with the same first name there is no other way, and it gives nothing away to whoever doesn't know the name.
-- **The clip before a match has music of our own, not that of Premier Padel** (1 January, Jesse: "Can you add the Premiere Pedal intro music to the intro video?"): that recording and its melody belong to somebody else, and this page and repository are public. Ours has the same kind of energy: deep hits on the cuts, slow heavy drums under fast strings.
-- **The music is written by the game for every clip**, not one file: no clip is the same as the one before, the cuts stay on the beat however long a take lasts, and there is nothing to download.
 
 ## A smash keeps its speed off the glass (1 January)
 
