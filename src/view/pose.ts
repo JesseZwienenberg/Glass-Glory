@@ -447,7 +447,7 @@ function keyOf(m: Moment, { s, hipY, shoulderY, upper, fore, fist, rest }: Dims,
 }
 
 /** Metres per second from which the racket arm begins to swing along with a run, and in how many more it does so all the way. The free arm does so sooner. */
-const SWINGS_ALONG = { racket: [1.3, 2.2], free: [0.5, 1.1] } as const;
+const SWINGS_ALONG = { racket: [1.8, 2.4], free: [0.5, 1.1] } as const;
 /** How far the head of the racket points ahead in a run, at least, and to the side that is away from the body when the hand is behind it. And how far to its own side the elbow of an arm that hangs points at least. */
 const BESIDE = { ahead: 0.3, out: -0.2, elbow: 0.25 } as const;
 /** How much of a further lean the racket doesn't go along with, and how many metres the hands come up, and ahead or the elbows would end up in the belly, for every radian of it. */

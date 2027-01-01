@@ -1,8 +1,9 @@
-/** Weight: nobody takes a foot off the floor while they still lean on it, no foot slides into its place, and nobody squats down with their feet together (Jesse, 1 January: "Look how ridiculous the players in white move"). */
+/** Weight: nobody takes a foot off the floor while they still lean on it, no foot slides into its place, and nobody sprints on the spot (Jesse, 1 January: "Look how ridiculous the players in white move"). */
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
 import { ballAt, overFor, type Film } from '../src/match/film.ts';
+import { HALF_WIDTH } from '../src/sim/court.ts';
 import { Balance } from '../src/view/balance.ts';
 import { stand, type Foot } from '../src/view/feet.ts';
 import { B, type Figure } from '../src/view/figure.ts';
@@ -48,15 +49,22 @@ describe('the hips', () => {
 });
 
 /** One player in one picture. */
-interface Seen { hips: THREE.Vector3; up: THREE.Vector3; feet: { on: boolean; ankle: THREE.Vector3; toe: THREE.Vector3; yaw: number }[]; near: number; v: P2 }
+interface Seen { sprints: boolean; hips: THREE.Vector3; up: THREE.Vector3; feet: { on: boolean; ankle: THREE.Vector3; toe: THREE.Vector3; yaw: number }[]; near: number; v: P2 }
 const at = (f: Figure, bone: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(f.bones[bone]!.matrixWorld);
 
 describe('in a rally of good players', () => {
   const all: { size: number; seen: Seen[] }[] = [];
   let minutes = 0;
-  const source = films(0.5);
-  for (let n = 0; n < 9; n++) {
-    const film: Film = source.next().value;
+  // Five points as they come, and three with a ball from outside the court: then the others go back and come in again.
+  const some: Film[] = [];
+  let outside = 0;
+  for (const film of films(0.5)) {
+    const out = film.strokes.some((s) => Math.abs(s.contact.x) > HALF_WIDTH + 0.1);
+    if (some.length < 5 || out) some.push(film);
+    if (some.length > 5 && out) outside++;
+    if (outside === 3) break;
+  }
+  for (const film of some) {
     const troupe = new Troupe();
     troupe.loose = false;
     troupe.cast(film.left.map((_, k) => dress(`p${k}`, bodyOf(`p${k}`), k < 2)), film.left, () => ({ group: new THREE.Group(), leave: () => {} }));
@@ -75,7 +83,7 @@ describe('in a rally of good players', () => {
           const left = (i === 0) !== a.puppet.left;
           return { on: f.k < 0 && f.up < 0.01, ankle: at(a.figure, left ? B.footL : B.footR), toe: at(a.figure, left ? B.toeL : B.toeR), yaw: f.yaw };
         });
-        seen[seat]!.push({ hips, up: neck.sub(chest).normalize(), feet, near: Math.min(9, ...own), v: { x: a.cue.vx, z: a.cue.vz } });
+        seen[seat]!.push({ sprints: a.puppet.mover?.plays.startsWith('w_run_fast') ?? false, hips, up: neck.sub(chest).normalize(), feet, near: Math.min(9, ...own), v: { x: a.cue.vx, z: a.cue.vz } });
       });
     }
     seen.forEach((s, seat) => {
@@ -128,5 +136,20 @@ describe('in a rally of good players', () => {
       });
     }
     expect(long / minutes).toBeLessThan(18);
+  });
+
+  test('nobody makes the steps of a sprint at the pace of a jog', () => {
+    let [sprints, longest] = [0, 0];
+    for (const { seen } of all) {
+      let slow = 0;
+      for (const s of seen) {
+        if (s.sprints) sprints++;
+        slow = s.sprints && Math.hypot(s.v.x, s.v.z) < 3 ? slow + DT : 0;
+        longest = Math.max(longest, slow);
+      }
+    }
+    expect(sprints).toBeGreaterThan(60);
+    // Only while they get going. Before, whoever went back behind a ball from outside did it for up to two seconds.
+    expect(longest).toBeLessThan(0.45);
   });
 });

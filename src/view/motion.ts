@@ -949,9 +949,10 @@ export class Puppet {
     const { x, z } = c.path(SPRINT.ahead);
     const [v, soon] = [Math.hypot(c.vx, c.vz), Math.hypot(x, z) / SPRINT.ahead];
     const way = Math.abs(wrap(Math.atan2(x, z) - baseYaw(this.seat) - this.turn));
-    const { from: [slow, fast], most } = this.sprints ? SPRINT.stops : SPRINT.starts;
-    const from = (c.runs ?? 0) > 0.5 ? slow : fast;
-    return v > from && soon > from && way < most;
+    const { starts, stops } = SPRINT;
+    if (this.sprints) return Math.max(v, soon) > stops.from && soon > stops.brakes && way < stops.most;
+    const [from, reaches] = (c.runs ?? 0) > 0.5 ? starts.dash : starts.other;
+    return v > from && soon > reaches && way < starts.most;
   }
 
   /** The recording, as they would do it: in a rally like professionals do, and on a walk everybody has their own way. */
@@ -1293,15 +1294,17 @@ const NOTICES_LATER = 0.1;
 const LONGEST = 1.4;
 const BEFORE_GLASS = 0.6;
 /**
- * Whoever runs as hard as they can (`SPRINTS` in `flow.ts`): metres per second `from` which they do and below which they stop, now and so many seconds `ahead`, on a run
- * after a smash or through the gate and on any other one, with how far the way may be from where they look at the `most`, in radians. `takes`: seconds until all of it is there, `leans`: how far they lean forward, in radians, for which the people who were recorded at one pace had no reason.
+ * Whoever runs as hard as they can (`SPRINTS` in `flow.ts`). It starts when they go this fast now and will so many seconds `ahead`, in metres per second: a run after a smash or through the
+ * gate (`dash`) when they have only just set off, as long as they are going to be fast enough. It stops when they are slower than `from`, now and then, or about to go as slowly as `brakes`: anybody
+ * who goes slower than that jogs, or it looks like a sprint on the spot. `most`: how far the way may be from where they look, in radians. `takes`: seconds until all of it is there, `leans`: how far they lean forward, in radians, for which the people who were recorded at one pace had no reason.
  */
-const SPRINT = { starts: { from: [2, 4], most: 0.7 }, stops: { from: [1.5, 3], most: 1.1 }, ahead: 0.3, takes: 0.25, leans: 0.28 } as const;
+const SPRINT = { starts: { dash: [2, 3.3], other: [4, 4], most: 0.7 }, stops: { from: 3.1, brakes: 2.2, most: 1.1 }, ahead: 0.3, takes: 0.25, leans: 0.28 } as const;
 /**
  * What professionals do between their strokes in a rally on television, and the people who were recorded don't, because they waited for a serve: see "How they wait in a rally" in
- * `docs/ARCHITECTURE.md`. They lean further forward by `leans` radians, also on the way, unless they are `bent` already (from there, and all the way so much later). Each foot stands further
- * to its own side: `wide` metres at the net and `deep` as much at the back (from there, and so many metres on), less for whoever goes faster than `slow` m/s and nothing at `fast`. And they
- * stay low: the hips go up and down `bobs` as much around `low`, as a part of how high they are when they stand up.
+ * `docs/ARCHITECTURE.md`. They lean further forward by `leans` radians, also on the way, unless they are `bent` already (from there, and all the way so much later), and sit `back` for it: their
+ * feet are so many metres further to the front for every radian of that, or they would fall over. Each foot stands further to its own side: `wide` metres at the net and `deep` as much at the back
+ * (from there, and so many metres on), but only for whoever hardly moves: less from `slow` m/s on and nothing at `fast`, because nobody gets their weight over feet that far apart on the move.
+ * And they stay low: the hips go up and down `bobs` as much around `low`, as a part of how high they are when they stand up.
  */
 const RALLIES = { leans: 0.26, back: 0.27, bent: [0.4, 0.45], wide: 0.09, deep: 0.4, net: [4.5, 2], slow: 0.3, fast: 1.8, low: 0.93, bobs: 0.5 } as const;
 /** Seconds after which the way of a run says over which shoulder they turn to go there. */

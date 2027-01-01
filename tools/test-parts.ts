@@ -61,6 +61,7 @@ const SLOW: Readonly<Record<string, number>> = {
   'opened': 30,
   'steps': 30,
   'unaided': 30,
+  'weight': 30,
   'force': 25,
   'legs': 25,
   'puzzles/set': 25,
