@@ -51,6 +51,10 @@ export interface Venue {
   chill: readonly [number, number, number];
   /** The open air: a sky by day, and the first lamp is the sun. */
   day?: boolean;
+  /** The open air at night: there is always a sky, also when the weather doesn't matter. */
+  open?: boolean;
+  /** Two colours of what there is to see along the horizon by day, when that isn't a wood in autumn. */
+  horizon?: readonly [string, string];
   /** Shadows that lie on the court as long as the sun shines. */
   shade?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** `hide` is 1 when nothing may stand in the way of the court. `eye` is where the camera is, with ourselves always at z > 0. */

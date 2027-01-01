@@ -992,6 +992,16 @@ One line each: what was chosen, and why.
 - **A foot that is late in a sprint gets a fixed place to come down** (`LATE` in `feet.ts`): once in 30,000 steps it ran along with the body for more than a second and never touched the ground.
 - **At level 3 somebody also runs in for a smash from further back** (`Rules.Everywhere`), although it hardly ever comes home from there: Jesse wants to see "always at least one", and it costs them nothing. Not from level 5 on, because there it loses 2 points in 100.
 - **Four tests that count look at more points or leave more room** (somebody runs in for a smash, a low ball in the net, how often a backliner is at the net, what comes back after a bandeja): other points are played now, and over thousands of them all four are the same as before.
+- **The way to the benches goes to a place in front of the opening first** (`LANE` in `between.ts`) for whoever would otherwise come near the net: the shortest curve through the opening went along the net for more than a second, with the racket in it. Whoever fetches a ball that lies against the net still goes there.
+- **A tap in the net is calm**: half as fast as the first try (4.5 m/s), and it stays in the net for a moment. A jab of two pictures looked like anger, and nobody sees it on a phone.
+
+## The Spanish umpire and the commentator (1 January)
+
+- **Spanish is recorded and not spoken by the phone**, as the English call is: many phones have no Spanish voice, and a phone's voice can't shout. Two made-up voices, recorded with an open model, sound the same on every phone and work offline.
+- **The call stays English until somebody chooses Spanish, and the commentary is on**: Jesse asked for the first as an option, and for the second "right now".
+- **The commentator names no players**: every line is a recording, and there are too many names for that. This is the simple first version.
+- **The commentator says only now and then what shot it is** (`OFTEN`), and never two things within 2.6 seconds: every ball would only be noise.
+- **The umpire waits until the commentator has finished**, and a new serve ends whatever still had to be said: the match never waits for a voice.
 
 ## Fewer mistakes on difficult balls (1 January)
 
@@ -1012,3 +1022,14 @@ One line each: what was chosen, and why.
 - **It shows in what the ball does at the glass** and not only in the number: a kick had all the topspin that the glass minds already, so without `KICK.lent` a third more of it did next to nothing.
 - **The words say it, and no new button**: with such a ball the line under the bar names the spin of their boast, also for a flat smash that leaves it unused.
 - **The weights of the AI were not trained again**: one ball in a hundred is another one, and new weights lost every time that they met the old ones. What they misjudged about it is one number (`SPUN`).
+
+## The arenas of Premier Padel (1 January)
+
+- **Twelve new arenas follow Jesse's pictures, and fifteen are our own idea** (1 January, Jesse: "For all tournaments without a photo, just try to think of what it would probably look like"). For those we looked up where they are played: an ice rink in Bordeaux, the Plaza Mayor in Valladolid, a desert club near the pyramids for NewGiza. For Abu Dhabi, Durban and Riyadh we found no place, so they are made up entirely.
+- **Rotterdam Ahoy is now called "Rotterdam P2"** in the list, like the other tournaments. It is the same court with the same id, so whoever chose it keeps it.
+- **The sponsors in an arena are those on its picture; the others have the sponsors of the whole tour**: a made-up local sponsor would look wrong. Names of players and logos of television channels stay out.
+- **All arenas come from one builder**: Jesse asked not to put too much effort into it, and a fault repaired once is now repaired in all of them.
+- **A list to choose from, instead of a button that goes to the next court**: with 32 of them that would take 31 taps.
+- **Only six arenas are in the open air**: Cancún, Italy, Mexico, NewGiza, Paris and Valladolid. Brussels has a tent, and that counts as a roof: no wind and no rain.
+- **A tournament in the career isn't played in these arenas by itself**: Jesse asked for the looks, and the tournaments of the career have names of their own.
+- **The slow test of balls around the court leaves out nineteen arenas** that differ from others only in colour. All of them passed it once.
