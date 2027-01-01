@@ -70,7 +70,9 @@ describe('a hard ball at somebody at the net', () => {
     expect(c.speed).toBe(was.speed);
     expect(wide(now, c)).toBeLessThan(0.75 * wide(then, was));
     // It comes up less, and it is not that hard any more to send it another way. An easy ball is what it was.
-    expect(c.rise).toBeLessThan(was.rise);
+    expect(volley(context(rating, 1, Rules.Bolts), DRIVE).rise).toBeLessThan(was.rise);
+    // (Since `Rules.Surer` a level 0 gives it a little height instead of going wide, see `CALM`.)
+    expect(c.rise).toBeLessThan(was.rise + 0.05);
     expect(c.stiff).toBeLessThan(was.stiff);
     // (Only that level 3 takes it above the net since `Rules.Early`, and a bit earlier costs a tenth.)
     const easy = wide(now, volley(now, EASY)) / wide(then, volley(then, EASY));
@@ -79,10 +81,12 @@ describe('a hard ball at somebody at the net', () => {
   });
 
   test('is still a reflex from close by', () => {
-    const [now, then] = [context(0), before(0)];
+    // Since `Rules.Surer` a level 0 controls a reflex on a ball that isn't all that fast a bit better: see `CALM`.
+    const [now, last, then] = [context(0), context(0, 1, Rules.Bolts), before(0)];
     const [c, was] = [volley(now, CLOSE), volley(then, CLOSE)];
     expect(c.reflex).toBeGreaterThan(0.9);
-    expect(wide(now, c)).toBeGreaterThan(0.98 * wide(then, was));
+    expect(wide(last, volley(last, CLOSE))).toBeGreaterThan(0.98 * wide(then, was));
+    expect(wide(now, c)).toBeGreaterThan(0.6 * wide(then, was));
     expect(wide(now, c)).toBeGreaterThan(2.5 * wide(now, volley(now, DRIVE)));
   });
 
@@ -143,7 +147,8 @@ describe('power', () => {
   });
 
   test('costs a drive accuracy, and more from a low ball', () => {
-    const [now, then] = [context(0), before(0)];
+    // The ball itself is easier for a level 0 since `Rules.Surer` (`CALM`), but what the swing costs is the same.
+    const [now, then] = [context(0, 1, Rules.Bolts), before(0)];
     const drive = (ctx: PointContext, z: number, power: number): number => {
       const c = Object.assign(new Contact(), { ok: true, kind: Kind.Glass, walls: 1, x: 0, y: 7, z, vx: 0, vy: -4, vz: -2, comfort: 1, slack: 0.6, forehand: true, t: 1.8 });
       gauge(ctx.seats[seats]!.player, c, ctx.rules);

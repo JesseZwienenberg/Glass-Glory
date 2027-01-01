@@ -4,6 +4,7 @@ import './ui/style.css';
 import './ui/career/career.css';
 import { change, isCalm, loadSettings, settings } from './app/settings.ts';
 import { keepPeople, loadPeople, mine } from './app/people.ts';
+import { loadSong } from './app/song.ts';
 import { drawFace } from './app/portraits.ts';
 import { attract, begin, fresh, goHome, goSheet, helpOpen, host, judgements, loadMatch, lookAgain, pick, play, recast, screen, setDirector, settingsOpen, type Screen } from './app/state.ts';
 import { book, loadBook } from './app/book.ts';
@@ -114,6 +115,8 @@ async function boot(): Promise<void> {
   const people = loadBodies().catch(loadBodies);
   // The people first: a match on the phone may be against one of them.
   await Promise.all([loadSettings(), loadPeople()]);
+  // Nothing waits for this: the first clip is a while away.
+  void loadSong();
   // The boards around the court use the same type as the interface.
   await Promise.race([document.fonts.load('800 88px "Barlow Condensed"'), new Promise((r) => setTimeout(r, 1200))]);
   try {

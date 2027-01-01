@@ -50,6 +50,8 @@ export interface Settings {
   groups: Readonly<Record<Group, boolean>>;
   /** People I know by their full name, for who may see that. */
   fullNames: boolean;
+  /** Who was chosen for the last friendly: four ids. */
+  four?: readonly string[];
   /** Things that have been explained once. */
   seen: string[];
   /** Missing on phones where the game was played before there was a tutorial. */
