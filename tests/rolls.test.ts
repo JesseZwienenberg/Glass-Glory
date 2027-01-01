@@ -64,6 +64,16 @@ describe('after the point', () => {
     expect(along(HALF_WIDTH - BALL_RADIUS - 0.01, [3, -4, -2])).toBeGreaterThan(4);
   });
 
+  test('it comes to rest on the floor, and not at the top of its last little hop', () => {
+    for (const s of lasts) {
+      const end = rest(s).at(-1);
+      if (!end || isOutside(end[1]) || Math.abs(end[2]) > HALF_LENGTH) continue;
+      expect(end[3], `${s.shot} that ends at ${end[1].toFixed(2)}, ${end[2].toFixed(2)}`).toBeLessThan(BALL_RADIUS + 0.002);
+    }
+    // Straight up and down it has no speed at all up there.
+    for (let high = 0.1; high < 1; high += 0.013) expect(keysOf(after([1, 5, high], [0, 0, 0], 0, [0, 0], 0).keys).at(-1)![3]).toBeLessThan(BALL_RADIUS + 0.002);
+  });
+
   test('it stays on its own side of the fence, the glass and the net', () => {
     for (const s of lasts) {
       const keys = rest(s);
