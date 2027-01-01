@@ -435,6 +435,7 @@ export function strokeOf(k: Skills, ch: Swing, out: Stroke = newStroke(), soft =
   out.hand = k.hand;
   out.heavy = Math.max(LIGHTEST, HEAVY * out.spin * (Math.hypot(out.top, out.side) - Math.hypot(d.top, d.side) * d.usual - d.least * (1 - d.usual)));
   if (ch.shot === 'sidewall') out.heavy += GRIPPED;
+  out.heavy += k.heavy[id]!;
   if (ch.shot === 'smash' && more > 0 && k.rules >= Rules.Rolled) roll(k, ch, more / (1 - d.usual), out);
   return out;
 }
@@ -486,7 +487,7 @@ export function plainStroke(k: Skills, spec: ShotSpec, swing: RiskSpec, out: Str
   out.recovery = k.recovery[id]!;
   out.dip = k.dip[id]!;
   out.wobble = 1;
-  out.heavy = spec.name === 'sidewall' ? GRIPPED : 0;
+  out.heavy = (spec.name === 'sidewall' ? GRIPPED : 0) + k.heavy[id]!;
   out.hand = 0;
   out.most = Infinity;
   out.far = dialsOf(k.rules).far.less[spec.name] ?? 0;
@@ -589,6 +590,8 @@ export interface Skills {
   recovery: Float64Array;
   /** How far the average miss is too low, in standard deviations. */
   dip: Float64Array;
+  /** How much harder than usual it is to control for whoever gets it. */
+  heavy: Float64Array;
   /** What more power and more spin than usual cost: see `nerveOf`. */
   nerve: Float64Array;
   /** How far the arm gets from the usual swing to the hardest one there is, 0 to 1. */
@@ -638,6 +641,7 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
     read: new Float64Array(n),
     recovery: new Float64Array(n),
     dip: new Float64Array(n),
+    heavy: new Float64Array(n),
     nerve: new Float64Array(n),
     stretch: new Float64Array(n).fill(1),
     hand: leftHanded ? -1 : 1,
@@ -678,6 +682,7 @@ export function skillsOf(a: Attributes, racket?: Racket, flair: Flair | null = n
     if (flair) {
       for (const k of ['spread', 'pace', 'spin', 'read', 'recovery'] as const) out[k][spec.id]! *= flair[k][spec.id]!;
       out.dip[spec.id] = flair.dip[spec.id]!;
+      if (rules >= Rules.Planted) out.heavy[spec.id] = flair.heavy[spec.id]!;
     }
     const { from, more, share, left } = dials.roof;
     if (rules >= Rules.Craft && share[name]) {

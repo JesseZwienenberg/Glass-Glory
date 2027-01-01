@@ -110,7 +110,7 @@ export const TRAIT_SPECS: Readonly<Record<Trait, TraitSpec>> = {
   aggressive: { qualities: { power: 4 }, taste: { lob: -0.04, smash: 0.03, vibora: 0.03 }, bold: 0.02, rush: 0.03, depth: -0.4, manner: { winner: 0.12, air: 0.05, swing: 0.015, punch: 0.02 } },
   tapOutMerchant: { attributes: { net: 8 }, qualities: { volley: 10 }, taste: { tapout: 0.1 }, depth: -0.5, manner: { taps: 0.7 } },
   dropshotKing: { attributes: { touch: 10 }, qualities: { drop: 20 }, body: { dropFrom: 8.6, shots: { drop: { spread: 0.7, read: 1.35 } } }, taste: { drop: 0.08 } },
-  serviceMaster: { attributes: { serve: 20 }, qualities: { serve: 18 }, body: { shots: { serve: { spread: 0.8, pace: 1.08, spin: 1.35, read: 1.25 } } } },
+  serviceMaster: { attributes: { serve: 20 }, qualities: { serve: 18 }, body: { shots: { serve: { spread: 0.8, pace: 1.08, spin: 1.35, read: 1.25, heavy: 0.4 } } } },
   tame: { attributes: { smash: -14, overhead: -6 }, qualities: { power: -14, smash: -8, kick: -8, vibora: -8, volley: -5 }, taste: { smash: -0.2, kick: -0.2, vibora: -0.1, rulo: -0.08, bandeja: 0.04, drop: -0.06 }, manner: { punch: -0.16, winner: -0.12 } },
 
   wall: { attributes: { glass: 12, stamina: 8, composure: 6, lob: 5 }, qualities: { consistency: 14, offGlass: 8, blocking: 6, position: 8, smashDefence: 8 }, body: { ball: { hurried: 0.8 } }, taste: { lob: 0.02 }, manner: { steady: 0.25 } },
