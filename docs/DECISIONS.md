@@ -971,4 +971,4 @@ One line each: what was chosen, and why.
 - **The best are nudged towards it** (`SHARP.flat`): a kick from there wins as much, and then they would go on choosing that. Jesse wants to see flat ones.
 - **On my screen it stands ready within 3 metres of the net**, where a kick home did. It wins 92 to 98 points in 100 there at level 0 and a kick home 99, and it is what Jesse wants to see there.
 - **A foot that is late in a sprint gets a fixed place to come down** (`LATE` in `feet.ts`): once in 30,000 steps it ran along with the body for more than a second and never touched the ground.
-- **Three tests about rare moments look at more of them** (somebody runs in for a smash, a low ball in the net, how often a backliner is at the net): other points are played now, and over thousands of them all three are the same as before.
+- **Four tests that count look at more points or leave more room** (somebody runs in for a smash, a low ball in the net, how often a backliner is at the net, what comes back after a bandeja): other points are played now, and over thousands of them all four are the same as before.

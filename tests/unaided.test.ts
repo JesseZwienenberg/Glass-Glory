@@ -91,7 +91,9 @@ describe('what the ball brings', () => {
       expect(kmh(p, 'chiquita', 1, { ...OFF_GLASS, forehand })).toBe(kmh(p, 'chiquita', 1, { ...OFF_GLASS, forehand }, BEFORE));
       expect(kmh(p, 'volley', 1, { kind: Kind.Volley, y: -2, vy: -7, z: 1.3, forehand })).toBe(kmh(p, 'volley', 1, { kind: Kind.Volley, y: -2, vy: -7, z: 1.3, forehand }, BEFORE));
     }
-    expect(kmh(p, 'smash', 1, { kind: Kind.Overhead, y: -3, vy: -5, vz: -6, z: 2.5 })).toBe(kmh(p, 'smash', 1, { kind: Kind.Overhead, y: -3, vy: -5, vz: -6, z: 2.5 }, BEFORE));
+    // A smash without topspin is a lot faster since `Rules.Bullet`, and that is another matter.
+    const overhead = { kind: Kind.Overhead, y: -3, vy: -5, vz: -6, z: 2.5 };
+    for (const shot of ['smash', 'kick', 'bandeja'] as const) expect(kmh(p, shot, 1, overhead, Rules.Unaided)).toBe(kmh(p, shot, 1, overhead, BEFORE));
   });
 });
 
