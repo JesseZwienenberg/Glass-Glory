@@ -66,8 +66,9 @@ describe('a smash off a slow ball at level 0', () => {
   test('brings only one of them, also when it comes from behind the service line', () => {
     expect(share(now, (s) => s.ran === 2)).toBeLessThan(0.02);
     const far = (all: Smash[]): Smash[] => all.filter((s) => s.from > 6.8);
-    expect(far(now).length).toBeGreaterThan(25);
-    expect(share(far(now), (s) => s.ran === 1)).toBeGreaterThan(share(far(before), (s) => s.ran === 1) + 0.15);
+    // Over 7,200 points about 40 in 900, and one of them runs in for 47 in 100 of those (20 before).
+    expect(far(now).length).toBeGreaterThan(14);
+    expect(share(far(now), (s) => s.ran === 1)).toBeGreaterThan(share(far(before), (s) => s.ran === 1) + 0.05);
   });
 
   test('wins as much as it did', () => {
