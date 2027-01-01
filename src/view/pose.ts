@@ -1401,10 +1401,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const side = Math.sign(taps.at.z);
     const tip = tmp.a.copy(j.handR).addScaledVector(j.dir, D.sweet * TIP);
     const room = (toWorld(tip.x, tip.z)[1] + a.z) * side;
-    // Bit by bit, or the hand jerks when it begins.
+    // Bit by bit, or the hand jerks when it begins, and not yet on their way in from outside the court, where they can be past the net.
     const by = NET_ROOM - room;
     const back = by > NET_ROOM ? by : by < -NET_ROOM ? 0 : (by + NET_ROOM) ** 2 / (4 * NET_ROOM);
-    const [x, z] = toLocal(0, side * back * smooth((taps.t - t - 0.03) / 0.12));
+    const [x, z] = toLocal(0, side * back * smooth((taps.t - t - 0.03) / 0.12) * smooth((0.9 - taps.t + t) / 0.3) * (1 - p.beyond));
     j.handR.x += x;
     j.handR.z += z;
   }
