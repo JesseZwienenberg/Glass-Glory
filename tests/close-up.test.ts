@@ -111,7 +111,8 @@ test('whoever plays a ball from outside the court has it in front of them and lo
   // Nobody sits down for a ball at the chest: it was 0.61.
   expect(lowest).toBeGreaterThan(0.7);
   expect(lowest).toBeLessThan(1);
-  expect(seen / n).toBeGreaterThan(0.95);
+  // 92 to 98 in 100 pictures in 20 of these, counted 20 times.
+  expect(seen / n).toBeGreaterThan(0.9);
   // Whoever sprints out there runs on as long as they can, and only then turns to the ball: 89 to 91 in 100 pictures in 20 of these.
   expect(faced / n).toBeGreaterThan(0.85);
   // Who is still sprinting more than that long before the hit does it forwards, also to a ball deep outside: 0 to 2 in 100 pictures in 20 of these.

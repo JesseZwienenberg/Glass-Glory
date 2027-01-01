@@ -21,7 +21,7 @@ export const SHOT_TEXT: Record<Shot, { name: string; note: string; verb: string 
   rulo: { name: 'Rulo', note: 'Spins into the side fence', verb: 'hit a rulo' },
   sidewall: { name: 'Side wall boast', note: 'Off your own side glass', verb: 'played it off the side glass' },
   tweener: { name: 'Between the legs', note: 'With flair, for a ball past you', verb: 'hit it between the legs' },
-  front: { name: 'Front tweener', note: 'With flair, for a ball right at your legs', verb: 'hit it between the legs' },
+  front: { name: 'Front tweener', note: 'With flair, for a ball at your legs', verb: 'hit it between the legs' },
   tapout: { name: 'Tap out', note: 'Straight down, and out over the side', verb: 'tapped it out' },
   touch: { name: 'Just touch it', note: 'You barely reach it: hope it lands in', verb: 'only just touched it' },
   hook: { name: 'Into their net', note: 'Let it pass the net and reach over', verb: 'reached over the net' },
