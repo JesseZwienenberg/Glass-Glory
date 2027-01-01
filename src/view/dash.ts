@@ -5,9 +5,9 @@
  * when a run begins and ends, and works out itself what is in between.
  */
 import { Kind, awaits } from '../sim/contact.ts';
-import { HALF_WIDTH } from '../sim/court.ts';
+import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
-import { place, type Film } from '../match/film.ts';
+import { ballAt, place, type Film } from '../match/film.ts';
 import { MIDDLE, beside, clear } from './gate.ts';
 import { clamp, looks, mix, smooth, type P2 } from './space.ts';
 
@@ -30,9 +30,9 @@ const ASKEW = 0.55;
 const LEGS = { starts: 5, brakes: 5, turns: 13 } as const;
 const HARDER = [1, 1.4, 2, 2.8, 4, 6, 10] as const;
 /** Nobody runs faster than this for it if they can help it, or slower than this, in metres per second: then they are early, and wait there. */
-const PACE = { most: 6.4, least: 1.3 } as const;
+const PACE = { most: 5.6, least: 1.3 } as const;
 /** Whoever runs after a ball would rather be there early: this part of the time, this many seconds at the most and at the least, as far as their legs can do that without more effort than this. */
-const EARLY = { part: 0.3, most: 0.7, least: 0.2, hard: 1.4 } as const;
+const EARLY = { part: 0.15, most: 0.35, least: 0.15, hard: 1.4 } as const;
 /** But not when they have to slow down by more than this in the gate, in metres per second, and get going again after it: that looks like somebody who hesitates. */
 const BRAKES = 0.6;
 /** By how much they do that on a way with these speeds. */
@@ -226,6 +226,13 @@ const STEERED = { before: 0.5, after: 0.4 } as const;
 /** Seconds in which somebody stops who can do that at once in the engine. */
 const STOPS = 0.25;
 const SHORTEST = 0.3;
+/** Seconds after a smash over the side was hit in which they see that, seconds after their own stroke in which nobody runs off yet, and seconds after the gate in which somebody who comes back in can turn around. */
+const SEES = 0.25;
+const FINISHES = 0.3;
+const IS_IN = 0.25;
+/** Nobody comes closer to a ball than `near` metres on the way to where they play it while it is lower than `low`, up to so many seconds before they do. */
+const CLEAR = { near: 0.9, low: 2.1 } as const;
+const AT_BALL = 0.6;
 /** Metres that somebody can go the other way for a moment without that being another run. */
 const BACK = 0.25;
 /** Seconds in which somebody who goes to the other side of the fence and back was never really there. */
@@ -244,16 +251,33 @@ export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hi
     const s = place(film, seat, t, spot);
     return { x: s.x, z: -s.y, vx: s.vx, vz: -s.vy, out: beside(s) };
   };
-  const add = (from: number, latest: number, side: number, out: boolean, steered = false, hurries = 0): void => {
+  const run = (from: number, latest: number, side: number, out: boolean, steered = false, hurries = 0, turns?: Dash): Dash | null => {
     const to = Math.min(latest, until);
-    if (to - from < SHORTEST) return;
+    if (to - from < SHORTEST) return null;
     const [a, b] = [is(from), is(to)];
+    if (turns) {
+      const [p, q] = [turns.at(from), turns.at(from + LOOKS)];
+      Object.assign(a, { vx: (q.x - p.x) / LOOKS, vz: (q.z - p.z) / LOOKS });
+    }
     if (steered) {
       // They are not going to stop there, also when the thumb points at a place nearby.
       const was = is(to - STOPS);
       [b.vx, b.vz] = [(b.x - was.x) / STOPS, (b.z - was.z) / STOPS];
     }
-    all.push(dash({ ...a, ...stands(from) }, from, { ...b, ...stands(to) }, to, end, side, out, hurries));
+    return dash({ ...a, ...(turns?.at(from) ?? stands(from)) }, from, { ...b, ...stands(to) }, to, end, side, out, hurries);
+  };
+  const add = (...one: Parameters<typeof run>): void => {
+    const d = run(...one);
+    if (d) all.push(d);
+  };
+  /** Whether nobody runs into the ball on this way, or right past it, while it is low enough for that. */
+  const passes = (d: Dash): boolean => {
+    for (let t = d.from; t < d.to - AT_BALL; t += LOOKS) {
+      const [, x, y, z] = ballAt(film, t);
+      const p = d.at(t);
+      if (z < CLEAR.low && Math.hypot(p.x - x, p.z + y) < CLEAR.near) return false;
+    }
+    return true;
   };
   /** Whoever stands still at `from` goes later. */
   const later = (from: number, to: number): number => {
@@ -325,7 +349,24 @@ export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hi
           if (hit - to < LOOKS) to = hit;
         }
         // Whoever runs out for a ball that they don't get is beside it when it drops, and not before.
-        add(later(from, crosses), to, Math.sign(gate.x), now, by.steered, !by.steered && (!now || to === hit) ? fastest : 0);
+        const begins = later(from, crosses);
+        const rest = [to, Math.sign(gate.x), now, by.steered, !by.steered && (!now || to === hit) ? fastest : 0] as const;
+        // The engine lets them wait for the glass (`EAGER.late`), and then they would have to fly. In the picture they go as soon as they see where it goes, and have time to run like people do.
+        let sooner: Dash | null = null;
+        if (now && !by.steered && s.path.smashed && s.path.out && teamOf(s.hitter) !== teamOf(seat)) {
+          // Whoever was only just coming back in from the last one turns around.
+          const back = all.at(-1);
+          const comes = back && back.gate !== null && !back.out && back.to > s.at + SEES ? back : undefined;
+          for (let t = Math.max(s.at + SEES, comes ? comes.gate! + IS_IN : (back?.to ?? -Infinity), had + FINISHES); t < begins - LOOKS && !sooner; t += 0.1) {
+            const turns = comes && t < comes.to ? comes : undefined;
+            const d = run(t, ...rest, turns);
+            if (!d || !passes(d)) continue;
+            sooner = d;
+            if (turns) all[all.length - 1] = { ...turns, to: t };
+          }
+        }
+        if (sooner) all.push(sooner);
+        else add(begins, ...rest);
       }
     }
     // They were outside for it already.

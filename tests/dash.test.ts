@@ -96,6 +96,8 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
   const dips: number[] = [];
   /** How far forward somebody leans who runs out, in metres, and how high their feet come. */
   const [leans, lifts]: [number[], number[]] = [[], []];
+  /** How fast everybody goes at the most who runs out after a smash, in metres per second over a fifth of a second. */
+  const tops: number[] = [];
   /** How close whoever runs out for a smash in vain comes to it while it drops, in metres. */
   const beside: number[] = [];
   const at = (seat: number, bone: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(troupe.actors[seat]!.figure.bones[bone]!.matrixWorld);
@@ -125,6 +127,17 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
       });
     }
     if (left && near < Infinity) beside.push(near);
+    film.strokes.forEach((x, k) => {
+      if (!x.path.out || !x.path.smashed) return;
+      const begins = (first?.at ?? film.over!.at) - 0.5;
+      const at = (t: number): number => Math.round((t - begins) / dt);
+      const until = film.strokes[k + 1]?.at ?? film.over!.at;
+      for (const way of ways) {
+        const run = way.slice(Math.max(0, at(x.at)), at(until));
+        if (!run.some(({ p }, i) => i && Math.abs(p.x) > HALF_WIDTH && Math.abs(run[i - 1]!.p.x) <= HALF_WIDTH)) continue;
+        tops.push(Math.max(...run.slice(12).map(({ p }, i) => apart(run[i]!.p, p) / (12 * dt))));
+      }
+    });
     for (const way of ways) way.forEach(({ p }, i) => {
       if (i < 30 || i > way.length - 20 || Math.abs(p.x) > HALF_WIDTH === Math.abs(way[i - 1]!.p.x) > HALF_WIDTH) return;
       dips.push(dip(way.slice(i - 24, i + 24).map((s) => s.v)));
@@ -141,6 +154,11 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
   expect(leans[Math.floor(leans.length * 0.5)]).toBeGreaterThan(0.1);
   expect(lifts[Math.floor(lifts.length * 0.5)]).toBeGreaterThan(0.4);
   expect(lifts[Math.floor(lifts.length * 0.9)]).toBeGreaterThan(0.53);
+  // Professionals reach 4 to 5.5 m/s in a match, and 10 metres from a standstill take the fastest 2 seconds. It was 6 for one in ten of these, and 7 for the fastest.
+  tops.sort((a, b) => a - b);
+  expect(tops.length).toBeGreaterThan(40);
+  expect(tops[Math.floor(tops.length * 0.9)]).toBeLessThan(5.6);
+  expect(tops.at(-1)).toBeLessThan(6.4);
   // Nobody stands beside a ball that they let drop. It was 8 of these 48, and 1 of 131 in other points.
   expect(beside.length).toBeGreaterThan(15);
   expect(beside.filter((d) => d < 1.2).length).toBeLessThan(beside.length * 0.08);
