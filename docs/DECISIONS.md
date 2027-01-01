@@ -687,6 +687,8 @@ One line each: what was chosen, and why.
 - **A volley with a lot of slice: the ball stays as it is, the stroke changes** (Jesse, 31 December: one stayed very low off the glass, and "the animation does not look like it is super heavily sliced"). At 65 km/h with nearly all the slice there is it comes off the glass 0.3 m high, and without slice 0.75 m: a real one does that too. But the racket came down through that ball at 2.4 metres per second, and now and then it even came up from below.
 - **How much of a chop it is comes out of the spin of the ball** (`cutFor`), not out of the slice that was asked for: a volley at full power gets much less of that, and what you see has to be what the ball does.
 - **At most what professionals reach (6 to 8 metres per second), also when the ball asks for 11**: none of the filmed volleys came down faster, so more would not look like a volley any more.
+- **A little slower than that is better than a hand that jerks**: for a high ball the hand went from standing still to 14 metres per second in one picture. Now it takes as long as the way down is, and the racket still comes down at 5 to 6.
+- **The racket stops before the net and doesn't go around it**: with the head lifted over the tape after every volley from close by, a chop would end up high.
 - **A volley is taken above the net when there is time for it** (Jesse: a full volley by a level 0 player came out soft): the fault was the moment and not the arm. Making a volley from below the net faster would have sent it out, as on a real court.
 - **Only close to the net**: from 3.5 metres and further the same rule sent players forward for balls that they hit better a little later, and the pair at the net won 1 point in 100 less.
 - **Earlier only when it is not a reflex, and never later**: the first version had a hard, low drive taken half a metre further forward, or at the knees, and both doubled the circle of a good volley, while Jesse wants a good player to handle those.
@@ -971,3 +973,14 @@ One line each: what was chosen, and why.
 - **The víbora itself is not made stronger**: by hand it was the best answer to nearly everything until 29 December. Computer players only know a better place for it.
 - **A new spot for every víbora** (1 January, from the test of the above: "it is the same víbora too often"; `VARIED`): drawn at random around the best spot, because everything within half a metre to the side and a metre in depth wins about as much. Going for the best spot every time is what made them all the same.
 - **No extra víboras down the line or through the middle**: the bandejas already go there, and Jesse wants more of them across the court.
+
+## Fewer mistakes on difficult balls (1 January)
+
+- **A miss becomes a weak ball instead of the spread getting smaller** (`weak.ts`): with a smaller spread a difficult ball would come back as well as an easy one, and then pressure is worth nothing. This way it still loses the point, one ball later.
+- **It is decided on the ball that goes wrong, and not by another kind of error**: only that makes "half of the misses" a dial of its own, and leaves every ball that was good exactly where it was.
+- **Level 0 the most, level 8 half as much**: Jesse saw it most at level 0, and a beginner should miss. Per stroke it is still a third less at 7.6, because Jesse sees it there "a bit" too.
+- **An easy ball that goes wrong comes back less often than a difficult one** (4 and 7 in 10): there it is a mistake and not trouble. But it does happen, because Jesse asked for fewer mistakes as a whole.
+- **Computer players don't know about it when they choose**: with it they took more risks and lost to the same pair without it.
+- **"Safe" doesn't count weak balls, the chance to land in does**: a shot that comes back as a gift isn't a safe one.
+- **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
+- **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.

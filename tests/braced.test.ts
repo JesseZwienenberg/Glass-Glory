@@ -83,11 +83,12 @@ describe('a hard ball at somebody at the back', () => {
     // Fewer since `Rules.Returns`: more smashes end the point.
     expect(slow).toBeGreaterThan(rating > 5 ? 15 : 27);
     // A weak smash comes to them off the glass, so there nobody has to.
-    if (rating < 5) expect(braced).toBeGreaterThan(rating ? 8 : 15);
-    // It is a block, and no way out: at level 0 two or three out of four come back.
+    // Over 10,000 points 25 in 500 at level 0 and 18 at level 3, so chance alone gives anything from 12 and 8 on.
+    if (rating < 5) expect(braced).toBeGreaterThan(rating ? 6 : 10);
+    // It is a block, and no way out: at level 0 two or three out of four came back, and more since `Rules.Kept`, many of them weakly.
     if (rating === 0) {
       expect(back / braced).toBeGreaterThan(0.35);
-      expect(back / braced).toBeLessThan(0.92);
+      expect(back / braced).toBeLessThan(0.98);
     }
   });
 

@@ -174,8 +174,10 @@ export const Rules = {
   Rushes: 69,
   /** An overhead that is no real chance to score is one to keep the net with, and most of all a víbora across the court: see `CROSS`. */
   Crossed: 70,
+  /** A ball that they would have missed more often comes back after all, but weakly: high over the net, or as a short lob. See `KEPT` in `weak.ts`. */
+  Kept: 71,
   /** A víbora across the court goes to another spot every time: see `VARIED`. */
-  Varied: 71,
+  Varied: 81,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Varied;
