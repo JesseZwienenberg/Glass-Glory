@@ -26,6 +26,8 @@ const OVER = 0.5;
 /** When a ball is dead sooner than this after it was obvious, they simply wait for that. */
 const SOONER = 0.25;
 const EVERY = 0.03;
+/** Seconds before a ball is over the fence in which everybody sees that it goes there. Whoever needs as long to be glad is that when it leaves. */
+const COMES = 0.2;
 /** Seconds before it is dead in which it is measured where a ball goes. */
 const LAST = 0.03;
 const G = 9.81;
@@ -72,4 +74,13 @@ export function clearlyGone(ball: Ball, bounce: number, dead: number, side: numb
     if (foes.every(short)) return t;
   }
   return null;
+}
+
+/**
+ * Seconds after the hit from which everybody sees that a ball which has bounced leaves the court, at `leaves`, or null when it is dead right after that. Only for one
+ * that nobody runs out for. `not`: they still try for it until then.
+ */
+export function clearlyLeft(leaves: number, dead: number, not = 0): number | null {
+  const t = Math.max(SEES, leaves - COMES, not);
+  return t <= dead - SOONER ? t : null;
 }
