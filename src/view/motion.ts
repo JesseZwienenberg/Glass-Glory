@@ -541,6 +541,10 @@ export interface Cue {
   grab?: { at: P3; much: number } | null;
   /** They walk from one place to another between two points: then they look where they go. */
   strolls?: boolean;
+  /** Between two points, for whoever serves next: over which shoulder they would rather turn around, 1 for the left one and -1 for the right one. */
+  shoulder?: number;
+  /** They are about to serve the first ball of a point. */
+  starts?: boolean;
   /** From 0 to 1: they only put themselves right with a few small steps, and stay turned to where they were looking. */
   small?: number;
   /** From 0 to 1: they are on a run to a smash or through the gate (`dash.ts`), and turn all the way to where they go. */
@@ -593,6 +597,10 @@ export class Puppet {
   /** The same for the body: it goes along with the feet, but takes a moment when they change their rhythm. */
   round = 0;
   turn = 0;
+  /** What `turn` is when they face the net after the way they have turned: full circles, so it is known which way around they have to go back. */
+  private net = 0;
+  /** From 0 to 1: how much of that is left of how somebody stood who was about to serve, when the stroke begins to turn them. */
+  private aside = 0;
   /** How much further the hips and the legs are turned than the rest: to where they run, while the chest looks at the ball. */
   legs = 0;
   /** How much further it turns than the stroke does by itself, after a ball that has gone past. */
@@ -757,6 +765,8 @@ export class Puppet {
   /** Forgets everything: after a cut to another moment. */
   reset(): void {
     this.turn = 0;
+    this.net = 0;
+    this.aside = 0;
     this.follow = null;
     this.back = null;
     this.aways.clear();
@@ -852,6 +862,21 @@ export class Puppet {
     return yaw + this.after;
   }
 
+  /**
+   * Between two points everybody turns around for the walk and back to the net after it. The short way would often be on around over the same shoulder both times, which
+   * is a full circle, and the wind-up of a serve comes on top of that. So they count how far around they are already. Says what `turn` has to be to look to `yaw` from the net.
+   */
+  private unwinds(yaw: number, shoulder: number): number {
+    const costs = (to: number): number => Math.abs(to - this.turn) + WOUND * Math.max(0, Math.abs(to - this.net) - Math.PI) + ((to - this.net) * shoulder < 0 ? RATHER : 0) + (Math.abs(to - this.turn) > AT_ONCE ? Infinity : 0);
+    const first = this.net + wrap(yaw);
+    return [first - 2 * Math.PI, first + 2 * Math.PI].reduce((best, to) => (costs(to) < costs(best) ? to : best), first);
+  }
+
+  /** How far around from the net they are turned: more than half a circle when they went on over the same shoulder. */
+  get wound(): number {
+    return this.turn - this.net;
+  }
+
   /** How far they are turned in `u` seconds, if they go on turning like this. */
   soon(u: number): number {
     return this.turn + (this.dt > 1e-4 && this.flowing > 0 ? (this.turned / this.dt) * u * (1 - u) : 0);
@@ -877,8 +902,8 @@ export class Puppet {
     return this.back ? this.back.is * (1 - smooth((t - this.back.t - this.back.coils) / COILS)) : comesBack(this.after, hit - t);
   }
 
-  /** Goes along with somebody who was recorded. Says how far they turn, or nothing when this is a moment for the rules. */
-  private follows(c: Cue, dt: number): number | null {
+  /** Goes along with somebody who was recorded. `around`: how far they still have to turn, when that needn't be the short way. Says how far they turn, or nothing when this is a moment for the rules. */
+  private follows(c: Cue, dt: number, around: number | null): number | null {
     const may = c.path !== undefined && !c.relaxed && this.serves <= 0;
     this.flowing = this.fresh ? (may ? 1 : 0) : clamp(this.flowing + ((may ? dt : -dt) / JOINS), 0, 1);
     if (this.flowing <= 0 || !c.path) {
@@ -904,7 +929,7 @@ export class Puppet {
       },
       turn: (u) => {
         const s = c.swings.find((q) => c.t + u > q.t - SQUARE && c.t + u < q.t + 0.3 && !AWAY.has(q.kind));
-        const all = wrap((s ? (s.yaw ?? 0) : this.want) - (this.fresh ? this.want : this.turn)) * hand;
+        const all = (s || around === null ? wrap((s ? (s.yaw ?? 0) : this.want) - (this.fresh ? this.want : this.turn)) : this.fresh ? 0 : around) * hand;
         return calm > 0 ? clamp(all, -mix(Math.PI, STROLLS.turns * u, calm), mix(Math.PI, STROLLS.turns * u, calm)) : all;
       },
       feet: this.feet && this.feet.map((f) => {
@@ -1040,12 +1065,14 @@ export class Puppet {
     const high = away || five || c.strolls ? (this.back = null) : this.goesBack(c, () => hips(ball), swing?.yaw ?? 0);
     const along = high === null && swing && !away && !swing.trick && !swing.lunge && !swing.dive ? this.goesAlong(swing, comes, swing.yaw ?? 0) : null;
     if (along === null && high === null) this.after = 0;
+    this.aside = clamp(this.aside + (c.starts && !swing ? 1 : -dt / SERVES.goes), 0, 1);
+    const serving = racket * SERVES.turned * smooth(this.aside);
     this.prepares(c, five !== null, dt);
     /** Around over the shoulder of the side where the ball is going to be. */
     const over = swing?.kind === 'bhboast' ? racket : -racket;
     if (away) this.want = over * Math.PI;
     else if (high !== null) this.want = high;
-    else if (along !== null) this.want = along;
+    else if (along !== null) this.want = along + serving;
     else if (swing) this.want = swing.yaw ?? 0;
     else if (five) {
       const way = v > 0.7 && c.t < five.at - 0.4 ? wrap(Math.atan2(c.vx, c.vz) - base) : five.turn;
@@ -1059,6 +1086,8 @@ export class Puppet {
       if (Math.hypot(soon.x, soon.z) > 0.3 * TURNS_FOR) this.want = wrap(Math.atan2(soon.x, soon.z) - base);
     }
     else if (c.front !== undefined) this.want = c.front;
+    // The wind-up of a serve turns them away from the net, so they don't face that first.
+    else if (c.starts) this.want = serving;
     // They keep a ball that they may hit in front of them, also when it goes past them to the glass.
     else if (c.keen) {
       const now = wrap(this.turn);
@@ -1072,8 +1101,12 @@ export class Puppet {
     }
     // A ball that is for somebody else is no reason to turn away from the other pair.
     else this.want = hips(clamp(this.ahead ? ball : to(c.them), -OPEN, OPEN));
+    const calm = c.strolls ? 1 : (c.carry ?? 0);
+    if (Math.abs(wrap(this.turn)) < FACES_NET) this.net = this.turn - wrap(this.turn);
+    /** Nothing is being played: they turn back the way they came. */
+    const rests = !swing && along === null && high === null && !c.astride && (calm > 0 || c.starts || five !== null || c.does?.front !== undefined || this.serves > 0);
     // The short way around, or the way of the racket when both are as long.
-    let turn = along !== null ? along - this.turn : wrap(this.want - this.turn);
+    let turn = along !== null ? this.want - this.turn : wrap(this.want - this.turn);
     if (high !== null) {
       // In front of them along the net, and not around the back, or it would be half a turn for nothing.
       const far = high - wrap(this.turn);
@@ -1081,18 +1114,24 @@ export class Puppet {
     } else if (along === null && Math.abs(turn) > 2.9) turn = Math.abs(turn) * (away ? over : racket);
     if (back && along === null && high === null && Math.abs(turn) > 2.6 && Math.sign(turn) !== back) turn += back * 2 * Math.PI;
     if (around && Math.abs(turn) > 1.6 && Math.sign(turn) !== around) turn += around * 2 * Math.PI;
+    if (rests) {
+      if (c.starts && !c.strolls && c.does?.front === undefined) {
+        // The wind-up goes on to the side of the racket after this.
+        turn = wrap(this.want - this.turn);
+        if (turn * racket > 0 && 2 * Math.PI - Math.abs(turn) < Math.min(AT_ONCE, Math.abs(turn) + WINDS_UP)) turn -= racket * 2 * Math.PI;
+      } else turn = this.unwinds(this.want, c.shoulder ?? 0) - this.turn;
+    }
     if (c.astride) {
       // It goes between their legs from the front to the back, or the other way around, and they don't turn until it has.
       const { way } = c.astride.legs;
       const square = wrap(Math.atan2(way.x, way.z) - base - this.turn);
       turn = mix(turn, Math.abs(square) > Math.PI / 2 ? wrap(square + Math.PI) : square, astride(c.astride.u));
     }
-    const calm = c.strolls ? 1 : (c.carry ?? 0);
-    const led = this.follows(c, dt);
+    const led = this.follows(c, dt, rests ? turn : null);
     // Whoever has just got up from the floor doesn't spin around.
     const spins = SPINS_AT * c.swings.reduce((k, s) => (s.dive && c.t > s.t ? k * mix(RISES, 1, smooth((c.t - s.t - DOWN_FOR) / 0.6)) : k), 1);
     this.spare = 0;
-    if (this.fresh) this.turn = this.want;
+    if (this.fresh) this.turn = rests ? this.turn + turn : this.want;
     else if (led !== null) {
       const coils = high !== null && c.t + LAGS > this.back!.t + this.back!.coils;
       const quick = swing || coils ? 13 : high !== null ? SIDE_ON.quick : mix(SWAYED, 9, smooth((goes - 1.5) / 1.5));
@@ -1138,6 +1177,8 @@ export class Puppet {
       const way = eyes === c.ball && c.comes && c.comes.t > c.t ? comes - (along !== null && this.follow ? this.turn - this.follow.front : wrap(this.turn)) - mid : 0;
       shoulder = Math.abs(way) > SIDES ? Math.sign(way) : (Math.abs(look) > 2.9 && Math.sign(this.gaze - mid)) || Math.sign(look);
     }
+    // Whoever turns around to serve looks over the shoulder that comes around first.
+    if (c.starts && !c.strolls && !c.does?.eyes && Math.abs(past) > NECK && Math.abs(turn) > NECK / 2) shoulder = Math.sign(turn);
     // Nobody turns away from a ball so far that they can't see it: until the racket goes to it, the shoulders wait for it.
     const strained = swing && !away && eyes === c.ball && off >= 0.3 ? (shoulder ? shoulder * Math.PI : past) : 0;
     const waits = Math.sign(strained) * clamp(Math.abs(strained) - STRAINS.from, 0, STRAINS.most) * (1 - smooth((c.t - (swing?.t ?? 0) + STRAINS.until) / STRAINS.time));
@@ -1290,6 +1331,17 @@ const HOLDS = 0.9;
 const STROLLS = { turns: 4.5, starts: 22 } as const;
 /** And how many seconds before they go somewhere else. */
 const TURNS_FOR = 0.55;
+/** Somebody who is turned less than this faces the net. */
+const FACES_NET = 1.05;
+/** When they choose which way around to turn, every radian beyond half a circle from the net counts for so much of a radian to turn now, and the other shoulder than they would rather use for so many. */
+const WOUND = 0.5;
+const RATHER = 1;
+/** Nobody turns further than this in one go: the other way around is always shorter than half a circle. */
+const AT_ONCE = 3.7;
+/** About how far that turns them, in radians. */
+const WINDS_UP = 1.3;
+/** How far from the net somebody is turned who is about to serve, to the side of the racket, and the seconds in which the stroke takes over from that. */
+const SERVES = { turned: 0.7, goes: 0.3 } as const;
 /** Seconds in which somebody joins in with a recording, or leaves it. */
 const JOINS = 0.35;
 /** How fast they turn to where they want to look, on top of how the recording turns. */
