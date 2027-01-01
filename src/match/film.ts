@@ -17,7 +17,7 @@ import { Rng } from '../sim/rng.ts';
 import { currentServer, endsSwapped, type Score } from '../sim/score.ts';
 import type { Risk, Shot } from '../sim/types.ts';
 import { after } from './loose.ts';
-import { clearlyGone, clearlyLeft, clearlyOut } from './obvious.ts';
+import { COMES, clearlyGone, clearlyLeft, clearlyOut } from './obvious.ts';
 import { realTrick, trickFor, type Trick } from './tricks.ts';
 import { tryFor, type Try } from './tries.ts';
 
@@ -397,9 +397,8 @@ function wonEarly(film: Film, s: Stroke, foes: readonly number[]): void {
   const at: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
   // Whoever still jumps for it thinks that they have a chance.
   const tries = Math.max(0, ...foes.map((seat) => tryOf(film, film.strokes.length - 1, seat)).filter((q) => q && q.how !== 'tap').map((q) => q!.u + MISSED));
-  const home = SMASHES.has(s.shot) ? clearlyGone((u) => ballOn(path, u), bounce, dead, facing(film.over!.winner), foes.map((seat) => ({ at: (u) => place(film, seat, s.at + u, at), speed: film.legs[seat]!.topSpeed })), tries) : null;
-  const left = out && clearlyLeft(out.t, dead, tries);
-  knows(film, home === null || left === null ? (home ?? left) : Math.min(home, left));
+  if (out) knows(film, clearlyLeft(out.t, dead, tries));
+  else if (SMASHES.has(s.shot)) knows(film, clearlyGone((u) => ballOn(path, u), bounce, dead, facing(film.over!.winner), foes.map((seat) => ({ at: (u) => place(film, seat, s.at + u, at), speed: film.legs[seat]!.topSpeed })), tries));
   if (film.over!.early === undefined) return;
   for (const seat of [film.over!.winner * 2, film.over!.winner * 2 + 1]) runOut(film, s, seat, s.turns.findLast((q) => q.seat === seat)?.body ?? s.after[seat]!);
 }
@@ -409,6 +408,9 @@ const MISSED = 0.06;
 /** Seconds in which somebody who threw themselves at a ball stops, and metres that they still go on at the most. */
 const STOPS = 0.5;
 const SLIDES = 0.7;
+/** Metres from the middle and from the net where they stop sliding: any further and the racket in front of them goes through the glass. */
+const TIGHT = { x: 4.2, y: 9.2 } as const;
+const slides = (from: number, by: number, most: number): number => (Math.abs(from) > HALF_WIDTH ? from + by : Math.max(Math.min(-most, from), Math.min(Math.max(most, from), from + by)));
 /** Whoever throws themselves at a ball doesn't run on after it as if nothing had happened. */
 function throws(film: Film, s: Stroke, seat: number): void {
   const tried = tryOf(film, film.strokes.length - 1, seat);
@@ -419,7 +421,7 @@ function throws(film: Film, s: Stroke, seat: number): void {
   const on = place(film, seat, s.at + u, { x: 0, y: 0, vx: 0, vy: 0 });
   const speed = Math.hypot(on.vx, on.vy);
   const slide = Math.min(1, SLIDES / Math.max(0.01, speed * STOPS * 0.4)) * STOPS * 0.4;
-  forget(s, seat, u).push({ seat, rest: true, thrown: true, body: { ...on, delay: 0, tx: on.x + on.vx * slide, ty: on.y + on.vy * slide, since: u } });
+  forget(s, seat, u).push({ seat, rest: true, thrown: true, body: { ...on, delay: 0, tx: slides(on.x, on.vx * slide, TIGHT.x), ty: slides(on.y, on.vy * slide, TIGHT.y), since: u } });
 }
 
 /** Whoever of these gets there first runs for it in vain, and the other one covers. When the ball is dead they both run out. */
@@ -473,8 +475,8 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
     const sees = Math.max(thrown === undefined ? 0 : thrown + legs.reaction, comes);
     if (!b.steered && (sees > 0 || doubt > 0)) offs[seat] = setOff(b, legs, Math.max(ready, sees), { ...b });
   }
-  /** When nobody goes out for it they give it up as soon as they have seen it leave. */
-  const lost = (seat: number): number | undefined => (leaves && follower === undefined ? out.t + film.legs[seat]!.reaction : undefined);
+  /** When nobody goes out for it they give it up when it leaves. */
+  const lost = (seat: number): number | undefined => (leaves && follower === undefined ? Math.max(0, out.t - COMES) + film.legs[seat]!.reaction : undefined);
   const runs = seats.map((seat) => {
     const b = bodyOf(seat);
     const homeX = homeOf(r.ctx, seat, r.called[other].crossed);
@@ -512,7 +514,9 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
         Object.assign(off, { tx: x, ty: y });
         s.turns.push({ seat, body: off });
       }
-      runOut(film, s, seat, s.turns.at(-1)?.body === off ? off : b, until);
+      const on = s.turns.at(-1)?.body === off ? off : b;
+      if (until !== undefined) keepsOff(on, film.legs[seat]!, until);
+      runOut(film, s, seat, on, until);
       continue;
     }
     b.over = 0;
@@ -524,10 +528,22 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       // Whoever comes across leaves half a court empty.
       [b.tx, b.ty] = [first.across ? first.homeX : cover.x, cover.y];
     }
+    if (until !== undefined) keepsOff(b, film.legs[seat]!, lost(seat)!);
     runOut(film, s, seat, b, lost(seat));
   }
 }
 const cover = { x: 0, y: 0 };
+/** Metres from the middle and from the net at which somebody comes to a stop who gives up a ball that left: with the racket in front of them there is still room before the glass. */
+const ROOM = { x: 4, y: 9.1 } as const;
+/** Whoever gives up at `gone` doesn't run on into the glass beside them: they never wanted to go that far. */
+function keepsOff(b: Body, legs: Legs, gone: number): void {
+  for (const [at, v, to] of [['x', 'vx', 'tx'], ['y', 'vy', 'ty']] as const) {
+    b[to] = Math.max(-ROOM[at], Math.min(ROOM[at], b[to]));
+    const on = bodyAt(b, legs, Math.max(b.since, gone), short);
+    const ends = on[at] + (on[v] * REST) / 2.5;
+    if (Math.abs(ends) > ROOM[at]) b[to] = Math.sign(ends) * ROOM[at] - (ends - on[at]);
+  }
+}
 /**
  * Who hadn't set off yet when a smash was hit doesn't get to it at the net (`FLIES`), also when they start to run at once (`EAGER`). When that would be soon enough at full speed they don't run that hard,
  * so that nobody stands beside a ball that they leave: they are still `SHORT_OF` metres away when it is gone.

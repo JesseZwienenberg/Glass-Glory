@@ -585,6 +585,8 @@ const COMING = 0.35;
 const PASSES = 3.5;
 /** So many metres over the net, on its way to the other pair, a ball is gone: no arm goes after it any more. */
 const GONE = 0.9;
+/** And so many metres before the side glass the arm begins to stay back. */
+const AT_FENCE = 0.25;
 /** Metres from them and from the floor in which a ball is at their feet, and over how many more. */
 const AT_FEET = { near: 0.8, high: 0.6, fades: 0.4 } as const;
 /** Seconds that everybody needs to see a ball at all. */
@@ -699,7 +701,9 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
   const feet = smooth((AT_FEET.near - near) / AT_FEET.fades) * smooth((AT_FEET.high - at.y) / AT_FEET.fades);
   const gone = smooth((y * (teamOf(seat) === 0 ? 1 : -1)) / GONE);
   const high = smooth((PASSES - at.y) / 0.4);
-  const much = stands * (1 - gone) * smooth((GOES_OUT - near) / 0.5) * smooth(1.2 - when / COMING) * high * (taker < 0 ? 1 : 0.6) * (1 - feet);
+  /** And nobody inside the court reaches through the glass for one that is over the fence by then. */
+  const here = isOutside(me.x) ? 1 : smooth((HALF_WIDTH - Math.abs(x)) / AT_FENCE);
+  const much = stands * (1 - gone) * smooth((GOES_OUT - near) / 0.5) * smooth(1.2 - when / COMING) * high * (taker < 0 ? 1 : 0.6) * (1 - feet) * here;
   return { at, much, step: taker < 0 ? clamp(near - 0.8, 0, 0.7) * much : 0 };
 }
 

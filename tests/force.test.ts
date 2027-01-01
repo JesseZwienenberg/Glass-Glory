@@ -213,7 +213,8 @@ describe('a ball that comes high off the glass, back to the net', () => {
     let ran = 0;
     for (let seed = 1; ran < 3; seed++) {
       const s = new Session(newSave(setupFor(seed, 0, true), 0));
-      for (s.skip(); !s.over && ran < 3; s.finish(), s.skip()) {
+      // Every point, and not only the key points: it is rare by now, and working out the others takes most of the time.
+      for (; !s.over && ran < 3; s.finish()) {
         s.begin();
         while (stepOn(s)) {
           const then = s.rally!.later[s.me];
