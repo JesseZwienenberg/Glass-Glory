@@ -151,6 +151,22 @@ def sculpt(p, hair, o):
     return out
 
 
+def level(p, tri, times):
+    """A forehead without edges: between the brows and the crown every corner goes towards the middle of those around it, straight in or out, so many times."""
+    _, one, same = np.unique(p.round(4), axis=0, return_index=True, return_inverse=True)
+    same = same.ravel()
+    q, t = p[one].copy(), same[tri]
+    a, b = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]], t[:, [1, 0]], t[:, [2, 1]], t[:, [0, 2]]]).T
+    count = np.maximum(1, np.bincount(a, minlength=len(q)))
+    x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]
+    w = smooth01((y - 0.2 + 0.1 * smooth01((x - 0.5) / 0.15)) / 0.12) * smooth01((1.0 - y) / 0.2) * smooth01((0.95 - x) / 0.15) * smooth01((z + 0.9) / 0.4)
+    way = unit(q - np.array([0, 0.1, -0.75]))
+    for _ in range(times):
+        mean = np.stack([np.bincount(a, q[b, c], minlength=len(q)) for c in range(3)], 1) / count[:, None]
+        q += way * (((mean - q) * way).sum(1) * w * 0.5)[:, None]
+    return p + (q - p[one])[same]
+
+
 def smile(folder, who, one):
     """
     How far every corner of a face goes for the smile of somebody, from a photo of it: `joyGo` says how far places of the face at rest go, for everything but the
@@ -356,6 +372,26 @@ class Maker:
             px, py, pz = new[q].T
             w = np.clip((py + 2.4) / 0.6, 0, 1) * (1 - np.clip(1.5 * np.exp(-(((np.abs(px) - 0.32) / 0.2) ** 2 + (py / 0.1) ** 2)), 0, 1))
             new[q] += (moved(new[q], m['src2'], m['goal2'], m['soft2']) - new[q]) * w[:, None]
+        if one.get('level'):
+            new = level(new, who.tri[head], one['level'])
+            if one.get('slim'):
+                # Cheeks and a jaw that were measured on smiles are a little too wide for a face that is calm.
+                px, py, pz = new.T
+                new[:, 0] *= 1 - mine * one['slim'] * smooth01((-0.25 - py) / 0.45) * smooth01((py + 1.9) / 0.5) * smooth01((pz + 1.0) / 0.5)
+            if one.get('corners'):
+                # The corners of a mouth that is calm go up, or down.
+                px, py, pz = new.T
+                new[:, 1] += mine * one['corners'] * np.exp(-(((np.abs(px) - 0.26) / 0.13) ** 2) - ((py + 0.72) / 0.13) ** 2) * smooth01((pz + 0.6) / 0.3)
+            # Lids and the skin beside them stay in front of the eyeball, as far as they were.
+            for bone in ('LEye', 'REye'):
+                c = who.bones[bone] - mid
+                mine_ = ball & (np.sign(p[:, 0]) == np.sign(c[0]))
+                r = np.linalg.norm(new[mine_] - new[mine_].mean(0), axis=1).max()
+                c = new[mine_].mean(0) if np.ptp(new[mine_][:, 2]) > r else c
+                was, now = np.linalg.norm(p - c, axis=1), np.linalg.norm(new - c, axis=1)
+                k = ~ball & mine & (was > r) & (was < r * 1.8) & (now < np.minimum(was, r * 1.06)) & (new[:, 2] > c[2] - 0.3 * r)
+                new[k] = c + unit(new[k] - c) * np.minimum(was, r * 1.06)[k][:, None]
+                print('  lids in front of the eye', bone, k.sum(), round(float(r), 3), c.round(2)) if k.any() else None
         who.pos = new + mid
         return who
 
@@ -456,6 +492,11 @@ class Maker:
             own = np.asarray(own_skin(one['skinned']), np.float32)
             k = own[..., 3:] / 255 * on[..., None]
             head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(np.maximum(linear(own[..., :3]), 2e-3)) * k)
+            if one.get('level'):
+                # Where this hair begins, it shines like hair, and the forehead beside it like skin.
+                dark = np.log(skin @ GREY) - np.log(np.maximum(ndimage.gaussian_filter(head @ GREY, 1.5), 2e-3))
+                over = own[..., 3] / 255 * on * smooth(y, 0.42, 0.5)
+                mask = mask * (1 - over) + np.clip((dark - 0.7) / 0.6, 0, 1) * over
         if one.get('lashes'):
             k = (lashes() * one['lashes'] * on)[..., None]
             head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(want('#120a07')) * k)
@@ -585,7 +626,10 @@ def main(library, folder, names):
             bare, part = part, bake.join(part, hair)
             part.moods = np.concatenate([bare.moods, np.zeros((len(pos), bare.moods.shape[1]))])
         pictures.save(picture_, OUT / f'{key}.webp', OUT / f'{key}-hair.webp', 74, 70)
-        Image.fromarray(bump_).save(OUT / f'{key}-folds.webp', quality=64, method=6)
+        for quality in (64, 56, 48, 40):
+            Image.fromarray(bump_).save(OUT / f'{key}-folds.webp', quality=quality, method=6)
+            if (OUT / f'{key}-folds.webp').stat().st_size < 84_000:
+                break
         known[key] = {'hair': one['hair'], **({'beard': True} if one.get('beard_') else {}), **({'old': True} if one.get('old') else {}), **info}
         light = lit(part, parts['shirt'], joints, np.asarray(Image.open(OUT / f'{key}-hair.webp').convert('L'), np.float32) / 255)
         if more is not None:
