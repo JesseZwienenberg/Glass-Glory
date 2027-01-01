@@ -1,5 +1,8 @@
-/** The sounds of the clip before a match, made with a few oscillators and noise: a deep hit under a cut, air that rushes by, a camera and a coin. */
-import { booth } from './sound.ts';
+/** The sounds of the clip before a match: its music, and made with a few oscillators and noise a deep hit under a cut, air that rushes by, a camera and a coin. */
+import type { Take } from '../match/intro.ts';
+import { perform } from './band.ts';
+import { scoreFor } from './score.ts';
+import { booth, pit, solo } from './sound.ts';
 
 /** Peaks, next to those in `LOUD`. */
 const LOUDNESS = { boom: 0.5, whoosh: 0.13, click: 0.2, coin: 0.06 } as const;
@@ -98,4 +101,132 @@ export function chink(): void {
     o.start(t);
     o.stop(t + 1);
   }
+}
+
+// --- The music ----------------------------------------------------------------------------------
+
+const MUSIC = 0.62;
+/** A song of somebody's own comes as loud as it can be. */
+const SONG = 0.45;
+
+export interface Tune {
+  /** This take starts. Says whether there is music under it. */
+  cut: (i: number) => boolean;
+  /** Fades away in so many seconds. Without this the last chord rings on. */
+  stop: (time: number) => void;
+  /** The clip is over, so the other music may come back. */
+  done: () => void;
+}
+
+/** `own` is where a song of my own is, and plays instead of what the game writes. */
+export function tune(takes: readonly Take[], tour: boolean, seed: number, own: string | null = null): Tune {
+  const out = pit();
+  if (!out) return { cut: () => false, stop: () => {}, done: () => {} };
+  solo(true);
+  const { ctx: c, to } = out;
+  if (!own) return written(c, to, takes, tour, seed);
+  let now = 0;
+  // A browser may refuse to play it. Then there is still ours.
+  let t = played(c, to, own, () => {
+    t = written(c, to, takes, tour, seed);
+    t.cut(now);
+  });
+  return { cut: (i) => t.cut((now = i)), stop: (time) => t.stop(time), done: () => t.done() };
+}
+
+/** A song from a file: from its start, and it fades when the clip is over. */
+function played(c: AudioContext, to: AudioNode, url: string, fails: () => void): Tune {
+  const a = new Audio(url);
+  const bus = c.createGain();
+  bus.gain.value = SONG;
+  c.createMediaElementSource(a).connect(bus).connect(to);
+  let [on, over] = [false, false];
+  const go = (): void => void a.play().catch(() => {
+    // It also says no when it has to stop before it could start.
+    if (over || document.hidden) return;
+    off();
+    fails();
+  });
+  /** The clip waits too while nobody can see it. */
+  const seen = (): void => {
+    if (document.hidden) a.pause();
+    else if (on) go();
+  };
+  const off = (): void => {
+    over = true;
+    document.removeEventListener('visibilitychange', seen);
+    a.pause();
+    bus.disconnect();
+  };
+  const fade = (time: number): void => {
+    if (over) return;
+    over = true;
+    bus.gain.setTargetAtTime(0, c.currentTime, time / 3);
+    setTimeout(off, 2000 * time);
+  };
+  document.addEventListener('visibilitychange', seen);
+  return {
+    cut() {
+      if (!on && !over) {
+        on = true;
+        go();
+      }
+      return true;
+    },
+    stop: fade,
+    done() {
+      fade(1.2);
+      solo(false);
+    },
+  };
+}
+
+/**
+ * Our own music for these takes. Every take is a recording of its own, made one after the other while the clip runs already, and starts together with its picture: so the music
+ * can't run ahead of a phone that is slow. Nothing of it is ever in the way: whatever isn't ready in time comes in later, where it would have been by then.
+ */
+function written(c: AudioContext, to: AudioNode, takes: readonly Take[], tour: boolean, seed: number): Tune {
+  const bus = c.createGain();
+  bus.gain.value = MUSIC;
+  bus.connect(to);
+  const ready: AudioBuffer[] = [];
+  let [now, since, over] = [-1, 0, false];
+  const play = (i: number): void => {
+    const b = ready[i]!;
+    const late = Math.max(0, c.currentTime - since);
+    if (late >= takes[i]!.long) return;
+    const s = c.createBufferSource();
+    const g = c.createGain();
+    s.buffer = b;
+    // From halfway on it has to come up first.
+    g.gain.setValueAtTime(late > 0.01 ? 0 : 1, c.currentTime);
+    g.gain.linearRampToValueAtTime(1, c.currentTime + 0.03);
+    s.connect(g).connect(bus);
+    s.start(0, late);
+    if (i === takes.length - 1) s.onended = () => bus.disconnect();
+  };
+  void (async () => {
+    const notes = scoreFor(takes, tour, seed);
+    for (let i = 0; i < takes.length && !over; i++) {
+      // What has gone by already is not worth making any more.
+      if (i < now) continue;
+      ready[i] = await perform(notes[i]!, takes[i]!.long, tour, i === takes.length - 1);
+      if (now === i && !over) play(i);
+    }
+  // A phone that can't do this has a clip without music.
+  })().catch(() => {});
+  return {
+    cut(i) {
+      [now, since] = [i, c.currentTime];
+      if (!over && ready[i]) play(i);
+      return over || !!ready[i];
+    },
+    stop(time) {
+      if (over) return;
+      over = true;
+      bus.gain.setTargetAtTime(0, c.currentTime, time / 3);
+      setTimeout(() => bus.disconnect(), 2000 * time);
+    },
+    done: () => solo(false),
+  };
 }

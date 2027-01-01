@@ -207,6 +207,8 @@ export const Rules = {
   Bolts: 86,
   /** A hard ball without topspin comes off the back glass faster the harder it goes in, as on a real court: see `LIVELY` in `physics.ts`. */
   Lively: 88,
+  /** And more of the balls that they would have missed come back, above all at level 0 and after a hard swing: see `KEPT` in `weak.ts`. */
+  Surer: 89,
   /** Nobody who is up the court gives ground behind a ball that the others can't punish, most of all behind a lob that has gone over them, also when they are not at the net yet: see `GAINS`. */
   Gains: 91,
 } as const;

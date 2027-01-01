@@ -99,6 +99,11 @@ def sculpt(p, hair, o):
     dx += side * o.get('wide', 0) * np.abs(x) * front * smooth01((0.75 - y) / 0.4) * smooth01((y + 1.7) / 0.5) * (1 - eyes)
     dx += side * o.get('jaw', 0) * g(0.6, -0.85, -0.45, 0.35, 0.3, 0.5)
     dx += side * o.get('chin', 0) * smooth01(np.abs(x) / 0.12) * g(0.2, -1.12, 0.25, 0.22, 0.2, 0.4)
+    if 'line' in o:
+        # The outline from under the ears down to the chin, as seen from the front: how much wider at six heights. Not the neck, and not the ears.
+        row = np.interp(-y, [0.26, 0.5, 0.68, 0.84, 1.0, 1.12, 1.2, 1.34], [0, *o['line'], 0])
+        out_ = np.interp(-y, [0.9, 1.05], [0.3, 0.06])
+        dx += side * row * smooth01((np.abs(x) - out_) / 0.32) * smooth01((z + 1.12) / 0.3)
     dz += o.get('chinOut', 0) * g(0, -1.1, 0.35, 0.3, 0.22, 0.4)
     dx += side * o.get('cheekbone', 0) * g(0.62, -0.28, -0.1, 0.25, 0.2, 0.4)
     k = o.get('cheek', 0) * g(0.45, -0.58, 0.02, 0.22, 0.22, 0.35)
@@ -213,7 +218,7 @@ def smile(folder, who, one):
     return go
 
 
-def bite(part, eyes, white, wide=1.0):
+def bite(part, eyes, wide=1.0, down=0.0):
     """Takes the teeth of the library out of a head, and puts a row of their own behind the lips, where a big smile shows them."""
     u, row = (part.uv[part.tri].mean(1) * [wide, 1]).T * HEAD
     tongue = (u > 39) & (np.abs(row - 831.8) < 32) & (u < 100)
@@ -225,7 +230,7 @@ def bite(part, eyes, white, wide=1.0):
     lip = (part.fade != MOUTH) & (np.abs(row - SEAM) < 9) & (np.abs(u - 512) < 52)
     # The corners of the mouth belong to both lips.
     edge = lambda k: at[lip & (k | (np.abs(u - 512) > 44))]
-    pos, uv, tri, light = teeth.grow(edge(row < SEAM), edge(row > SEAM), rows)
+    pos, uv, tri, light = teeth.grow(edge(row < SEAM), edge(row > SEAM), rows, down)
     # The inside of the mouth makes room for them: what hangs from the upper lip goes up behind it, and what hangs from the lower one goes down.
     inside = part.fade == MOUTH
     _, same = np.unique(part.pos.round(3), axis=0, return_inverse=True)
@@ -376,6 +381,11 @@ class Maker:
                 row = np.bincount(t.ravel()[skin], uv[skin, 1], minlength=n) / np.maximum(1, np.bincount(t.ravel()[skin], minlength=n)) * HEAD
                 lip = (row > 0) & (np.abs(new[:, 0]) < 0.3)
                 new[:, 1] += lip * one['shut'] * np.where(row < SEAM, -1, 1) * np.exp(-(((row - SEAM) / 7) ** 2)) * smooth01((0.3 - np.abs(new[:, 0])) / 0.1)
+            if one.get('notch'):
+                # Where the lips touch in the middle goes up: an upper lip that hangs down there touches the lower one in the middle of a smile.
+                skin = (uv[:, 1] < 0.6) & (np.abs(uv[:, 0] - 0.5) < 0.06)
+                row = np.bincount(t.ravel()[skin], uv[skin, 1], minlength=n) / np.maximum(1, np.bincount(t.ravel()[skin], minlength=n)) * HEAD
+                new[:, 1] += (row > 0) * one['notch'] * np.exp(-(((row - SEAM) / 14) ** 2) - (new[:, 0] / 0.06) ** 2)
         new[k] = sculpt(new[k], hairy[k], one.get('sculpt', {}))
         if one.get('measured') and 'src2' in m:
             # Measured once more, on the head as it is now: what was still not where the photos have it.
@@ -510,6 +520,15 @@ class Maker:
         if one.get('lashes'):
             k = (lashes() * one['lashes'] * on)[..., None]
             head = np.exp(np.log(np.maximum(head, 2e-3)) * (1 - k) + np.log(want('#120a07')) * k)
+        if one.get('iris'):
+            # An iris that is larger or smaller in its eye, as on the photos.
+            cx, cy, iris, _ = [k * HEAD / 1000 for k in pictures.IRIS]
+            v, u = np.mgrid[0:HEAD, 0:HEAD] + 0.5
+            r = np.hypot(u - cx, v - cy)
+            edge = 0.064 * HEAD
+            from_ = np.interp(r, [0, iris * one['iris'], edge], [0, iris, edge]) / np.maximum(r, 1e-3)
+            eye = np.stack([ndimage.map_coordinates(head[..., c], [cy + (v - cy) * from_ - 0.5, cx + (u - cx) * from_ - 0.5], order=1) for c in range(3)], -1)
+            head = np.where((r < edge)[..., None], eye, head)
         # Dark brown, when nothing was said about them.
         if one.get('eyes', BROWN):
             cx, cy, iris, _ = [k * HEAD / 1000 for k in pictures.IRIS]
@@ -556,6 +575,11 @@ class Maker:
                 there = hair_[:, HEAD:] > 0.5
                 loose = dye(loose, np.ones(loose.shape[:2]), np.full(loose.shape[:2], one.get('ends', 0.9)), float(np.median((loose @ GREY)[there])))
             hair = colour
+        if one.get('skinned'):
+            # Beside the skin lies the skin beside it: the picture is cut above the middle of the forehead, and the old hair in that cut shone through as a dark notch.
+            far, at_ = ndimage.distance_transform_edt(~on, return_indices=True)
+            beside = (what == 0) & (far < 14)
+            head[beside], mask[beside] = head[tuple(at_)][beside], mask[tuple(at_)][beside]
         out = picture_.copy()
         out[..., :3] = screen(np.concatenate([head, loose], 1)).round().clip(0, 255).astype(np.uint8)
         out[:, :HEAD, 3] = (np.clip(mask, 0, 1) * 255).round().astype(np.uint8)
@@ -613,7 +637,7 @@ def main(library, folder, names):
             bump_[:, :HEAD // 2] = (bump_[:, :HEAD // 2] * (1 - k) + np.array([128, 128, 255]) * k).round().astype(np.uint8)
         bitten = None
         if one.get('teeth'):
-            part, bitten, rows = bite(part, eyes, one['teeth'], wide)
+            part, bitten, rows = bite(part, eyes, wide, one.get('bite', 0))
             own = teeth.sheet([int(one['teeth'][i:i + 2], 16) for i in (1, 3, 5)], rows)
             on = own[..., 3] > 0
             picture_[:, :HEAD][on] = np.dstack([own[..., :3].round().astype(np.uint8), np.zeros(on.shape, np.uint8)])[on]
@@ -657,6 +681,9 @@ def main(library, folder, names):
         f.write(json.dumps({k: v for k, v in sorted(all_.items()) if k in LIKENESSES}, separators=(',', ':')) + '\n')
 
 
+LIDS = 0.95
+
+
 def lit(part, shirt, joints, sheet):
     """How much light every corner gets: as in bake.py."""
     whole = bake.join(part, shirt)
@@ -667,7 +694,9 @@ def lit(part, shirt, joints, sheet):
     light = np.where(part.fade == MOUTH, 0.1, light)
     eyes = (joints['eyeL'] + joints['eyeR']) / 2
     front = (part.fade < 200) * smooth01(1.6 - np.linalg.norm((part.pos - eyes) / [0.75, 0.45, 0.8], axis=1))
-    return 1 - (1 - light) * (1 - 0.55 * front)
+    # Under his brows nobody is as dark as the corners there say: a lid is thin and bright, and light comes off the cheeks.
+    lids = (part.fade < 200) * sum(smooth01(1.9 - np.linalg.norm((part.pos - joints[k] - [0, 0.06, 0.12]) / [0.26, 0.17, 0.3], axis=1)) for k in ('eyeL', 'eyeR'))
+    return 1 - (1 - light) * (1 - np.maximum(0.55 * front, LIDS * np.clip(lids, 0, 1)))
 
 
 def write(path, part, light, joints, wide):

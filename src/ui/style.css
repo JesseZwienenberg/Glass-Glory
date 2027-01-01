@@ -440,6 +440,12 @@ html:not(.wide) .home::before { content: ''; position: absolute; top: calc(var(-
 .spotlight.searching .under { padding-bottom: calc(10px + max(var(--kb), var(--safe-bottom))); }
 .spotlight.searching dl { display: none; }
 .spotlight.searching .aside { top: 27%; }
+.spotlight.tight h2 { font-size: clamp(34px, calc(150vw / var(--n)), 46px); }
+.spotlight.tight .under { padding-top: 0; background: none; }
+.spotlight.tight :is(.about, .usual, .strip-of-faces span, .strip-of-faces:has(> :only-child)), .spotlight.tiny .strip-of-faces { display: none; }
+.spotlight.tight .strip-of-faces { padding-inline: calc(50% - 23px); }
+.spotlight.tight .strip-of-faces :is(button, .face) { width: 46px; }
+.spotlight.tight .strip-of-faces .face { height: 53px; }
 /* On a small phone the face comes first. */
 @media (max-height: 700px) { .spotlight :is(dl, .steps) { display: none; } .spotlight h2 { font-size: clamp(40px, calc(178vw / var(--n)), 76px); } }
 .top { display: flex; align-items: flex-start; gap: 10px; padding: calc(10px + var(--safe-top)) 10px 0; }
@@ -586,7 +592,8 @@ th[scope='row'], th:first-child { padding-left: 0; text-align: left; color: var(
 .settings .choice { padding: 12px 0 16px; font-size: 20px; }
 .settings .choice .ways { margin-top: 8px; }
 .settings [aria-pressed='true'] { background: var(--text); color: #0b1a38; }
-.settings .scoring .note { padding-top: 6px; text-align: left; font-size: 16px; }
+.own-song .song { margin-top: 6px; overflow: hidden; color: var(--text); font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.settings .own-song .note, .settings .scoring .note { padding-top: 6px; text-align: left; font-size: 16px; }
 .courts { display: grid; gap: 3px; }
 .courts.one { margin-top: 8px; }
 .courts h3 { margin: 10px 0 5px; font-size: 20px; font-weight: 800; }
