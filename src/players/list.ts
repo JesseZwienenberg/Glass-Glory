@@ -5,6 +5,7 @@ import { STATS, type StatId } from '../data/stats.ts';
 import { LEVELS } from '../sim/levels.ts';
 import { MOST_TRAITS, TRAITS, goTogether, type Trait } from '../sim/traits.ts';
 import type { StatsByHand } from './byHand.ts';
+import { described, type Said } from './describe.ts';
 import type { Known } from './known.ts';
 
 type Loose = Record<string, unknown>;
@@ -57,17 +58,27 @@ function traitsIn(v: unknown): Trait[] | undefined {
 /** Without what is not there: a field that is `undefined` would hide what is drawn. */
 const tidy = (o: Loose): Loose => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
+function saidIn(v: unknown): Said | undefined {
+  if (!isObject(v)) return undefined;
+  const out = tidy({ looks: text(v.looks, 200), traits: text(v.traits, 200), side: text(v.side, 30), other: text(v.other, 200) });
+  return Object.keys(out).length ? (out as Said) : undefined;
+}
+
 function personIn(v: unknown): Known | null {
   if (!isObject(v) || typeof v.id !== 'string' || !ID.test(v.id)) return null;
   const first = text(v.first, 30);
   const rating = between(v.rating, LEVELS.best, LEVELS.worst);
   if (!first || rating === undefined) return null;
+  const woman = flag(v.woman);
+  const said = saidIn(v.said);
   return {
     id: v.id, group: 'own', first, last: text(v.last, 50) ?? '', rating,
     ...tidy({
-      level: between(v.level, LEVELS.best, LEVELS.worst), woman: flag(v.woman), leftHanded: flag(v.leftHanded), side: v.side === 'left' || v.side === 'right' ? v.side : undefined,
+      level: between(v.level, LEVELS.best, LEVELS.worst), woman, leftHanded: flag(v.leftHanded), side: v.side === 'left' || v.side === 'right' ? v.side : undefined,
       club: text(v.club, 60), line: text(v.line, 120), partner: typeof v.partner === 'string' && ID.test(v.partner) ? v.partner : undefined,
       traits: traitsIn(v.traits), stats: statsIn(v.stats), body: bodyIn(v.body),
+      // Read again every time: the game may have learnt new words since.
+      said, ...(said ? described(said, { id: v.id, rating, woman }) : {}),
     }),
   };
 }
