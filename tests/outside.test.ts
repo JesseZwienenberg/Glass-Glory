@@ -271,6 +271,8 @@ describe('who goes after it', () => {
         m.finishPoint();
         film.strokes.forEach((s, at) => {
           const fetched = film.strokes[at + 1]?.contact.kind === Kind.Outside;
+          // Whoever ran out before it was hit is in `venture.test.ts`, and one in some 500 is still on the way back in.
+          if (s.after.some((b, i) => teamOf(i) !== teamOf(s.hitter) && (b.out || isOutside(b.tx)))) return;
           if (s.path.out && (fetched || (at === film.strokes.length - 1 && film.over!.reason === 'leftCourt'))) list.push({ film, at, fetched });
         });
       }
