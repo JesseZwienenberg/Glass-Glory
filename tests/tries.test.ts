@@ -9,6 +9,7 @@ import { Kind } from '../src/sim/contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from '../src/sim/court.ts';
 import { NOW } from '../src/sim/craft.ts';
 import { STRETCH, isOutside } from '../src/sim/movement.ts';
+import { End } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
@@ -42,9 +43,17 @@ const tried = new Map<number, Tried[]>(LEVELS.map((level) => [level, reels.get(l
 })))]));
 const all = [...tried.values()].flat();
 const spot = { x: 0, y: 0, vx: 0, vy: 0 };
+/** The same one in a match: there is a next point, so they walk to where they start it. */
+const goesOn = (film: Film): Film => ({ ...film, next: { places: [[-2.5, -7], [2.5, -7], [2.5, 7], [-2.5, 7]].map(([x, y]) => ({ x: x!, y: y! })), server: 0, change: false } });
 /** The fence threw it off, and nobody was there in time. */
 const diesOffFence = (film: Film, i: number): boolean => i === film.strokes.length - 1 && film.strokes[i]!.path.marks.some((m) => m.strays !== undefined);
 const share = (level: number, which: (t: Tried) => boolean): number => (100 * tried.get(level)!.filter(which).length) / POINTS;
+
+/** A smash that flew home or out past somebody at the back: too fast or too low to get a racket in front of it, and it isn't coming back off the glass for them. */
+const tooGood = ({ film, i, seat, at }: Tried): boolean => {
+  const { path, end } = film.strokes[i]!;
+  return i === film.strokes.length - 1 && path.smashed === true && (end === End.CameBack || path.out !== null) && Math.abs(place(film, seat, at, { ...spot }).y) > 5;
+};
 
 describe('a ball that somebody only just does not get', () => {
   test('makes them reach for it at every level, a few times in every game', () => {
@@ -55,10 +64,11 @@ describe('a ball that somebody only just does not get', () => {
   });
 
   test('is out of reach, but not by more than an arm, and nobody hits it', () => {
-    for (const { film, i, seat, at, it, last } of all) {
+    for (const t of all) {
+      const { film, i, seat, at, it, last } = t;
       if (it.how === 'tap') continue;
-      // Within reach is only a ball that dropped dead off the fence before they were there.
-      if (it.short === 0) expect(diesOffFence(film, i), `stroke ${i}`).toBe(true);
+      // Within reach is only a ball that dropped dead off the fence before they were there, or a smash that was too good.
+      if (it.short === 0) expect(diesOffFence(film, i) || tooGood(t), `stroke ${i}`).toBe(true);
       expect(it.short).toBeLessThan(0.7);
       if (it.home) continue;
       place(film, seat, at, spot);
@@ -142,17 +152,39 @@ describe('a smash that flies home over whoever ran in for it', () => {
     expect(home(1).length).toBeGreaterThan(2);
   });
 
-  test('is already past them when they tap the net, and only one of the two does it', () => {
-    for (const { film, i, seat, it } of home(0)) {
+  /** How long before or after the tap the ball flies over them: below 0 they tap first. */
+  const passes = ({ film, i, seat, it }: Tried): number => {
+    const s = film.strokes[i]!;
+    const dir = facing(teamOf(s.hitter));
+    let u = s.path.marks.find((m) => m.on === 'glass' || m.on === 'mesh')!.t;
+    for (; u < s.path.dead; u += 0.01) {
+      place(film, seat, s.at + u, spot);
+      if (ballOn(s.path, u)[2] * dir < spot.y * dir) break;
+    }
+    return it.u - u;
+  };
+
+  test('is already past them when they tap the net, or nearly when everybody can see that it is far too high, and only one of the two does it', () => {
+    const late: [short: number, by: number][] = [];
+    for (const t of home(0)) {
+      const { film, i, seat, it } = t;
       expect(tryOf(film, i, seat ^ 1)?.home ?? false).toBe(false);
       if (it.how !== 'tap') continue;
       const s = film.strokes[i]!;
-      const dir = facing(teamOf(s.hitter));
+      const by = passes(t);
+      late.push([it.short, by]);
+      expect(by).toBeGreaterThan(-0.4);
+      expect(by).toBeLessThan(0.55);
+      // Nobody gives up a ball that still has to come off the glass, or while they run.
+      expect(it.u).toBeGreaterThan(s.path.marks.find((m) => m.on === 'glass' || m.on === 'mesh')!.t + 0.5);
       place(film, seat, s.at + it.u, spot);
-      // Closer to the smasher than they are.
-      expect(ballOn(s.path, it.u)[2] * dir).toBeLessThan(spot.y * dir);
+      expect(Math.hypot(spot.vx, spot.vy)).toBeLessThan(2.5);
       expect(it.at.y).toBe(0);
     }
+    const some = (which: (short: number) => boolean): number[] => late.filter(([short]) => which(short)).map(([, by]) => by);
+    const [close, far] = [some((short) => short < 0.9), some((short) => short > 1.3)];
+    expect(Math.min(...close)).toBeGreaterThan(0);
+    expect(far.filter((by) => by < 0).length / far.length).toBeGreaterThan(0.6);
   });
 });
 
@@ -161,9 +193,9 @@ describe('in the picture', () => {
   const looks = ['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2));
   const actors = (left: boolean): void => troupe.cast(looks, [left, left, left, left], () => ({ group: new THREE.Group(), leave: () => {} }));
   /** Goes through the moments around a try as the screen does. */
-  function watch({ film, seat, at }: Tried, left: boolean, each: (u: number, racket: THREE.Vector3, ball: THREE.Vector3, low: number, hips: number, tip: THREE.Vector3) => void, until = 0.9): void {
+  function watch({ film, seat, at }: Tried, left: boolean, each: (u: number, racket: THREE.Vector3, ball: THREE.Vector3, low: number, hips: number, tip: THREE.Vector3) => void, until = 0.9, from = 1.2): void {
     film.left = [left, left, left, left];
-    for (let t = Math.max(0, at - 1.2); t < at + until; t += 1 / 60) {
+    for (let t = Math.max(0, at - from); t < at + until; t += 1 / 60) {
       const [, x, y, z] = ballAt(film, t);
       troupe.update(film, t, 1 / 60, { x, y: z, z: -y });
       const { figure: { bones, dims } } = troupe.actors[seat]!;
@@ -239,13 +271,14 @@ describe('in the picture', () => {
     const head = headOutline('control', 16).map(([x, y]) => [x * 1.1, y * 1.1] as const);
     for (const t of taps) {
       t.film.left = [left, left, left, left];
-      const tap = tapOf(t.film)!;
+      let tap = tapOf(t.film)!;
       expect(tap.seat).toBe(t.seat);
       expect(tap.t).toBeCloseTo(t.at, 5);
       const side = t.seat < 2 ? 1 : -1;
       let [touches, was, long] = [0, false, 0];
       watch(t, left, (u) => {
         const { matrixWorld } = troupe.actors[t.seat]!.figure.bones[B.racket]!;
+        tap = troupe.tapped(t.film)!;
         const dent = u >= 0 ? { x: tap.at.x, y: tap.at.y, speed: 8, side, age: u } : null;
         let [near, top] = [Infinity, -Infinity];
         for (const [x, y] of head) {
@@ -262,7 +295,7 @@ describe('in the picture', () => {
         if (near < 0.02 && !was) touches++;
         if (near < 0.05) long += 1 / 60;
         was = near < 0.02 || (was && near < 0.08);
-      });
+      }, 0.9, 2);
       expect(touches).toBeGreaterThan(0);
       expect(touches).toBeLessThan(3);
       if (touches > 1) twice++;
@@ -273,19 +306,41 @@ describe('in the picture', () => {
     expect(twice).toBeLessThan(2);
   });
 
+  test.each([false, true])('nobody faces the net for that: they stand upright beside it, one turned further than the other (left-handed: %s)', (left) => {
+    actors(left);
+    const [turns, tall]: [number[], number[]] = [[], []];
+    for (const t of some('tap', 12)) {
+      watch(t, left, (u, _racket, _ball, _low, hips) => {
+        if (Math.abs(u) > 1 / 110) return;
+        const { puppet, figure } = troupe.actors[t.seat]!;
+        turns.push(THREE.MathUtils.radToDeg(Math.atan2(Math.sin(puppet.turn), Math.cos(puppet.turn))));
+        tall.push(hips / figure.dims.hipY);
+      }, 0.1, 2);
+    }
+    const far = turns.map(Math.abs);
+    expect(Math.min(...far)).toBeGreaterThan(40);
+    expect(Math.max(...far)).toBeLessThan(115);
+    expect(Math.max(...far) - Math.min(...far)).toBeGreaterThan(15);
+    // To the side where they looked back at the ball.
+    expect(turns.some((by) => by > 0) && turns.some((by) => by < 0)).toBe(true);
+    // Until 1 January they sat down for it, with their feet wide. Only whoever gets there at the last moment is still in the middle of a step.
+    expect(tall.filter((much) => much > 0.92).length / tall.length).toBeGreaterThan(0.7);
+    expect(Math.min(...tall)).toBeGreaterThan(0.85);
+  });
+
   test('and the body lets go of it without a jolt', () => {
     actors(false);
-    for (const t of some('tap', 6)) {
+    for (const t of some('tap', 8)) {
       const [now, was] = [new THREE.Quaternion(), new THREE.Quaternion()];
       let [most, n, turned] = [0, 0, 0];
-      watch(t, false, (u) => {
-        if (u < 0.5) return;
+      watch({ ...t, film: goesOn(t.film) }, false, (u) => {
+        if (u < 0) return;
         now.setFromRotationMatrix(troupe.actors[t.seat]!.figure.bones[B.chest]!.matrixWorld);
         const by = now.angleTo(was);
         if (n++ > 1) most = Math.max(most, Math.abs(by - turned));
         turned = by;
         was.copy(now);
-      }, 1.8);
+      }, 1.3, 2);
       // In degrees from one picture to the next: it was 5 to 12 when the end of it was cut off.
       expect(THREE.MathUtils.radToDeg(most)).toBeLessThan(2);
     }
@@ -293,9 +348,8 @@ describe('in the picture', () => {
 
   test('and then they walk back at once, without waiting until the ball is dead', () => {
     for (const { film, seat, at } of tried.get(0)!.filter((t) => t.it.how === 'tap')) {
-      const places = [[-2.5, -7], [2.5, -7], [2.5, 7], [-2.5, 7]].map(([x, y]) => ({ x: x!, y: y! }));
-      const { walk } = pauseAfter({ ...film, next: { places, server: 0, change: false } })!;
-      expect(walk.begins(seat) - at).toBeLessThan(0.6);
+      const { walk } = pauseAfter(goesOn(film))!;
+      expect(walk.begins(seat) - at).toBeLessThan(0.15);
       expect(walk.begins(seat)).toBeLessThan(walk.begins(seat ^ 1) - 0.4);
       const now = { x: 0, z: 0, vx: 0, vz: 0 };
       const far = (t: number): number => Math.abs(walk.at(seat, t, now).z);

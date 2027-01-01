@@ -7,7 +7,7 @@
 import { Kind, awaits } from '../sim/contact.ts';
 import { HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
-import { ballAt, place, type Film } from '../match/film.ts';
+import { ballAt, place, tryOf, type Film } from '../match/film.ts';
 import { MIDDLE, beside, clear } from './gate.ts';
 import { clamp, looks, mix, smooth, type P2 } from './space.ts';
 
@@ -240,6 +240,8 @@ const TURNS_BACK = 0.5;
 /** Whoever stands still first sets off this many seconds before the engine lets them, when they have moved so many metres by then. */
 const SOONER = 0.2;
 const STILL = 0.05;
+/** Whoever taps the net because the smash is too good has stood there for this many seconds by then. */
+export const TAPS_FROM = 0.3;
 
 /** The runs of one player in a film that are made here: after a smash, and through the gate. `stands`: where the body is wanted at a moment, `hits`: when they hit a ball, and `until`: when the point is over and they walk away. */
 export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hits: readonly number[], until = Infinity): Dash[] {
@@ -380,7 +382,11 @@ export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hi
     if (!s.path.smashed || bodies.some((q) => q.steered) || !awaits(s.path.kick === true, b) || (all.at(-1)?.to ?? -Infinity) > Math.max(done, s.at)) return;
     const rests = turns.find((q) => q.rest);
     if (contact) add(later(s.at, s.at + contact.t), s.at + contact.t, 0, false);
-    else if (!next && film.over?.chaser === seat && rests) add(later(s.at, s.at + rests.body.since), s.at + rests.body.since, 0, false);
+    else if (!next && film.over?.chaser === seat && rests) {
+      const tried = tryOf(film, k, seat);
+      const to = s.at + Math.min(rests.body.since, tried?.how === 'tap' ? tried.u - TAPS_FROM : Infinity);
+      add(later(s.at, to), to, 0, false);
+    }
   });
   return all;
 }

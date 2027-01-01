@@ -219,6 +219,8 @@ export const Rules = {
   Measured: 93,
   /** And a pair at the net stays there when their own smash comes back off the glass, unless the others can hit it down: see `COMES_UP` in `rally.ts`. */
   Braves: 94,
+  /** Nobody waits for the glass any more with a smash that nobody can be at the net for: whoever is at the back tries to block it before that, see `LAST_BLOCK` in `contact.ts`. */
+  Blocks: 96,
   /** And out of the court nobody runs faster than people can: see `OUT_THERE.most` in `movement.ts`. */
   Human: 101,
 } as const;
