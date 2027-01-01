@@ -495,7 +495,9 @@ function chase(film: Film, r: Rally, s: Stroke, seats: readonly number[]): void 
       if (goes) Object.assign(on, { tx: x, ty: y, over: 0 });
       if (goes && s.path.eager && off && !awaits(kick, b)) tooLate(on, film.legs[seat]!, gone.t);
       if (on !== b) s.turns.push({ seat, body: on });
-      runOut(film, s, seat, on, goes ? gone.t + film.legs[seat]!.reaction : s.path.dead + SINKS_IN);
+      // Nobody goes on to the back for a ball that is over the net again, either.
+      const backwards = Math.abs(on.ty) > Math.abs(bodyAt(on, film.legs[seat]!, Math.max(on.since, gone.t), short).y);
+      runOut(film, s, seat, on, goes || backwards ? gone.t + film.legs[seat]!.reaction : s.path.dead + SINKS_IN);
     }
     return;
   }
