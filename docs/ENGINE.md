@@ -690,7 +690,7 @@ At level 3 somebody with the trait does this, and the same person without it tha
 | And then has somebody on each half when the others play the smash, in 100 | 98 | 100 | 96 |
 | Closer than 0.6 m to each other on the way, in 100 | 0 | 1 | 2 |
 
-The screen always says whose ball it is when a Lob Hunter comes over to my side (`Rally.hunting`, `Session.hunted`), because it is the one ball that I would expect to be mine.
+The screen always says whose ball it is when my partner takes a lob on my side (`Session.comesOver`, with `Rally.belongs` for whose side that is), because it is the one ball that I would expect to be mine. That is 6 to 13 times in 100 points next to a Lob Hunter, and once next to anybody else.
 
 What it leaves open is the time that both of them are on their way, and the side of the hunter when the lob is only just over the middle and nobody changes sides. Over all a pair wins as many points with one as without.
 
