@@ -37,6 +37,8 @@ export interface Known {
   leftHanded?: boolean;
   /** Place in the ranking. Two people can share one. */
   rank?: number;
+  /** The flag they play under. */
+  nation?: Nation;
   /** The id of who they play with. */
   partner?: string;
   club?: string;
@@ -49,6 +51,9 @@ export interface Known {
   /** What was written about them in plain words. All of the above that it says something about follows from it: see `describe.ts`. Never shown. */
   said?: Said;
 }
+
+/** As in the address of a website. */
+export type Nation = 'es' | 'ar' | 'br' | 'pt';
 
 export const levelIn = (k: Known): number => k.level ?? k.rating;
 export const strengthIn = (k: Known): number => k.strength ?? levelIn(k);
