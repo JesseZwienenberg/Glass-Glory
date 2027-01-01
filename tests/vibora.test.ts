@@ -45,7 +45,7 @@ describe('a víbora with everything in it', () => {
   });
 });
 
-test('computer players hit a bandeja more often than a víbora or a rulo, and more often than they did', () => {
+test('computer players hit a bandeja more often than they did, and until `Rules.Crossed` more often than a víbora', () => {
   const count = (rules: Rules): Record<string, number> => {
     const n: Record<string, number> = { bandeja: 0, vibora: 0, rulo: 0 };
     for (let s = 1; s <= 500; s++) {
@@ -58,10 +58,13 @@ test('computer players hit a bandeja more often than a víbora or a rulo, and mo
     }
     return n;
   };
-  const [now, before, then] = [count(NOW), count(Rules.Patient), count(Rules.Earned)];
+  const [now, last, before, then] = [count(NOW), count(Rules.Eager), count(Rules.Patient), count(Rules.Earned)];
   expect(before['bandeja']).toBeGreaterThan(1.4 * then['bandeja']!);
   expect(before['bandeja']).toBeGreaterThan(before['vibora']! + before['rulo']!);
   // Since `Rules.Hammer` whoever has time for it smashes a lob within reach of the net, and that takes away a good part of the bandejas.
-  expect(now['bandeja']).toBeLessThan(0.75 * before['bandeja']!);
-  expect(now['bandeja']).toBeGreaterThan(2 * now['vibora']!);
+  expect(last['bandeja']).toBeLessThan(0.75 * before['bandeja']!);
+  expect(last['bandeja']).toBeGreaterThan(1.4 * last['vibora']!);
+  // And since `Rules.Crossed` they play many more víboras, across the court (`crossed.test.ts`), and not in the place of all those bandejas.
+  expect(now['vibora']).toBeGreaterThan(1.6 * last['vibora']!);
+  expect(now['bandeja']).toBeGreaterThan(0.5 * last['bandeja']!);
 });

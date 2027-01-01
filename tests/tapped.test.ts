@@ -155,6 +155,8 @@ describe('the stroke of a tap out', () => {
         const [own, left] = [facing(teamOf(s.hitter)), lefts[s.hitter]!];
         // Along the scene's x axis, from the net to where it comes down.
         const goes = Math.sign(s.path.marks[0]!.x - c.x);
+        // One that goes nearly straight on can end up on the other side of them than they meant.
+        if (Math.abs(s.path.marks[0]!.x - c.x) < 0.3) continue;
         const free = goes * own < 0 !== left;
         const sort = `${c.kind === Kind.Tap ? 'step' : 'jump'} ${free ? 'free' : 'racket'}` as keyof typeof sorts;
         if (sorts[sort]++ >= 8) continue;

@@ -33,7 +33,7 @@ const FLICKS = 0.28;
 /** Where the ball lies for it, seen from where they stand: ahead, and to the side of the free hand, in metres. */
 export const LIES: Record<Technique, { ahead: number; aside: number }> = { hand: { ahead: 0.4, aside: 0.14 }, tap: { ahead: 0.52, aside: -0.12 }, foot: { ahead: 0.22, aside: -0.27 } };
 /** And where the other hand catches it: to its own side, up and ahead. */
-const CAUGHT = { tap: { x: 0.08, y: 0.92, z: 0.35 }, foot: { x: -0.13, y: 0.97, z: 0.37 } } as const;
+const CAUGHT = { tap: { x: 0.08, y: 0.98, z: 0.35 }, foot: { x: -0.13, y: 0.97, z: 0.37 } } as const;
 /** How far up foot and racket take it, and how much further to the outside and back it is then. */
 const TOP = { x: -0.09, y: 0.43, z: -0.04 } as const;
 
