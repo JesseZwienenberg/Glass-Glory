@@ -988,3 +988,12 @@ One line each: what was chosen, and why.
 - **"Safe" doesn't count weak balls, the chance to land in does**: a shot that comes back as a gift isn't a safe one.
 - **The ring stays what it was**: it shows where the shot goes when it goes well, and a second ring for the weak balls would make the screen fuller.
 - **The AI was not trained again**: the physics and what it sees are the same, and the one thing it could learn from these balls, taking more risks, made it lose when that was tried.
+
+## Animations from close by (1 January)
+
+- **Outside the court the picture turns the player around and not the ball** (Jesse: "the movements the players make are very wonky"): the ball always comes off the back glass there, and nobody can hit that while they look at the net. Changing the engine would have changed who wins, for something that is only looks.
+- **So a forehand of the engine is a backhand in the picture out there**: the other way was a body that bends over backwards. The options still say what the engine has, because its chances belong to that side.
+- **At that hit the body may be up to 1.8 m from the engine's place**: with 0.95 m the ball was still behind them in 56 of 121 hits. Nobody sees where the engine has them, and everybody sees a ball behind a back.
+- **The head may turn up to 83 degrees out there** (it was 60): they have to look back at the ball, as people do, and turning the whole body further took the shoulder away from the court.
+- **The racket is fixed in the hand**: with a wrist that is free to go anywhere each pose was easy to make, but the handle came out of the fingers. It costs nothing at the hit, because the arm takes up the difference.
+- **The fingers are bent once, by a script, and not at every picture**: the bodies have no bones in their fingers, and the hand hardly changes its grip during a point.
