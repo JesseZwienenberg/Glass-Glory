@@ -142,6 +142,8 @@ export interface Physics {
   wears: boolean;
   /** A hard flat smash keeps its speed off the back glass, see `RICOCHET`. False for points from before that: then it dropped down in front of the glass, whatever the speed. */
   drives: boolean;
+  /** A hard ball without topspin comes off the back glass faster the harder it goes in, see `LIVELY`. False for points from before that: then a harder one came off slower. */
+  lively: boolean;
   windX: number;
   windY: number;
 }
@@ -197,6 +199,7 @@ export function physicsOf(c: Conditions): Physics {
     lends: true,
     wears: true,
     drives: true,
+    lively: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -588,11 +591,18 @@ const turfBounceAt = (ph: Physics, vn: number): number => ph.turfBounce * (1 - 0
  * to the middle a ball does not leave over the side in time, and with that speed it would come back over the net instead.
  */
 export const CLIMB = { hard: 10.6, spun: 5.3, rest: 0.17, dies: 0.9, slows: 0.13, fades: 8, from: 90, to: 200, slip: 5, lift: 1, most: 5.5, least: 2, pow: 4.2, bend: 1.2, along: 1.4, shared: 1.4, slides: 1, across: 3, curl: 0.3, on: 1, usual: 16, harder: 0.25, furthest: 1.5, middle: 3, corner: 3.4, slices: { from: 100, to: 200, keeps: 0.8 } };
+/**
+ * A hard ball without topspin, since `Rules.Lively`. Jesse, 1 January, with a film of a flat smash that went into the back glass at 75 km/h and came off it at 24: "Why does the second smash slow down so much? It doesn't look realistic because
+ * the initial speed is quite high." With `CLIMB.slows` a harder ball came off slower. Now it comes off `gains` faster for every m/s above `CLIMB.hard`, until it goes as fast as a smash that flies home (`RICOCHET.back`): with more than that
+ * such a smash would land in the smasher's own back glass. Real glass gives back a bit more still. Only faster it would be easier for the others, because it floats to them. So it stays lower as well: of its speed up the glass it loses the share
+ * `low` of every m/s above `hard` on top of what it lost, but not when it flies home. So it is past them sooner, and sooner down again, and wins what it did. A little topspin ends all of this, see `fades`.
+ */
+export const LIVELY = { gains: 0.2, low: 0.53 };
 /** What counted before `Rules.Outside`, when a hard flat ball came off as fast as a good one. */
 const CLIMB_BEFORE = { ...CLIMB, hard: 9.7, spun: 7.1, rest: 0.08, dies: -0.08, least: 0, pow: 1, bend: 1 };
 const climbOf = (ph: Physics): typeof CLIMB => (ph.outside ? CLIMB : CLIMB_BEFORE);
 const plainGlass = (ph: Physics, vn: number): number => ph.glassBounce * (1 - 0.0085 * Math.min(35, vn));
-export function glassBounceAt(ph: Physics, vn: number, climber = 0, slicer = 0): number {
+function heldAt(ph: Physics, vn: number, climber: number, slicer: number): number {
   const v = Math.abs(vn);
   const { hard, spun, rest, dies, least, pow, bend } = climbOf(ph);
   const from = hard + (spun - hard) * climber ** bend;
@@ -600,6 +610,15 @@ export function glassBounceAt(ph: Physics, vn: number, climber = 0, slicer = 0):
   const lost = dies * (1 - climber) ** pow;
   const e = Math.max(least, plainGlass(ph, from) * from + (rest * climber - (ph.skims ? Math.min(CLIMB.slows, lost) : lost)) * (v - from)) / v;
   return ph.skims && slicer > 0 ? e + slicer * CLIMB.slices.keeps * (plainGlass(ph, v) - e) : e;
+}
+/** The share of its speed into the glass that a ball comes off with. */
+export function glassBounceAt(ph: Physics, vn: number, climber = 0, slicer = 0): number {
+  const e = heldAt(ph, vn, climber, slicer);
+  const v = Math.abs(vn);
+  const { hard, slows, fades, slices } = CLIMB;
+  if (!ph.lively || v <= hard) return e;
+  const more = slows * (v - hard) + Math.min(LIVELY.gains * (v - hard), RICOCHET.back - plainGlass(ph, hard) * hard);
+  return e + ((1 - climber) ** fades * (1 - slicer * slices.keeps) * more) / v;
 }
 
 /**
@@ -609,7 +628,17 @@ export function glassBounceAt(ph: Physics, vn: number, climber = 0, slicer = 0):
  */
 export function skimOf(ph: Physics, vn: number, climber: number, slicer: number): number {
   const v = Math.abs(vn);
-  return !ph.skims || v <= CLIMB.hard ? 1 : 1 - (1 - climber) ** CLIMB.fades * (1 - glassBounceAt(ph, v, 0, slicer) / plainGlass(ph, v));
+  if (!ph.skims || v <= CLIMB.hard) return 1;
+  // One that flies home or out goes the way it did before `LIVELY`: faster along the glass it would be at the fence too soon to go over it.
+  const e = mix(glassBounceAt(ph, v, 0, slicer), heldAt(ph, v, 0, slicer), ph.lively ? ricochetOf(v) : 0);
+  return 1 - (1 - climber) ** CLIMB.fades * (1 - e / plainGlass(ph, v));
+}
+/** And up the glass: the same, and less since `LIVELY`. */
+export function risesOf(ph: Physics, vn: number, climber: number, slicer: number): number {
+  const v = Math.abs(vn);
+  if (!ph.lively || v <= CLIMB.hard) return skimOf(ph, vn, climber, slicer);
+  const lost = 1 - heldAt(ph, v, 0, slicer) / plainGlass(ph, v) + (LIVELY.low * (1 - ricochetOf(v)) * (v - CLIMB.hard)) / v;
+  return Math.max(0, 1 - (1 - climber) ** CLIMB.fades * lost);
 }
 
 export interface ServeBox {
@@ -931,7 +960,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
     const keeps = stage === 0 ? 1 : skimOf(ph, speedIn, climber, flags.slicer);
     if (keeps < 1) {
       B[side ? 1 : 0] = B[side ? 1 : 0]! * keeps;
-      B[2] = B[2]! * keeps;
+      B[2] = B[2]! * risesOf(ph, speedIn, climber, flags.slicer);
     }
     if (!side && ph.close) {
       const aside = B[0]! * Math.sign(x);
