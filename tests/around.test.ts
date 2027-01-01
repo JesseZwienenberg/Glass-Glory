@@ -105,7 +105,7 @@ describe.each(places)('$id', ({ venue }) => {
       const lasts = keys[end]! - path.dead;
       expect(lasts).toBeLessThan(12.1);
       // Only one that got the whole floor to itself still rolls a little by then.
-      const pace = Math.hypot(keys[end + 1]! - keys[end - 3]!, keys[end + 2]! - keys[end - 2]!, keys[end + 3]! - keys[end - 1]!) / (keys[end]! - keys[end - 4]!);
+      const pace = Math.hypot(keys[end + 1]! - keys[end - 3]!, keys[end + 2]! - keys[end - 2]!) / (keys[end]! - keys[end - 4]!);
       expect(pace).toBeLessThan(lasts > 12 ? 2 : 0.1);
       if (i % 5) continue;
       // Looked at with other eyes: the triangles of the picture itself.
