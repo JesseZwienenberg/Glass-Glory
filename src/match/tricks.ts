@@ -72,9 +72,9 @@ export class Restraint {
   private film: unknown = null;
   private seen = 0;
 
-  /** There has not been one in this match. */
-  get none(): boolean {
-    return this.shown === 0;
+  /** There is room for one in a point that comes now. */
+  get room(): boolean {
+    return this.shown < MOST && this.since >= REST;
   }
 
   /** Another match. */

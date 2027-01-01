@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { finishOf, type Film } from '../src/match/film.ts';
 import { Session, newSave, type QuickPoint } from '../src/match/session.ts';
+import { momentsOf } from '../src/match/replay.ts';
 import { montageOf } from '../src/match/story.ts';
 import { Restraint } from '../src/match/tricks.ts';
 import { WATCH, isSave, worthOf } from '../src/match/worth.ts';
@@ -37,10 +38,29 @@ describe('what is worth watching between the points I play', () => {
     for (const quick of all) {
       const { show } = montageOf(quick, names);
       const worth = quick.map((p) => worthOf(p.film, false).value);
+      if (quick.some((p) => momentsOf(p.film, false).length)) continue;
       const top = Math.max(...worth);
       if (top < WATCH) expect(show).toBe(-1);
       else expect(worth[show]).toBe(top);
     }
+  });
+
+  test('a point with something in it that gets a replay is always the one, and that is part of what comes by', () => {
+    const masters = [4, 5, 6, 7].flatMap((seed) => stretches(at(0, seed)));
+    const have = masters.filter((quick) => quick.some((p) => momentsOf(p.film).length));
+    expect(have.length).toBeGreaterThan(2);
+    for (const quick of have) {
+      const { show, from } = montageOf(quick, names, [], true);
+      const { film } = quick[show]!;
+      const moments = momentsOf(film);
+      expect(moments.length).toBeGreaterThan(0);
+      if (moments[0]!.stroke > film.strokes.length - 8) expect(from).toBeLessThan(Math.max(1, moments[0]!.stroke));
+    }
+    // One that is not going to be seen does not count.
+    const { film } = all.flat().find((p) => !momentsOf(p.film).length && p.film.strokes.length > 2)!;
+    film.strokes.at(-2)!.trick = 'under';
+    expect([momentsOf(film, false).length, momentsOf(film, true).length]).toEqual([0, 1]);
+    film.strokes.at(-2)!.trick = null;
   });
 
   test('never somebody who just hits the ball into the net', () => {
@@ -106,12 +126,21 @@ describe('what is worth watching between the points I play', () => {
   });
 });
 
-test('a trick between the points only counts when it is going to be seen, and that is before there has been one', () => {
+test('a trick between the points only counts when it is going to be seen, and that is not right after another one', () => {
   const rest = new Restraint();
-  const film = { strokes: [{ trick: 'under' as const, shot: 'lob' as const }] };
-  expect(rest.none).toBe(true);
-  rest.hold(film, true);
-  expect(rest.none).toBe(false);
+  const point = (trick: 'under' | null) => ({ strokes: [{ trick, shot: 'lob' as const }] });
+  let seen = 0;
+  for (let n = 0; n < 60; n++) {
+    const { room } = rest;
+    const film = point('under');
+    rest.hold(film, true);
+    // What it says before a point is what happens in it.
+    expect(film.strokes[0]!.trick !== null).toBe(room);
+    if (room) seen++;
+    if (n === 0) expect(rest.room).toBe(false);
+  }
+  expect(seen).toBeGreaterThan(1);
+  expect(rest.room).toBe(false);
   const some = all.flat().find((p) => !p.film.strokes.some((s) => s.trick) && p.film.strokes.length > 2)!.film;
   const plain = worthOf(some, true).value;
   const near = some.strokes.at(-2)!;
