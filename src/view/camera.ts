@@ -136,8 +136,8 @@ export interface Rig {
    * picture, in metres: more than 0 is on the right, and less on the left.
    */
   at: (turn: number, out?: number) => Shots;
-  /** And the camera of a broadcast, in the same way. */
-  tv: (turn: number, out?: number) => Broadcast;
+  /** And the camera of a broadcast, which goes along with nothing: not with a ball, and not with anybody beside the court. */
+  tv: (turn: number) => Broadcast;
   /** For the view through my own eyes: width by height, and the middle of the free part from -1 to 1. */
   aspect: number;
   middle: number;
@@ -194,21 +194,21 @@ export function rigFor(w: number, h: number, head: number, foot: number, wide: W
   });
   let last = { turn: 0, out: 0, shots: make(0, 0) };
   const all = { x: 5.05, z0: -10, z1: 10, top: 3 };
-  const broadcast = (turn: number, out: number): Broadcast => ({
-    live: zoom(aspect, wider({ ...all, z1: 9.5 }, out, LETS_GO), { top: 0.08, bottom: thumb, side: 0.01 + menu }, turn),
+  const broadcast = (turn: number): Broadcast => ({
+    live: zoom(aspect, { ...all, z1: 9.5 }, { top: 0.08, bottom: thumb, side: 0.01 + menu }, turn),
     // Nobody has a thumb on the court, so this is the picture as it is on television.
-    watch: zoom(aspect, wider(all, out, LETS_GO), { top: 0.09, bottom: wide ? 0.07 : 0.11, side: 0.015 + menu }, turn),
-    decide: zoom(aspect, wider({ ...all, top: 1.8 }, out), { ...side, side: 0.015 + panel }, turn),
+    watch: zoom(aspect, all, { top: 0.09, bottom: wide ? 0.07 : 0.11, side: 0.015 + menu }, turn),
+    decide: zoom(aspect, { ...all, top: 1.8 }, { ...side, side: 0.015 + panel }, turn),
   });
   // Only for who uses it.
-  let onTv: { turn: number; out: number; shots: Broadcast } | null = null;
+  let onTv: { turn: number; shots: Broadcast } | null = null;
   return {
     at: (turn, out = 0) => {
       if (turn !== last.turn || out !== last.out) last = { turn, out, shots: make(turn, out) };
       return last.shots;
     },
-    tv: (turn, out = 0) => {
-      if (!onTv || turn !== onTv.turn || out !== onTv.out) onTv = { turn, out, shots: broadcast(turn, out) };
+    tv: (turn) => {
+      if (!onTv || turn !== onTv.turn) onTv = { turn, shots: broadcast(turn) };
       return onTv.shots;
     },
     aspect: (w - left) / h,
