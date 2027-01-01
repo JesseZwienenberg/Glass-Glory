@@ -65,15 +65,16 @@ function sideShot(r: Rally, contact: ContactKind, power: number): Choice {
 /** And whether that one jumps out over the side. */
 export const goesOut = (r: Rally, contact: ContactKind, power = 1): boolean => r.ctx.physics.homes && mostBar(r, contact) === 1 && perfectFlight(r, sideShot(r, contact, power)).leftT < Infinity;
 
-/** How high my hardest one that flies home is when it is over the net again, in metres. 0 when it doesn't get there. */
-export function overNetOf(r: Rally, contact: ContactKind): number {
-  if (!r.ctx.physics.homes || mostBar(r, contact) < 1) return 0;
-  const { backT, t, z, n } = perfectFlight(r, homeShot(r, contact, 1));
+/** How high a smash that flies home is when it is over the net again, in metres. 0 when it doesn't get there. */
+function heightOver(r: Rally, c: Choice): number {
+  const { backT, t, z, n } = perfectFlight(r, c);
   return backT < Infinity ? z[t.subarray(0, n).findIndex((at) => at >= backT)] ?? 0 : 0;
 }
+/** And my hardest kick. */
+export const overNetOf = (r: Rally, contact: ContactKind): number => (!r.ctx.physics.homes || mostBar(r, contact) < 1 ? 0 : heightOver(r, homeShot(r, contact, 1)));
 
-/** How a smash stands ready that can win the point at once: `over` is how high over the net one that flies home goes over whoever runs in, in metres, `out` how hard one over the side goes and `far` from where they stand waiting for that one as well. */
-export const FINISH = { sure: 0.5, over: 3.3, out: 0.75, far: 7 };
+/** How a smash stands ready that can win the point at once: `over` is how high over the net one that flies home goes over whoever runs in, in metres, and `flat` a flat one, which is there a lot sooner, `out` how hard one over the side goes and `far` from where they stand waiting for that one as well. */
+export const FINISH = { sure: 0.5, over: 3.3, flat: 2.6, out: 0.75, far: 7 };
 /** My usual flat one. */
 function flatShot(r: Rally, contact: ContactKind, power: number): Choice {
   const [tx, ty] = smashTarget(r, contact, FLAT);
@@ -87,7 +88,10 @@ export function punishes(r: Rally, contact: ContactKind): Choice | null {
   const runs = runnersOf(r).length;
   const far = Math.abs(r.contacts[contact]!.y);
   if (far > FINISH.far) return null;
-  if (fliesFlat(r, contact) && flies(r, flatShot(r, contact, FINISH.sure))) return flatShot(r, contact, 1);
+  if (fliesFlat(r, contact) && flies(r, flatShot(r, contact, FINISH.sure))) {
+    const flat = flatShot(r, contact, 1);
+    if (perfectFlight(r, flat).leftT < Infinity || heightOver(r, flat) > FINISH.flat) return flat;
+  }
   const home = comesHome(r, contact, FINISH.sure);
   if (runs === 0 ? home : overNetOf(r, contact) >= FINISH.over) return homeShot(r, contact, 1);
   if (runs < 2) return home || goesOut(r, contact, FINISH.sure) ? sideShot(r, contact, FINISH.out) : null;
