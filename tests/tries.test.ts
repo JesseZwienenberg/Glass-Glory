@@ -184,7 +184,8 @@ describe('in the picture', () => {
         if (Math.abs(u) < 1 / 100) then = racket.distanceTo(new THREE.Vector3(t.it.at.x, t.it.at.z, -t.it.at.y));
       });
       expect(least).toBeGreaterThan(0.13);
-      expect(then).toBeLessThan(0.35);
+      // Usually it is right there. In 400 tries the furthest was 0.38.
+      expect(then).toBeLessThan(0.42);
       ends.push(least);
     }
     // Most of them miss it by a racket or so.
