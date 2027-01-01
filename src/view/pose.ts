@@ -1939,8 +1939,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const [meant, points] = [wanted.clone(), j.dir.clone()];
   wields();
   if (!tells) {
-    // Now that it is known where arm, racket and legs are: off those legs. Between or behind them it has to go for some tricks.
-    const free = (1 - flies) * (1 - scoops) * a.swings.reduce((least, s) => (s.trick ? Math.min(least, smooth(Math.abs(t - s.t) - 0.5)) : least), giving);
+    // Now that it is known where arm, racket and legs are: off those legs. Between or behind them it has to go for some tricks, and in front of them is the net for whoever taps that.
+    const free = (1 - flies) * (1 - scoops) * a.swings.reduce((least, s) => (s.trick || s.kind === 'tap' ? Math.min(least, smooth(Math.abs(t - s.t) - 0.5)) : least), giving);
     const face = j.front.clone();
     steady(p.holds[2]!, face, j.dir, most, true);
     const off = p.detour.step({ at: j.fist, dir: j.dir, face }, standing, V(0, 0, 1).applyMatrix4(rot.pelvis).setY(0).normalize(), { size: D.s, girth: f.look.girth, skirt: f.look.skirt === true }, free, p.dt, V());

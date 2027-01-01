@@ -1533,7 +1533,7 @@ export const mostRoll = (c: Contact): number => (overheads(c) === HASTY ? HASTY_
 const HASTY_ROLL = 0.55;
 
 export function legalShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
-  if (c.lunge > 0 && c.kind !== Kind.Behind) return c.kind === Kind.Volley ? VOLLEYS : isReturn ? DUG_RETURN : DUG;
+  if (c.lunge > 0 && c.kind !== Kind.Behind) return c.kind === Kind.Volley ? (c.stops ? JUST_BLOCK : VOLLEYS) : isReturn ? DUG_RETURN : DUG;
   const usual = usualShots(c, isReturn);
   const list = c.flair && !isReturn && Math.abs(c.y) < c.flair.dropFrom ? (DROPS.get(usual) ?? usual) : usual;
   return besideGlass(c) ? withSide(list) : list;
