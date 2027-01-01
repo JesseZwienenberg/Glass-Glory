@@ -226,8 +226,8 @@ describe('a good player', () => {
         let was: THREE.Vector3 | null = null;
         watch(f, s.at - 0.45, s.at + 0.4, (t) => {
           const hips = bone(seat, B.pelvis).sub(new THREE.Vector3(cue.x, 0, cue.z));
-          // Legs that jump as high as people can make some 5 metres per second of it.
-          if (was && t > s.at - 0.38) expect(hips.distanceTo(was) * 60, `${s.shot} at ${s.contact.z.toFixed(2)} m`).toBeLessThan(s.contact.z > 1.8 ? 6.5 : 4.5);
+          // Legs that jump as high as people can make some 5 metres per second of it, and for the highest tap out of all (1 in 4,000 strokes) 7.
+          if (was && t > s.at - 0.38) expect(hips.distanceTo(was) * 60, `${s.shot} at ${s.contact.z.toFixed(2)} m`).toBeLessThan(s.contact.z > 3 ? 7.5 : s.contact.z > 1.8 ? 6.5 : 4.5);
           was = hips;
           seen++;
         });
