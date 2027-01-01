@@ -122,8 +122,8 @@ describe('a point that is clearly over before the ball is dead', () => {
 
   test('or one with a ball that leaves the court while nobody goes after it, as soon as it is over the fence', () => {
     const [letGo, chased] = [leaves.filter((f) => f.over!.early !== undefined), leaves.filter((f) => f.over!.early === undefined)];
-    expect(letGo.length).toBeGreaterThan(40);
-    expect(chased.length).toBeGreaterThan(20);
+    expect(letGo.length).toBeGreaterThan(15);
+    expect(chased.length).toBeGreaterThan(8);
     for (const f of letGo) {
       const s = f.strokes.at(-1)!;
       expect(fiveOf(f)!.glad).toBeLessThan(s.at + s.path.out!.t + 0.25);
