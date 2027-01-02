@@ -211,7 +211,7 @@ export function endingOf(film: Film, n: Names): Ending {
   const p = s.hitter;
   const finish = finishOf(film);
   const { trick, contact: c } = s;
-  const shot = shotNoun(s.shot, s.contact.kind) + (trick && trick !== s.shot ? ` ${TRICK_TEXT[trick].how}` : '');
+  const shot = shotNoun(s.shot, s.contact.kind, s.contact.slam) + (trick && trick !== s.shot ? ` ${TRICK_TEXT[trick].how}` : '');
   const you = p === n.me;
   const ours = n.me < 0 || teamOf(p) === teamOf(n.me);
   const clipped = clipOf(s.path) !== undefined;
@@ -254,6 +254,7 @@ export function endingOf(film: Film, n: Names): Ending {
       return { shout: 'Nobody\'s ball', line: ours ? 'They both left it' : `You and ${n.names[partnerOf(n.me)]} both left it` };
     case 'winner': {
       const over = c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls);
+      if (c.slam && s.shot === 'ground') return { shout: 'From outside!', line: `${whose(n, p)} smash comes down through the gate` };
       if (c.kind === Kind.Outside) return { shout: 'From outside!', line: `${whose(n, p)} ${shot} does not come back` };
       if (!trick && clipped) return { shout: ours ? 'Off the tape!' : 'Unlucky', line: `${whose(n, p)} ${shot} clips the tape and ${s.path.marks.some((m) => m.on === 'turf' && Math.abs(m.y) < SHORT) ? 'drops over' : 'hops away'}` };
       if (!trick && offFence(s)) return { shout: ours ? 'Off the fence!' : 'Too good', line: `${whose(n, p)} ${shot} jumps off the fence, out of reach` };

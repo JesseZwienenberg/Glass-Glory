@@ -19,7 +19,7 @@ import { KNOWS_STYLE } from '../team/scouting.ts';
 import { riseOf, trace, type Film, type Rise } from '../match/film.ts';
 import { coachLine, describe, hurrySays, slowSays, weakSays } from '../match/explain.ts';
 import { FLAT, KICK, barOf, buttonOf, dialOf, isSmash, mostBar, punishes, smashTarget, turnBar, withBar } from '../match/smash.ts';
-import { asPlayedNow, clampTarget, dialsOn, diveOnly, fromFoot, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, spinOf, usualPower, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
+import { asPlayedNow, clampTarget, dialsOn, diveOnly, fromFoot, onlyLob, plainChoice, plainTarget, powerOf, shotsAt, slams, spinOf, usualPower, usualSpin, wayFor, waysOf, withPower, withSpin, type Chance, type Way, type When } from '../match/options.ts';
 import { inTheWay, under } from '../match/overhead.ts';
 import { blurFor, dangerOf, isSafe, lightOf, newField, newLight, remark, startChoice, takenBy, theirReach, traitsOf } from '../match/read.ts';
 import { ELSEWHERE, STANDS_OUT, STOPS, lessonFor, type Extra, type Lesson as Teaching, type Spot, type Stop } from '../match/lessons.ts';
@@ -1029,7 +1029,8 @@ export class Play {
       } else if (this.telling) {
         const { contact } = this.decision.peek()!.choice;
         const foot = fromFoot(ways, shot);
-        this.hint.value = { title: shotText(shot, contact, foot).name, text: shotLine(shot, contact, foot) };
+        const slam = slams(ways, shot);
+        this.hint.value = { title: shotText(shot, contact, foot, slam).name, text: shotLine(shot, contact, foot, slam) };
       }
     });
   }
