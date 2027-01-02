@@ -36,6 +36,8 @@ export interface Legs {
   showy: number;
   /** The same for a ball between the legs with the face to the net: see `FRONT` in `contact.ts`. */
   fronts: number;
+  /** And only when it comes straight at their legs, see `FRONT.astride` there. */
+  astride: boolean;
   /** How well they catch a ball that goes back over the net, 0 to 1: see `leapOf`. */
   leap: number;
   /** Seconds after its bounce before they see that a ball is going to go back over the net, and run after it. */
@@ -76,6 +78,7 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     retreat: RETREAT,
     showy: 0,
     fronts: 0,
+    astride: false,
     leap: 0,
     wonder: -Infinity,
     unsure: 0,

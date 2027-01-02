@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { offlineCopy } from './tools/offline.ts';
-import { Parts } from './tools/test-parts.ts';
+import { Parts } from './tools/sequencer.ts';
 
 // The site is served from https://jessezwienenberg.github.io/Glass-Glory/
 const BASE = '/Glass-Glory/';

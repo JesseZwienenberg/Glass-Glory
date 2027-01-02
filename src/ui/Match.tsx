@@ -15,7 +15,7 @@ import { LOOKING, type Decision, type Held, type Hint, type Play } from '../app/
 import { playedFor } from '../match/story.ts';
 import { letCall } from '../app/let.ts';
 import { settings } from '../app/settings.ts';
-import { wide } from '../app/shape.ts';
+import { low, wide } from '../app/shape.ts';
 import { endRetry, goHome, host, play, retry, settingsOpen, theDirector } from '../app/state.ts';
 import { goPuzzles, weighing } from '../app/puzzles.ts';
 import { unsaved } from '../app/store.ts';
@@ -27,8 +27,9 @@ import { ScoreBoard } from './Score.tsx';
 import { Cameras, Clockwork, Views } from './Cameras.tsx';
 import { Arrow, Back, Close, Down, Forward, Menu, Rewind, Sides, Up, Whistle } from './icons.tsx';
 
-/** Pixels above and below the court in a wide window while I aim. */
-export const AROUND = 24;
+/** Pixels above and below the court in a wide window while I aim, and in a low one. */
+const AROUND = 24;
+const AROUND_LOW = 10;
 
 export function MatchScreen() {
   const p = play.value;
@@ -46,6 +47,7 @@ function Court({ p }: { p: Play }) {
   const warning = useRef<HTMLParagraphElement>(null);
   const side = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLElement>(null);
   /** Pixels that the last panel needed after a shot was picked. */
   const panel = useRef(236);
   const phase = p.phase.value;
@@ -57,6 +59,7 @@ function Court({ p }: { p: Play }) {
   const running = deciding || phase === 'live';
   const view = p.view();
   const big = wide.value;
+  const flat = low.value;
   const { me, names } = p.names;
   useBack(p.quiz ? goPuzzles : retry.value ? endRetry : undefined, LAYER.page);
 
@@ -76,7 +79,7 @@ function Court({ p }: { p: Play }) {
   // The camera leaves room for exactly what the interface needs.
   useEffect(() => {
     if (!deciding || !score.current || !foot.current) return;
-    const frame = score.current.closest('.match')!.getBoundingClientRect();
+    const frame = score.current.closest('#frame')!.getBoundingClientRect();
     const measure = (): void => {
       const f = foot.current!.getBoundingClientRect();
       // Empty for a moment while one panel makes way for the next.
@@ -88,9 +91,10 @@ function Court({ p }: { p: Play }) {
       });
       // The list leaves as much room as what comes after it, so the court stays where it is when I pick a shot.
       if (!listed) panel.current = f.height;
-      // In a wide window all of it stands beside the court.
+      // In a wide window all of it stands beside the court. On a phone on its side "Play" is on the other side, where my other thumb is.
       if (big) {
-        theDirector().setInsets(AROUND, AROUND, taken, f.right - frame.left);
+        const around = flat ? AROUND_LOW : AROUND;
+        theDirector().setInsets(around, around, taken, f.right - frame.left, flat ? frame.right - thumb.current!.getBoundingClientRect().left : 0);
         return;
       }
       theDirector().setInsets(score.current!.getBoundingClientRect().bottom - frame.top, Math.max(f.height, panel.current), taken);
@@ -101,7 +105,7 @@ function Court({ p }: { p: Play }) {
     watch.observe(foot.current);
     if (side.current) watch.observe(side.current);
     return () => watch.disconnect();
-  }, [deciding, phase, listed, big]);
+  }, [deciding, phase, listed, big, flat]);
 
   const again = p.again.value;
   const ask = p.asks.value && <button type="button" class="see-again" onClick={() => p.askAgain()}><Rewind />Watch again</button>;
@@ -124,7 +128,7 @@ function Court({ p }: { p: Play }) {
         <div class="corner">
           <div ref={score}>
             {p.quiz ? <p class="quiz"><strong>{p.quiz.title}</strong><span>{p.quiz.about}</span></p>
-              : <ScoreBoard score={p.score.value} server={p.server.value} names={names} me={me} slim={running && !big} />}
+              : <ScoreBoard score={p.score.value} server={p.server.value} names={names} me={me} slim={running && (!big || (flat && deciding))} />}
           </div>
           {wind && (deciding || phase === 'stakes') && (
             <p class="moment wind" ref={breeze} aria-label={`${wind.word}, ${wind.to}`}><span style={{ transform: `rotate(${Math.round(wind.angle)}deg)` }}><Arrow /></span>{phase === 'stakes' && wind.word}</p>
@@ -205,6 +209,8 @@ function Court({ p }: { p: Play }) {
         {phase === 'shot' && decision.value && (listed ? <List p={p} d={decision.value} /> : <Panel p={p} d={decision.value} />)}
         {phase === 'tell' && p.hint.value && <Tell p={p} hint={p.hint.value} />}
       </div>
+      {/* The place of "Play" on a phone on its side, also before it is there: the court stays where it is when I pick a shot. */}
+      <i class="thumb" ref={thumb} aria-hidden="true" />
       {p.quiz && weighing.value && <p class="again" role="status">Weighing your answer</p>}
       {p.practice && !deciding && phase !== 'ending' && retry.value && <p class="again">Second try</p>}
     </div>
