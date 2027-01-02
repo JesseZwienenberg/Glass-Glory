@@ -1,7 +1,7 @@
 /** What a body is doing: its swings as a few poses each, and where it turns and looks. `pose.ts` makes a body of it. */
 import { Balance } from './balance.ts';
 import type * as THREE from 'three';
-import { HALF_WIDTH } from '../sim/court.ts';
+import { HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
 import { Kind, type Contact } from '../sim/contact.ts';
 import { tapAim } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
@@ -583,6 +583,8 @@ const aside = (l: Landing, x: number, z: number): Landing => ({ ...l, x: l.x + x
 
 /** Which way around the chest the racket hand and the free one go, and which way the racket turns, and how many radians that changes in this picture at the most. */
 export interface Sides { r: N3 | null; d: N3 | null; l: N3 | null; most: number }
+/** How many metres they need around them to swing a racket through the air, also when they walk on meanwhile. */
+const SWISHES = 1.4;
 
 /** What a body remembers from one frame to the next. */
 export class Puppet {
@@ -1018,13 +1020,15 @@ export class Puppet {
     }
     if (this.carries && this.carries !== 'hangs') this.held = c.relaxed ? 1 : Math.min(1, this.held + real / HOLDS);
     if (may) this.rests -= real;
+    // With the net or a wall right beside them nobody swings a racket through the air.
+    const room = Math.min(Math.abs(c.z), Math.abs(HALF_LENGTH - Math.abs(c.z)), Math.abs(HALF_WIDTH - Math.abs(c.x))) > SWISHES;
     if (this.rests <= 0 && !this.act && may) {
-      this.act = { what: habitFor(this.manner, this.lost, this.tired, chance(`what${this.clock.toFixed(1)}`)), u: 0 };
+      this.act = { what: habitFor(this.manner, this.lost, this.tired, room, chance(`what${this.clock.toFixed(1)}`)), u: 0 };
       this.rests = ACTS[this.act.what].long + mix(...PAUSE, chance('next'));
     }
     if (this.act) this.act.u += real;
     // They stop as soon as there is something else to do.
-    const goes = this.act !== null && this.act.u < ACTS[this.act.what].long - HANDS && may;
+    const goes = this.act !== null && this.act.u < ACTS[this.act.what].long - HANDS && may && (room || this.act.what !== 'swish');
     this.acting = clamp(this.acting + ((goes ? 1 : -1) * real) / HANDS, 0, 1);
     if (this.acting <= 0) this.act = null;
   }

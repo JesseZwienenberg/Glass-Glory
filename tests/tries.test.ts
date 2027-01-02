@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
 import { ballAt, ballOn, newFilm, place, shoot, tryOf, type Film } from '../src/match/film.ts';
-import type { Try } from '../src/match/tries.ts';
+import { tryFor, type Passing, type Try } from '../src/match/tries.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, facing, netHeight, teamOf } from '../src/sim/court.ts';
@@ -177,14 +177,31 @@ describe('a smash that flies home over whoever ran in for it', () => {
       expect(by).toBeLessThan(0.55);
       // Nobody gives up a ball that still has to come off the glass, or while they run.
       expect(it.u).toBeGreaterThan(s.path.marks.find((m) => m.on === 'glass' || m.on === 'mesh')!.t + 0.5);
-      place(film, seat, s.at + it.u, spot);
-      expect(Math.hypot(spot.vx, spot.vy)).toBeLessThan(2.5);
+      // They stand there by then, and didn't only stop for a moment to turn around.
+      for (let before = 0; before < 0.5; before += 0.02) {
+        place(film, seat, s.at + it.u - before, spot);
+        expect(Math.hypot(spot.vx, spot.vy)).toBeLessThan(1.3);
+      }
       expect(it.at.y).toBe(0);
     }
     const some = (which: (short: number) => boolean): number[] => late.filter(([short]) => which(short)).map(([, by]) => by);
     const [close, far] = [some((short) => short < 0.9), some((short) => short > 1.3)];
     expect(Math.min(...close)).toBeGreaterThan(0);
     expect(far.filter((by) => by < 0).length / far.length).toBeGreaterThan(0.6);
+  });
+
+  test('gets no tap from whoever only stops for a moment to turn around and run on', () => {
+    /** It flies home far too high over somebody at the net, who runs as long as `runs` says so. */
+    const passes = (runs: (u: number) => boolean): Passing => ({
+      ball: (u) => [u, 1, 6 * (1.2 - u), 5], me: (u) => ({ x: 0, y: 1.2, vx: runs(u) ? 4 : 0, vy: 0, out: false }) as ReturnType<Passing['me']>,
+      from: 0, until: 1.2, bounce: 2, knows: 0, last: true, flies: false, drops: false, home: 1.2, green: 0, leap: 0, masters: true,
+    });
+    const stands = tryFor(passes(() => false))!;
+    expect(stands.how).toBe('tap');
+    // Whoever gets there later does it later.
+    expect(tryFor(passes((u) => u < 0.5))!.u).toBeGreaterThan(stands.u + 0.15);
+    const [from, to] = [stands.u - 0.65, stands.u - 0.45];
+    expect(tryFor(passes((u) => u < from || u > to))).toBe(null);
   });
 });
 

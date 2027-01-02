@@ -6,7 +6,7 @@ import { isSafe, theirReach, newField, startChoice } from '../src/match/read.ts'
 import { endingOf } from '../src/match/story.ts';
 import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
-import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, pastFence, teamOf } from '../src/sim/court.ts';
+import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, pastFence, sideFenceHeight, teamOf } from '../src/sim/court.ts';
 import { Rules } from '../src/sim/craft.ts';
 import { BALL_RADIUS, End, Ev, Flight, NORMAL_CONDITIONS, POST, glassOn, losesPoint, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
@@ -318,6 +318,21 @@ describe('what the net and the fence stop, they also stop in the picture', () =>
       const over = new THREE.Vector3(2, 0.95, side * 0.01);
       offNet(over, 0.09, null);
       expect(over.z * side).toBeCloseTo(0.01);
+    }
+  });
+
+  test('a ball that is as high as the edge of the net or the fence is only lifted over it right there', () => {
+    for (const under of [0.001, 0.02, 0.034]) {
+      for (const [x, z] of [[1, 5], [1, -0.2], [HALF_WIDTH - 0.3, 3], [HALF_WIDTH + 0.3, 3]] as const) {
+        for (const high of [netHeight(x), sideFenceHeight(Math.abs(z))]) {
+          const ball = new THREE.Vector3(x, high - under, z);
+          offNet(ball, 0.09, null);
+          expect([ball.x, ball.y, ball.z]).toEqual([x, high - under, z]);
+        }
+      }
+      const there = new THREE.Vector3(1, netHeight(1) - under, 0.02);
+      offNet(there, 0.09, null);
+      expect(there.y).toBeGreaterThan(netHeight(1) + 0.08);
     }
   });
 });

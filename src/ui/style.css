@@ -784,6 +784,8 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
 .wide .home .corner-tool { right: calc(24px + var(--safe-right)); }
 .wide .caption { right: calc(40px + var(--safe-right)); }
 .thumb { display: none; }
+/* Whoever pulls the big player aside does that where they stand, beside the menu. */
+.wide .spotlight .pull { inset: 0 auto 0 calc(-1 * var(--safe-left)); width: 100vw; }
 
 .low { --play: 128px; --under: calc(8px + var(--safe-bottom)); }
 .low .match .head, .low .screen:not(.menu) .career .head { inset: 8px 8px auto 10px; }
@@ -824,7 +826,7 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
 /* With something to read above it, the names are enough. */
 .low .says:has(.lesson, .advice) ~ .shotlist.many small { display: none; }
 .low .dials .effect { min-height: 17px; }
-@media (max-height: 320px) { .low .dials .effect { display: none; } .low .unpick { min-height: 40px; } .low .hint.lesson strong { display: none; } }
+@media (max-height: 320px) { .low .dials .effect { display: none; } .low .unpick { min-height: 40px; } .low .hint.lesson { font-size: 15px; } .low .hint.lesson strong { display: none; } .low .says ~ .shotlist small { display: none; } .low .dials { gap: 2px; } }
 
 .low .shouting { max-height: calc(100vh - 66px); max-height: calc(100dvh - 66px); padding: 8px 12px var(--under); overflow: hidden auto; scrollbar-width: none; }
 /* Nobody plays between the sets, so this may stand over the court, and all four are in sight. */
@@ -868,10 +870,12 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
 .low .top { padding-top: 6px; }
 .low .career > .strip { padding-block: 4px; }
 .low .career.open > .strip { padding-bottom: 8px; }
-.low .pair.them strong { font-size: 17px; overflow-wrap: anywhere; }
-.low .pair.them > span { column-gap: 5px; padding-inline: 8px; }
-.low .strip h1 { font-size: 23px; -webkit-line-clamp: 1; }
-.low .strip h1 ~ * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Two beside each other leave no room for a long name, and below each other each fits on one line. */
+.low .two-up:has(.scouted) { grid-template-columns: 1fr; }
+.low .scouted { padding-block: 4px 5px; }
+.low .strip h1 { font-size: 20px; }
+.low .strip h1 ~ * { font-size: 15px; line-height: 1; }
+.low .hole.stage { display: none; }
 .low .career > .body { gap: 8px; padding-top: 2px; }
 .low .career > .base, .low .slip .base { padding-block: 6px 8px; }
 .low .tabbar { margin-bottom: -8px; }
@@ -908,12 +912,16 @@ button.known { width: 100%; text-align: left; line-height: 1.2; }
 .low .menu .spotlight h2 { margin-top: 0; font-size: clamp(30px, calc(var(--column) * 1.3 / var(--n)), 50px); }
 .low .spotlight .over { gap: 3px; }
 .low .groups button { min-height: 40px; }
-.low .menu .spotlight .under { gap: 4px; padding: 2px 0 8px; }
+.low .menu .spotlight .under { gap: 4px; padding: 2px 0 var(--under); }
+/* A keyboard takes half of the height: what is found, and the button that says who it is. */
+.low .menu .spotlight.typing .under { padding-bottom: calc(6px + var(--kb)); }
+.low .spotlight.typing :is(.groups, h2, .usual, .about) { display: none; }
 .low .spotlight .usual { padding: 1px 16px 3px; font-size: 18px; }
 .low .spotlight .about { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .low .menu .strip-of-faces { grid-auto-rows: 76px; margin-top: 0; }
 .low .strip-of-faces span { display: none; }
 @media (max-height: 330px) { .low .spotlight .about { display: none; } }
+@media (max-height: 360px) { .low .spotlight.typing .strip-of-faces { display: none; } }
 
 .low .puzzle-rating { margin-top: 0; padding-block: 2px; }
 .low .puzzle-rating strong { font-size: 36px; }
