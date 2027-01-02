@@ -231,10 +231,8 @@ export const Rules = {
   Clear: 101,
   /** And out of the court nobody runs faster than people can: see `OUT_THERE.most` in `movement.ts`. */
   Human: 102,
-  /**
-   * What the best do all the time on television they do here as well: a bandeja or a víbora after a quicker lob too (`DROPS` in `contact.ts`), and a step in for an easy ball above the net (`HANGS`).
-   */
-  Televised: 103,
+  /** The best step in for an easy ball above the net sooner and tap it out, as they do on television: see `HANGS` in `contact.ts`. */
+  Televised: 104,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
 export const NOW: Rules = Rules.Televised;

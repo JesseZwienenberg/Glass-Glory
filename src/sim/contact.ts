@@ -252,10 +252,13 @@ export const HOOK = { from: 0.1, to: 0.38, low: 0.42, high: 0.95, best: 0.85, le
  * for it to come to them volleys it from three metres back at the height of the shoulder. Good players step in, and meet it between `near` and `far` metres from the net, up to as high as they can jump for a smash: from there it
  * can go down so steeply (`steep` metres for every metre to the net, to clear that at `LEAP.net`) that it bounces out over the side fence. They see that after `sees` seconds, and whoever is not among the best up to `more` later.
  * It has to be a ball that they are there in time for, with `time` seconds to spare, no faster than `fast` metres per second, and their own feet were no further than `from` metres from the net when it was hit.
+ *
+ * On television the best do this a good deal more often than they did here, so since `Rules.Televised` they see it `sooner`, need `hasty` seconds less to spare and meet it as close as `nearest` to the net (`Legs.pounces`,
+ * all of it at level 0 and nothing from level 2 down: `learns` of the way to level 8). It may also be a ball that hands are only just quick enough for, and that is less accurate (`scant`).
  */
-export const HANGS = { near: 0.35, far: 1.7, low: 1.7, steep: 1.2, sees: 0.25, more: 0.3, time: 0.08, fast: 15, from: 5, sooner: 0.2, scant: 0.6, nearest: 0.2, hasty: 0.03 };
+export const HANGS = { near: 0.35, far: 1.7, low: 1.7, steep: 1.2, sees: 0.25, more: 0.3, time: 0.08, fast: 15, from: 5, sooner: 0.2, scant: 0.6, nearest: 0.2, hasty: 0.03, learns: 0.25 };
 /** Seconds to spare that somebody needs at the least to step in for a ball that hangs above the net. */
-export const spareFor = (legs: Pick<Legs, 'turns'>): number => HANGS.time - HANGS.hasty * legs.turns;
+export const spareFor = (legs: Pick<Legs, 'pounces'>): number => HANGS.time - HANGS.hasty * legs.pounces;
 /** How steep a ball can go down from here and still clear the net: see `LEAP`. */
 export const steepOf = (depth: number, z: number): number => (z - LEAP.net) / Math.max(0.1, depth);
 /**
@@ -288,7 +291,7 @@ export const PREPARED = { least: 0.4, calm: 0.55, all: 0.85, falls: 1, drops: 2,
  * And a bandeja, a víbora and a rulo ask for more than that: `time` seconds since they have read the ball, and out of the air a ball that comes down at `falls` metres per second or more.
  * That is one that drops from almost two metres above the racket. A lob that is hit fast stays lower than that, and it is past before anybody has turned and stepped under it.
  */
-export const DROPS = { time: 1.1, falls: 6, sooner: 0.4, flatter: 2.5, learns: 0.25 };
+export const DROPS = { time: 1.1, falls: 6 };
 /** How far somebody is from being ready for an overhead, from 0 to 1. `down` is how fast the ball falls. With `drops` that is measured against `DROPS`, or else against `PREPARED`. */
 export const scantOf = (time: number, down: number, drops: boolean): number =>
   Math.max(
@@ -1067,8 +1070,8 @@ export function findContacts(
     c.reflex = f.human && (k === Kind.Volley || k === Kind.Ground) ? reflexOf(c.time - armTime(Math.min(legs.stretch, Math.hypot(c.x - body.x, c.y - body.y)), c.z) - (c.lunge * legs.lunge) / LAST_DITCH.speed, f.ready) : 0;
     if (stopScore[k]! > 0) c.reflex = Math.max(stage > 0 ? BRACE.turf.reflex : BRACE.reflex, c.reflex);
     c.scant = f.human && (k === Kind.Overhead || (k === Kind.High && c.walls === 0)) ? scantOf(c.time, k === Kind.High ? Infinity : -c.vz, f.drops) : 0;
-    if (k === Kind.Tap && legs.turns > 0) c.scant = HANGS.scant * reflexOf(c.time - armTime(Math.min(legs.stretch, Math.hypot(c.x - body.x, c.y - body.y)), c.z), f.ready);
-    c.brisk = f.drops && ((k === Kind.Overhead && -c.vz < DROPS.falls - DROPS.flatter * legs.turns) || ((k === Kind.Overhead || (k === Kind.High && c.walls === 0)) && c.time < DROPS.time - DROPS.sooner * legs.turns));
+    if (k === Kind.Tap && legs.pounces > 0) c.scant = HANGS.scant * reflexOf(c.time - armTime(Math.min(legs.stretch, Math.hypot(c.x - body.x, c.y - body.y)), c.z), f.ready);
+    c.brisk = f.drops && ((k === Kind.Overhead && -c.vz < DROPS.falls) || ((k === Kind.Overhead || (k === Kind.High && c.walls === 0)) && c.time < DROPS.time));
     c.walk = walkingUp(trail?.[0] ?? body, trail ? body : null, legs, c.t, back);
     // With time to spare a player steps around the ball to use the forehand.
     const offset = (c.x - body.x - body.vx * body.delay) * right;
@@ -1200,13 +1203,13 @@ function stepIn(f: Flight, back: number, body: Body, legs: Legs, hold: number, r
   if ((trail?.[0] ?? body).y * back > HANGS.from) return;
   for (let i = 3; i < f.n && f.stage[i] === 0; i++) {
     const depth = f.y[i]! * back;
-    if (depth < (legs.turns > 0 ? HANGS.nearest : HANGS.near)) continue;
+    if (depth < (legs.pounces > 0 ? HANGS.nearest : HANGS.near)) continue;
     if (depth > HANGS.far) break;
     const [x, z] = [f.x[i]!, f.z[i]!];
     const steep = steepOf(depth, z);
     if (z < HANGS.low || z > ARM.reach || steep < HANGS.steep || isOutside(x) || Math.hypot(f.vx[i]!, f.vy[i]!, f.vz[i]!) > HANGS.fast) continue;
     if (trail && f.t[i]! < body.since + SWING) continue;
-    if (reflexOf(f.t[i]! - read - armTime(Math.min(legs.stretch, Math.hypot(x - body.x, f.y[i]! - body.y)), z), f.ready) > legs.turns) continue;
+    if (reflexOf(f.t[i]! - read - armTime(Math.min(legs.stretch, Math.hypot(x - body.x, f.y[i]! - body.y)), z), f.ready) > legs.pounces) continue;
     const slack = f.t[i]! - (trail ? reachedAt(trail, body, legs, x, f.y[i]!) : timeToReach(body, legs, x, f.y[i]!, legs.stretch)) - hold - legs.taps;
     if (slack < spareFor(legs)) continue;
     const score = spare(Kind.Tap, slack) * (0.6 + 0.4 * share((steep - HANGS.steep) / 0.6)) * Math.min(1, heightScore(Kind.Overhead, Math.max(ARM.from, z), f.arm));

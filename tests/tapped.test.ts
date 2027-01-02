@@ -8,7 +8,7 @@ import { chancesOf, clampTarget, describeContact, dialsOn, easiestOf, plainTarge
 import { startChoice } from '../src/match/read.ts';
 import { momentsOf } from '../src/match/replay.ts';
 import { endingOf } from '../src/match/story.ts';
-import { ARM, Contact, HANGS, spareFor, Kind, SHORT_OF_NET, scrambled } from '../src/sim/contact.ts';
+import { ARM, Contact, HANGS, Kind, SHORT_OF_NET, scrambled, spareFor } from '../src/sim/contact.ts';
 import { contextOf, type PointContext } from '../src/sim/context.ts';
 import { facing, netHeight, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
@@ -103,6 +103,11 @@ describe('a weak ball that hangs above the net', () => {
     expect(best).toBeGreaterThan(10);
     // The best have been sooner than that since they play as on television.
     expect(best).toBeGreaterThan(1.4 * count(0, Rules.Lofts));
+    const [master, next, second, fourth] = [0, 1, 2, 4].map((rating) => context(rating).seats[0]!.legs.pounces);
+    expect(master).toBeGreaterThan(0.9);
+    expect(next).toBeGreaterThan(0.4);
+    expect(second).toBeLessThan(0.25);
+    expect(fourth).toBe(0);
     expect(good).toBeLessThan(best);
     expect(weaker).toBeLessThan(3);
     expect(count(0, Rules.Sharp)).toBe(0);
@@ -199,7 +204,7 @@ test('time always stops for it, also with hardly any time, and nobody is told to
     });
   }
   expect(seen).toBeGreaterThan(80);
-  expect(hasty).toBeGreaterThan(5);
+  expect(hasty).toBeGreaterThan(10);
 });
 
 describe('behind a strong volley', () => {

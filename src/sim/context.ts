@@ -1,6 +1,6 @@
 import { facing, teamOf } from './court.ts';
 import { CRAFT, NOW, Rules, greenOf } from './craft.ts';
-import { DROPS, HANGS } from './contact.ts';
+import { HANGS } from './contact.ts';
 import { PRACTICE, WONDER, leapOf, legsOf, type Legs } from './movement.ts';
 import { DOUBTS, HOLD, NORMAL_CONDITIONS, TAPE, physicsOf, type Conditions, type Physics } from './physics.ts';
 import { flairIn } from './players.ts';
@@ -183,8 +183,8 @@ const legsWith = (p: SimPlayer, fatigue: number, pressure: number, flair: Flair 
   if (rules >= Rules.Practice) legs.unsure = PRACTICE.takes * (1 - legs.leap);
   if (rules >= Rules.Tapped && legs.leap > 0) legs.taps = HANGS.sees + HANGS.more * (1 - legs.leap);
   if (rules >= Rules.Televised) {
-    legs.turns = Math.max(0, Math.min(1, 1 - greenOf(p.attributes) / DROPS.learns));
-    legs.taps -= HANGS.sooner * legs.turns;
+    legs.pounces = Math.max(0, Math.min(1, 1 - greenOf(p.attributes) / HANGS.learns));
+    legs.taps -= HANGS.sooner * legs.pounces;
   }
   legs.eager = Math.max(EAGER.least, Math.min(EAGER.most, (m?.eager ?? 0) + (EAGER.by * q.smashDefence) / 20));
   if (m) {
