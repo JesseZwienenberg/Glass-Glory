@@ -5,11 +5,12 @@
  */
 import * as THREE from 'three';
 import { GATE, HALF_LENGTH, HALF_WIDTH, netHeight } from '../sim/court.ts';
-import type { Leg } from './detour.ts';
+import { Detour, type Leg } from './detour.ts';
 import { diveSteps, plunging } from './dive.ts';
 import type { Lean } from './roll.ts';
 import { STRADDLES, astride, givesWay, straddles, type Parts } from './dodge.ts';
 import { goesAround, moveFeet, past, stand, type Foot, type Dancing, type Down, type Hip, type Place } from './feet.ts';
+import { tooNear, turnsFor, type Bent, type Near } from './knees.ts';
 import { clearsOf, swivel, turnsOut, type Trunk } from './trunk.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import type { Grip } from './handing.ts';
@@ -740,6 +741,84 @@ function looksOut(f: Figure, p: Puppet, a: Cue): void {
 /** How often that is looked at and how many seconds before. And how near the ball is then, in metres, for somebody who runs so many metres per second at most. */
 const LOOKS = { every: 0.025, sees: [0.27, 0.16, 0.08], near: 1.35, runs: 8 } as const;
 
+/**
+ * At a low ball the arms come down beside the knees: how high the ball is at most, in metres, from how many seconds before the hit until how many after it. Somebody like them goes so many
+ * seconds ahead, in steps of so many, and sets off again from where they are every so many seconds. And how near the ball is then too. What stays free, in metres from the
+ * middle of the leg: for the arms, the racket and the ball. And how fast a knee turns for it at most, in radians per second.
+ */
+const LOW = { under: 0.95, before: 0.42, after: 0.65, every: 1 / 30, sees: 0.3, again: 0.13, ball: 0.04, arm: 0.125, handle: 0.105, face: 0.09, across: 0.11, leads: 0.055, quick: 36, turns: 8 } as const;
+/** The same person as a copy, for everything that changes from one picture to the next. What only `advance` changes stays as it is. */
+function twin<T>(v: T, deep = 0): T {
+  if (v === null || typeof v !== 'object' || ArrayBuffer.isView(v)) return v;
+  if (v instanceof Map) return new Map([...(v as Map<unknown, unknown>)].map(([k, w]) => [k, twin(w, deep + 1)])) as T;
+  if (Array.isArray(v)) return v.map((w) => twin(w as unknown, deep + 1)) as T;
+  if (v instanceof THREE.Vector3) return v.clone() as T;
+  const kind = Object.getPrototypeOf(v) as object;
+  if (deep > 0 && kind !== Object.prototype && !(v instanceof Detour)) return v;
+  const out = Object.create(kind) as Record<string, unknown>;
+  for (const k in v) out[k] = k === 'flow' || k === 'act' || k === 'scout' ? v[k] : twin(v[k], deep + 1);
+  return out as T;
+}
+/** Works out beforehand how far the knees have to turn to let the arms and the racket by. */
+function makesRoom(f: Figure, p: Puppet, a: Cue): void {
+  if (!(p.dt > 0)) return;
+  const s = a.swings.find((o) => o.at.y < LOW.under && !o.trick && !o.dive && a.t > o.t - LOW.before && a.t < o.t + LOW.after);
+  p.bent = [0, 0];
+  if (!s) {
+    p.scout = null;
+    return;
+  }
+  const round = Math.floor((a.t - s.t + LOW.before) / LOW.again);
+  if (p.scout?.hit !== s.t || p.scout.round < round) p.scout = { hit: s.t, round, t: a.t, was: twin(p), coming: p.scout?.hit === s.t ? p.scout.coming : [], last: null };
+  const { scout } = p;
+  const size = f.dims.s;
+  for (let n = 0; n < 4 && scout.t < a.t + LOW.sees; n++) {
+    scout.t += LOW.every;
+    const u = scout.t - a.t;
+    const by = a.path ? a.path(u) : { x: a.vx * u, z: a.vz * u };
+    const then = scout.was;
+    const free = freeAt(a, u);
+    const sways = smooth(p.flowing) * free;
+    Object.assign(then, { dt: LOW.every, turn: p.soon(u), settle: Math.max(0, then.settle - LOW.every / 0.22), free, sways: { x: p.balance.off.x * sways, z: p.balance.off.z * sways } });
+    pose(f, then, { ...a, t: scout.t, x: a.x + by.x, z: a.z + by.z }, false, ({ r, l, racket }, local) => {
+      const way = V().subVectors(racket.at, r[2]!).normalize();
+      const wide = V().crossVectors(way, racket.face).normalize().multiplyScalar(LOW.across * size);
+      const tip = V().copy(racket.at).addScaledVector(way, 0.1 * size);
+      const things: Near[] = [
+        { from: r[1]!, to: r[2]!, room: LOW.arm * size }, { from: l[1]!, to: l[2]!, room: LOW.arm * size }, { from: r[2]!, to: tip, room: LOW.handle * size },
+        ...[1, -1].map((side) => ({ from: V().copy(racket.at).addScaledVector(wide, side), to: V().copy(tip).addScaledVector(wide, side), room: LOW.face * size })),
+      ];
+      if (Math.abs(scout.t - s.t) < LOW.ball) {
+        const ball = V(...local({ x: s.at.x - by.x, y: s.at.y, z: s.at.z - by.z }));
+        things.push({ from: ball, to: ball, room: YIELDS.room * size });
+      }
+      const counts = smooth((s.t + LOW.after - scout.t) / 0.2);
+      const legs = then.limbs.map((leg): Bent => [leg[0].clone(), leg[1].clone(), leg[2].clone()]);
+      const near = legs.map((leg) => tooNear(leg, things));
+      // A racket goes a long way from one look to the next: also where it is in between.
+      const { last } = scout;
+      if (last) {
+        const half = (p: THREE.Vector3, q: THREE.Vector3): THREE.Vector3 => V().lerpVectors(p, q, 0.5);
+        const mid = things.slice(0, last.things.length).map((q, k) => ({ from: half(q.from, last.things[k]!.from), to: half(q.to, last.things[k]!.to), room: q.room }));
+        legs.forEach((leg, i) => tooNear([half(leg[0], last.legs[i]![0]), half(leg[1], last.legs[i]![1]), half(leg[2], last.legs[i]![2])], mid).forEach((much, k) => { near[i]![k] = Math.max(near[i]![k]!, much); }));
+      }
+      scout.last = { things: things.slice(0, 5), legs };
+      scout.coming = scout.coming.filter((c) => c.round === scout.round || c.t > scout.t + LOW.every / 2);
+      scout.coming.push({ t: scout.t, round: scout.round, near: near.map((ways) => ways.map((much) => much * counts)) });
+    });
+  }
+  scout.coming = scout.coming.filter((c) => c.t > a.t).sort((c, d) => c.t - d.t);
+  const { coming } = scout;
+  if (!coming.length) return;
+  const starts = (coming[0]!.t - a.t) / LOW.every;
+  p.bent = [0, 1].map((i) => {
+    const now = p.opens[i]!.is;
+    const turns = turnsFor(coming.map((c) => c.near[i]!), now, starts);
+    const at = LOW.leads / LOW.every - starts;
+    return at < 0 ? mix(now, turns[0]!, 1 + at / Math.max(0.05, starts)) : mix(turns[Math.floor(at)] ?? 0, turns[Math.floor(at) + 1] ?? 0, at % 1);
+  });
+}
+
 /** How high the leg goes after this smash. Whoever turns out to run on right away puts it down sooner, but not in one picture. */
 function landsWith(p: Puppet, s: Swing, { t, path }: Cue): number {
   const [from, to] = [path!(s.t - t), path!(s.t + LANDED - t)];
@@ -764,6 +843,7 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
   a = shifts(f, p, a);
   foresee(f, p, a);
   looksOut(f, p, a);
+  makesRoom(f, p, a);
   pose(f, p, a, false);
 }
 
@@ -771,13 +851,14 @@ export function poseFigure(f: Figure, p: Puppet, a: Cue): void {
 const WEIGHT = 0.24;
 /** Seconds from a hit from which the hips begin to do that, and in which all of it comes: on the ball they are exactly where the stroke wants them. */
 const FREES = { from: 0.1, time: 0.25 } as const;
+/** How free the hips are for that so many seconds from now: not in a stroke, because there the ball says where they are. */
+const freeAt = (a: Cue, u: number): number => a.swings.reduce((least, s) => Math.min(least, smooth((Math.abs(a.t + u - s.t) - (a.t + u > s.t && s.falls ? TUMBLE_LASTS - 0.3 : s.lunge || s.dive || s.swings || goesBetween(s) ? 0.6 : FREES.from)) / FREES.time)), (1 - (a.does?.stoop ?? 0)));
 /** How much the hips go from one foot over the other: not in a stroke or for a ball that they pick up, because there the ball says where they are. */
 function shifts(f: Figure, p: Puppet, a: Cue): Cue {
   const { balance } = p;
   const { path } = a;
   const size = f.dims.hipY / LEG;
-  const upright = 1 - (a.does?.stoop ?? 0);
-  const free = (u: number): number => a.swings.reduce((least, s) => Math.min(least, smooth((Math.abs(a.t + u - s.t) - (a.t + u > s.t && s.falls ? TUMBLE_LASTS - 0.3 : s.lunge || s.dive || s.swings || goesBetween(s) ? 0.6 : FREES.from)) / FREES.time)), upright);
+  const free = (u: number): number => freeAt(a, u);
   if (path && p.feet && p.flow) {
     balance.step(p.dt, { path: (u) => { const { x, z } = path(u); return { x: a.x + x, z: a.z + z }; }, weight: p.weight, feet: p.feet, free, size });
   } else balance.reset();
@@ -1227,7 +1308,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   /** Between two points people walk and stand with their legs nearly straight: how high the hips are only depends on their feet. */
   const strolls = smooth((carry - 0.3) / 0.7) * (1 - stroke);
   let low = mix(wished, (STROLL.low + STROLL.tired * p.tired) * D.s, strolls) + (stoops.low * stoop + DUCKS.low * ducks) * D.s;
-  if (!asks && !tells && p.dt > 0) {
+  if (!asks && p.dt > 0) {
     // Knees bend as far as in the recording: where the feet are closer together than there, that leaves the hips higher. Or somebody would squat down before they step out to a low ball.
     const [l, r] = dance?.feet ?? [];
     const [h, wide, own] = [D.hipY - low, l && r ? Math.hypot(l.x - r.x, l.z - r.z) * (D.hipY / LEG) : 0, p.feet ? Math.hypot(p.feet[0].x + p.swingsOut[0]!.x - p.feet[1].x - p.swingsOut[1]!.x, p.feet[0].z + p.swingsOut[0]!.z - p.feet[1].z - p.swingsOut[1]!.z) : 9];
@@ -2119,11 +2200,17 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
           }
         }
         p.limbs[i] = [hip.clone(), j.knee.clone(), j.ankle.clone()];
-        const e = Math.exp(-YIELDS.quick * p.dt);
+        // For a low ball it is known what the arms need.
+        const low = p.scout !== null && trails === 0;
+        if (low) wants = p.bent[i]!;
+        const quick = low ? LOW.quick : YIELDS.quick;
+        const e = Math.exp(-quick * p.dt);
         const off = opens.is - wants;
-        const by = (opens.by + YIELDS.quick * off) * p.dt;
-        opens.is = wants + e * (off + by);
-        opens.by = e * (opens.by - YIELDS.quick * by);
+        const by = (opens.by + quick * off) * p.dt;
+        const to = wants + e * (off + by);
+        const most = LOW.turns * p.dt;
+        opens.by = Math.abs(to - opens.is) > most && low ? Math.sign(to - opens.is) * LOW.turns : e * (opens.by - quick * by);
+        opens.is = low ? opens.is + clamp(to - opens.is, -most, most) : to;
         if (Math.abs(opens.is) + Math.abs(opens.by) < 1e-4) opens.is = opens.by = 0;
         if (opens.is) reach(hip, j.ankle, D.thigh, D.shin, j.pole.applyAxisAngle(down, opens.is), j.knee);
       }
@@ -2178,7 +2265,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       else set(toe, orient(tmp.m, j.ball, j.up.set(fs * ts, tc, fc * ts), j.front.set(fs * tc, -ts, fc * tc)));
     });
   };
-  if (!tells) {
+  if (!tells || p.dt > 0) {
     const pole = j.pole.clone();
     stands();
     j.pole.copy(pole);
