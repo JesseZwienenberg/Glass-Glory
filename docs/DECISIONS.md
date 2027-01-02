@@ -1373,3 +1373,4 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Two ways to go down instead of one**: with the ball beside them there is room to sit down, and with the ball ahead of them they would have to turn first, so they lean on a knee and a hand.
 - **Whoever fell jumps for nothing in the first 2.2 seconds** (1.84 after a dive): an arm that shoots up while the legs still stretch looked like a jerk.
 - **Nobody falls after a ball that dies on their own side**: the engine has them run on at once then.
+- **A ponytail loses its speed on a back** (`TAIL.rubs` in `drape.ts`): somebody who bends down deep has a back that is nearly level, and it bounced off that within one picture. Once in 71,536 moments of five matches, now never, and it swings as much as before.
