@@ -1380,6 +1380,8 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Two of the twenty-one are left out**: the last try of the second point, where the racket can't be seen well enough to say which way it turns, and a high backhand off the glass by somebody who stood with the back to the net a second before it. In a match people get to that ball while they face the net, and they spun around to begin with it.
 - **Strokes that just missed the ball are in it too**: the body does the same for a ball that it gets, and the arm goes to the ball in any case.
 - **The upper arm of one kick turns a little slower than it was measured**: at 25 pictures a second that is as good as the measurement, and it keeps the limit of what an arm can do for all of them (`tests/takes.test.ts`). The chests of four others turn as evenly as in the rest of the strokes, by a few degrees, and the arms of one volley stay a few centimetres further from the belly.
+- **Amateurs stretch their bent knees before they jump too**, for every ball below the head (Jesse, 1 January: "jumping a bit unnaturally high"): good players did since the strokes of the other video, and the rest still hopped 15 centimetres for a volley at the height of the chest.
+- **A back only bends over as far as the ball asks for, and not for an arm that is short halfway**: with one of these strokes it went down 9 centimetres and up again within three pictures, right before the hit.
 
 ## The leg after a smash, and going down after a low save (1 January)
 

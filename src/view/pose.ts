@@ -627,6 +627,8 @@ const SHRUGS = 0.16;
  * the legs come up as high. `by` is how much of that can come or go in a second, and `lets` how fast a leg that is still out comes back when the stroke is over.
  */
 const SWINGS_OUT = { from: 0.14, more: 0.14, by: 8, lets: 14 } as const;
+/** How much of their bent knees somebody stretches for a ball that is too high for the arm, before they jump for it. */
+const STRETCHES = 0.7;
 /**
  * A split step, as measured in 546 of them on film. In seconds from the hit of the other pair: when it starts, when they are off the floor the highest,
  * when they are lowest after they came down, and when it is over. Then how high the feet get, how much further apart each of them comes down, and how
@@ -944,8 +946,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const short = Math.max(0, grip[1] - shoulder[1] - room);
     const drop = Math.max(0, shoulder[1] - grip[1] - room);
     const deep = smooth(1 - Math.abs(u) / 0.45) * over;
-    /** In a take the knees were bent: they stretch first, as far as the legs are long enough for where the feet are. */
-    const legs = moment ? Math.min(Math.max(short, higher), stretches(moment) * hs) * skill : 0;
+    /** The knees are bent: they stretch first, in a take as far as the legs are long enough for where the feet are. */
+    const bent = above ? 0 : Math.min(short, STRETCHES * hit.low * D.s);
+    const legs = moment ? mix(bent, Math.min(Math.max(short, higher), stretches(moment) * hs), skill) : bent;
     extraLow -= (legs / D.s) * deep;
     // Then on the toes. What is still missing is a jump, that takes as long as gravity makes it.
     const lift = Math.max(s.flies ?? 0, mix(short, Math.max(short, Math.min(higher, legs + TOES * D.s)), best ? skill : 0) - legs);
