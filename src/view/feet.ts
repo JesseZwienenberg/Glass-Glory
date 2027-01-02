@@ -440,7 +440,7 @@ const STRAIGHT = 0.35;
 /** Metres that a foot may stand from where it is in the take, before it makes a step of its own: less for somebody who plays well and has waited there for a while. */
 const ASIDE = 0.38;
 /** The same in a stroke. */
-const STROKES = 0.3;
+const STROKES = 0.28;
 const NEAT = 0.22;
 /** Seconds that such a step takes. */
 const HASTE = 0.18;
@@ -467,7 +467,7 @@ function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now
     const flies = to.k >= 0 && (high || (f.k >= 0 ? !g.led || f.flown < HANGS || to.left < HASTE : to.left > ENDS));
     if (f.k < 0) {
       const aside = Math.hypot(f.x - to.x, f.z - to.z);
-      if (!short(i) && !high && (f.rests < STAYS || (!flies && (aside < mix(g.led ? ASIDE : STROKES, NEAT, minds * smooth((f.rests - RESTS) / RESTS)) * g.s || feet[1 - i]!.k >= 0)))) {
+      if (!short(i) && !high && (f.rests < STAYS || (!flies && (aside < mix(g.led && !g.busy ? ASIDE : STROKES, NEAT, minds * smooth((f.rests - RESTS) / RESTS)) * g.s || feet[1 - i]!.k >= 0)))) {
         // It stands.
         f.lifts = to.k < 0 ? (to.lifts ?? Infinity) : Infinity;
         f.vx = f.vz = 0;

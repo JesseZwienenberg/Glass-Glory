@@ -1436,3 +1436,8 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Take 3045 is gone**: a low backhand lob that hardly anybody used, with a hand that went from the floor to above the head in a tenth of a second. 3042 is the calm one of that kind.
 - **Arms of 2, 281 and 3027 go around the shoulder instead of through it**: the camera saw a hand pass right in front of it, and with arms of another length it jumped 20 to 30 cm in one picture. Made again as a swing from the place before to the place after.
 - **Takes 3063 and 19010 are not used in a match**: a lob and a backhand volley whose racket goes 4 to 6 cm through the thigh in the tenth of a second before or after the hit (`tests/detour.test.ts`). The racket may go through nothing there, and moving it aside that close to the ball would change the hit.
+
+## Strokes of the point at 3:54 (2 January 2027)
+- **In a stroke a foot steps to its place in the recording from 28 cm off, not 38** (`STROKES` in `feet.ts`, also for who waited there): lunges came out narrower than they were filmed, and the distance between the feet is a little closer to the video now.
+- **A leg that stays behind still follows the recording from 70 cm behind the hips only** (`TRAILS` in `pose.ts`): from 45 cm it trailed after a falling smash as on television, but some feet then came down at 14 m/s, faster than a leg can go (`tests/landings.test.ts`).
+- **Two rackets turn over in two steps instead of one** (3082 just after the hit, 3084 in the backswing): at 25 pictures a second the camera saw only before and after, and that was faster than a wrist can go.
