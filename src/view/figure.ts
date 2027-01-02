@@ -619,8 +619,31 @@ export function buildFigure(look: Look, left = false): Figure {
   const nor = normals(pos, [...index, ...lens], welds);
   const parts = names.map((name) => { const [a, b] = range(name); return { name, stuff: from.parts[name]!.stuff, from: a, to: b }; });
   const gone = tuck(pos, parts, rest);
-  // A shirt that is tucked in stays with the hips, and doesn't go up with a thigh.
-  if (look.skirt) for (let [i, b] = range('shirt'); i < b; i++) for (let q = 4 * i; q < 4 * i + 4; q++) if (si[q] === B.thighL || si[q] === B.thighR) si[q] = B.pelvis;
+  // A shirt that is tucked in stays with the hips, and doesn't go up with a thigh. So does the band that it goes into and what is under that, or one could look in between them as soon as a knee goes up.
+  if (look.skirt) {
+    const [from, to] = range('skirt');
+    let band = -Infinity;
+    for (let i = from; i < to; i++) band = Math.max(band, pos[3 * i + 1]!);
+    /** What one of these bones has of a corner goes to the hips, so `much` of it. */
+    const stays = (i: number, much: number, ...bones: number[]): void => {
+      const its = [4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3];
+      const hips = its.find((q) => si[q] === B.pelvis && sw[q]! > 0);
+      for (const q of its) {
+        if (!bones.includes(si[q]!)) continue;
+        if (much === 1 || (hips === undefined && much > 0.5)) si[q] = B.pelvis;
+        else if (hips !== undefined) {
+          const goes = Math.round(much * sw[q]!);
+          sw[hips]! += goes;
+          sw[q]! -= goes;
+        }
+      }
+    };
+    for (let [i, b] = range('shirt'); i < b; i++) {
+      stays(i, 1, B.thighL, B.thighR);
+      stays(i, smooth((band - pos[3 * i + 1]!) / BAND.shirt + 1.2), B.spine);
+    }
+    for (const name of ['skirt', 'under']) if (names.includes(name)) for (let [i, b] = range(name); i < b; i++) stays(i, smooth((pos[3 * i + 1]! - band + BAND.legs) / (BAND.legs - BAND.hips)), B.thighL, B.thighR, B.spine);
+  }
   {
     // Loose hair looks away from the middle of the head, like the rest of the hair, and never down: long hair hangs.
     const [a, b] = range(head);
@@ -757,6 +780,8 @@ export function buildFigure(look: Look, left = false): Figure {
 }
 
 const FRONT = V(0, 0.15, 1);
+/** Metres under the top of a skirt down to where it stays with the hips, and to where it goes along with the legs as it was made. And how far above it a shirt goes along with the back. */
+const BAND = { hips: 0.05, legs: 0.11, shirt: 0.08 } as const;
 const WHITE = new THREE.Color('#ffffff');
 
 /** How much larger than a real one the racket is, so that it shows from the other side of the court. */

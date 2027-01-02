@@ -1427,6 +1427,13 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Nobody falls after a ball that dies on their own side**: the engine has them run on at once then.
 - **A ponytail loses its speed on a back** (`TAIL.rubs` in `drape.ts`): somebody who bends down deep has a back that is nearly level, and it bounced off that within one picture. Once in 71,536 moments of five matches, now never, and it swings as much as before.
 
+## Strokes of the point at 4:12 in Jesse's video (2 January 2027)
+
+- **12 of the 50 strokes are only in the clip**: three saves off the own glass with the back to the net, which are a shot of their own in the game, six whose arm goes through a leg or turns too fast as soon as the ball is a little lower or higher, two on a side of the body that doesn't go with that shot, and the first one, because the video begins in the middle of it.
+- **Which take is picked now also depends on how far the body is from the ball** (`ASIDE` in `take.ts`): after the test of the strokes of 3:37 the elbow of the forehand volley that is used most jumped in 1 of 8. It was not the recording: the body could not get to where that volley was hit, so the arm was folded double. Of 463 strokes of every kind 24 had an elbow that jumped over 20 cm, now 17, and over 35 cm 4, now 1.
+- **The free hand lets go of the racket earlier before a high backhand volley** (`LETS` in `punch.ts`): up there it went past the head in a twentieth of a second.
+- **6014 lifts the arm more slowly after the hit, and the leg that 6015 throws out is not quite stretched**: a knee that is straight can bend to either side, and it chose the wrong one for a moment.
+
 ## Rolling on over a shoulder after a dive (2 January)
 
 - **Only out of a dive with real speed, and two in three matches**: in 45 minutes of the best points of a year it happens once, and somebody who rolls after a dive on the spot looks like a show.

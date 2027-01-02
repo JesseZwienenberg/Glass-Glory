@@ -312,6 +312,8 @@ export interface Asked {
   was?: number | undefined;
   /** How fast the racket has to go, in metres per second, when that is known. */
   pace?: number | undefined;
+  /** Where the ball is from where the game has the body at the hit, to the side and ahead. */
+  ball?: P2 | undefined;
 }
 export const EARLIER = 0.6;
 export const LATER = 0.5;
@@ -343,8 +345,11 @@ export function paceOf(take: Take): number {
 const HARD: readonly SwingKind[] = ['vol', 'bhvol', 'fh', 'bh'];
 const FASTEST = 9;
 
+/** So many metres the picture can put a body beside where the game has it. A take that needs more meets the ball with the hand against the shoulder: how much that counts for every so many metres. */
+const ASIDE = { most: 0.9, each: 0.15 } as const;
+
 /** Takes that only fit a ball between these heights, for somebody of 1.8 m: with the elbow so far back, a higher ball pulls the arm behind the shoulder, and a lower one the hand into it. Or for a lower ball somebody who is deep in their knees already would sit down, or put the racket through a shin, and for a higher one they would reach up out of a squat. */
-const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56, 1.85], 3017: [1.52, Infinity], 3057: [0, 1.5], 3072: [0.45, Infinity], 3082: [0, 0.5], 3102: [0, 0.5], 3104: [0, 0.8], 3110: [0, 0.5], 3113: [0.25, 1], 3115: [0, 0.75], 3116: [1.3, Infinity], 3117: [0.55, 1.2], 19004: [0.52, Infinity] };
+const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56, 1.85], 3017: [1.52, Infinity], 3057: [0, 1.5], 3072: [0.45, Infinity], 3082: [0, 0.5], 3102: [0, 0.5], 3104: [0, 0.8], 3110: [0, 0.5], 3113: [0.25, 1], 3115: [0, 0.75], 3116: [1.3, Infinity], 3117: [0.55, 1.2], 7007: [0, 1], 7009: [0, 1.4], 7019: [0.5, Infinity], 7025: [0, 1.85], 19004: [0.52, Infinity] };
 
 /** The take that fits a stroke best: a ball at that height, for somebody who comes from there. */
 export function takeFor(a: Asked): number | undefined {
@@ -364,6 +369,10 @@ export function takeFor(a: Asked): number | undefined {
     let cost = ((y - take.at[1]!) / (smash ? 0.28 : 0.22)) ** 2 + ((a.from.x - from.x) ** 2 + (a.from.z - from.z) ** 2) / 0.5 + ((a.to.x - to.x) ** 2 + (a.to.z - to.z) ** 2) / 1.2
       + ((a.net - take.net) / 4) ** 2 + (smash ? 3 : 2.2) * (chance - Math.floor(chance));
     if (a.pace !== undefined && HARD.includes(take.kind)) cost += ((Math.min(FASTEST, a.pace) - clamp(paceOf(take), 0, FASTEST)) / 6.5) ** 2;
+    if (a.ball) {
+      const up = raises(take, a.y);
+      cost += (Math.max(0, Math.hypot(take.at[0]! + up.x - a.ball.x, take.at[2]! + up.z - a.ball.z) - ASIDE.most) / ASIDE.each) ** 2;
+    }
     if (was && on) {
       const root = rootOf(take, -LAST);
       cost += ((on.x - was.at[0]! - root.x + take.at[0]!) ** 2 + (on.z - was.at[2]! - root.z + take.at[2]!) ** 2) / 0.05;
