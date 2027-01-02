@@ -283,7 +283,7 @@ const UNDER = 0.22;
 /** How much closer a heel has to bring a leg that is too short to the floor to come up for it, in metres for every radian. */
 const HELPS = 0.05;
 /** How much higher the hips stay at the most for feet that are closer together than in the recording, in metres, and how quickly that changes. */
-const RAISED_BY = { most: 0.25, quick: 16 } as const;
+const RAISED_BY = { most: 0.25, quick: 20 } as const;
 /** How far somebody leans into speeding up and braking, in radians for every metre per second per second. */
 const LEAN = 0.03;
 /** From how many metres before the glass a hand slows down, and how far from it a hand stays: a little more than an arm needs by itself (`LIMB` in gate.ts). */
@@ -1131,7 +1131,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const [l, r] = dance?.feet ?? [];
     const [h, wide, own] = [D.hipY - low, l && r ? Math.hypot(l.x - r.x, l.z - r.z) * (D.hipY / LEG) : 0, p.feet ? Math.hypot(p.feet[0].x - p.feet[1].x, p.feet[0].z - p.feet[1].z) : 9];
     const more = wide > own ? Math.min(RAISED_BY.most * D.s, low, Math.sqrt(h * h + (wide ** 2 - own ** 2) / 4) - h) : 0;
-    p.raised += (more - p.raised) * (1 - Math.exp(-RAISED_BY.quick * p.dt));
+    const soon = 1 - Math.exp(-RAISED_BY.quick * p.dt);
+    p.raising += (more - p.raising) * soon;
+    p.raised += (p.raising - p.raised) * soon;
   }
   low -= Math.min(Math.max(0, low), p.raised * p.free);
   // Hips come down for feet that stand far away, as far as the legs need.
@@ -1825,9 +1827,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const trails = plunge?.legs ?? 0;
       const shows = V();
       if (leg && trails > 0) {
-        j.ankle.lerp(tmp.a.set(leg.x, leg.y, leg.z).applyMatrix4(onFloor), trails);
-        // A foot on its way there is off the floor.
-        if (through && t < through.t) j.ankle.y += 4 * trails * (1 - trails) * STEPS_UP * D.s;
+        const there = tmp.a.set(leg.x, leg.y, leg.z).applyMatrix4(onFloor);
+        const apart = Math.hypot(there.x - j.ankle.x, there.z - j.ankle.z);
+        j.ankle.lerp(there, trails);
+        // A foot on its way there is off the floor, and on its way back too when it has somewhere else to go.
+        if (through) j.ankle.y += 4 * trails * (1 - trails) * (t < through.t ? STEPS_UP * D.s : Math.min(STEPS_UP * D.s, apart));
         shows.set(side * leg.out, Math.sin(leg.knee), Math.cos(leg.knee)).normalize().applyMatrix4(onFloor);
         j.pole.normalize().lerp(shows, trails).normalize();
         roll = mix(roll, leg.roll, trails);
