@@ -204,6 +204,7 @@ export function tch(): Venue {
     steel: { color: '#141618', metalness: 0.4, roughness: 0.5 },
     wire: { color: '#23272a', opacity: 0.6, near: 0.13 },
     glass: '#dcebf5',
+    framed: true,
     tape: { emissive: '#ffffff', glow: 0.15 },
     background: '#7f97a0',
     fog: '#b9c6c4',
