@@ -15,7 +15,7 @@ import { clearsOf, swivel, turnsOut, type Trunk } from './trunk.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
-import { TUMBLE_LASTS, tumbleSteps, tumbling } from './tumble.ts';
+import { slidesAlong, TUMBLE_LASTS, tumbleSteps, tumbling } from './tumble.ts';
 import { goesDown, LANDED, landSteps, legOut, staysFor, wayDown } from './landing.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
@@ -1989,7 +1989,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const at = tmp.a.set(leg.x, leg.y, leg.z).applyMatrix4(onFloor);
       const [x, z] = toWorld(at.x, at.z);
       const place = { x: a.x + x, z: a.z + z, yaw: yaw + hand * (lies + (i ? -1 : 1) * leg.out * TOES_OUT) };
-      return { ...stand(place), k: leg.y > IN_AIR * D.s ? 0.5 : -1 };
+      return { ...stand(place), k: leg.y > IN_AIR * D.s || (fell && slidesAlong(fell.how, t - whole!.t)) ? 0.5 : -1 };
     }) as [Foot, Foot];
     if (!fell) [p.kneesTo, p.knelt, p.kneesWere] = [0, null, [null, null]];
     if (fell && p.feet && (p.holdsOn?.t !== whole!.t || ledBy)) p.holdsOn = { t: whole!.t, feet: p.feet.map((q) => { const { x, z } = ledBy || q.k < 0 ? q : q.to; return { x, z, yaw: q.yaw }; }) };

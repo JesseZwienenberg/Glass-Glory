@@ -121,5 +121,7 @@ export function tumbleSteps({ how, way, from }: Tumble, u: number, feet: readonl
   const rises = how !== 'hand' ? 0.35 * smooth((u - 0.95) / 0.15) * (1 - smooth((u - 1.16) / 0.2)) : 0;
   return [hold(how === 'hand' ? behind(feet[0]!) : feet[0]!, how === 'hand' ? mix(0.75, 1.05, smooth(u / 0.25)) : rises), hold(feet[1]!, rises)];
 }
+/** Somebody on their hip doesn't stand on their feet, although they are on the floor: they come along. */
+export const slidesAlong = (how: Fall, u: number): boolean => how === 'side' && u < LEGS.lands;
 /** Seconds after the hit at which they can be heard on the floor. */
 export const tumblesAt = (how: Fall): number => ({ sits: 0.23, hand: 0.27, side: 0.4 })[how];
