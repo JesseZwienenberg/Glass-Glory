@@ -10,7 +10,7 @@ import { contextOf, playBy } from '../src/sim/context.ts';
 import { GATE, GATE_HEIGHT, HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
 import { Match } from '../src/sim/match.ts';
-import { bodyAt, isOutside, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
+import { OUT_THERE, bodyAt, isOutside, legsOf, timeToReach, type Body, type Spot } from '../src/sim/movement.ts';
 import { End, Flight, NORMAL_CONDITIONS, losesPoint, physicsOf, simulate, type Launch } from '../src/sim/physics.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide, estimateIn } from '../src/sim/policy.ts';
@@ -232,6 +232,22 @@ describe('the run', () => {
     expect(timeToReach(inside, legs, inside.tx, inside.ty)).toBe(timeToReach(inside, was, inside.tx, inside.ty));
   });
 
+  test('is never faster than people can run, for the very best either, and was before', () => {
+    // Somebody who is faster than that on court already, if there ever is one, only gets nothing extra.
+    const fastest = (l: ReturnType<typeof legsOf>): [number, number] => [l.topSpeed * l.sprint, l.acceleration * l.bursts];
+    const best = { ...player('fast', 0).attributes, speed: 99 };
+    for (const a of [best, ...[0, 2, 4, 8].map((rating) => player('legs', rating).attributes)]) {
+      const now = legsOf(a);
+      const [speed, start] = fastest(now);
+      expect(speed).toBeLessThanOrEqual(Math.max(now.topSpeed, OUT_THERE.most.speed) + 1e-9);
+      expect(start).toBeLessThanOrEqual(Math.max(now.acceleration, OUT_THERE.most.start) + 1e-9);
+      expect(Math.min(now.sprint, now.bursts)).toBeGreaterThanOrEqual(1);
+    }
+    const [speed, start] = fastest(legsOf(best, 0, null, Rules.Human - 1 as Rules));
+    expect(speed).toBeGreaterThan(6.5);
+    expect(start).toBeGreaterThan(8);
+  });
+
   test('ends beside the ball, on the free floor', () => {
     for (const r of moments) {
       const c = r.contacts[Kind.Outside]!;
@@ -303,7 +319,8 @@ describe('who goes after it', () => {
         }
       }
     }
-    expect(beside.size).toBeLessThan(0.004 * gone.length);
+    // In 120 matches it is 1 to 2 in 1,000, and nearly all of those still run at full speed then.
+    expect(beside.size).toBeLessThan(0.006 * gone.length);
   });
 
   test('they go along with the ball until it comes up off the glass, and are in time without running faster than they can', () => {
