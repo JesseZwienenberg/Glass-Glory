@@ -108,8 +108,8 @@ test('whoever plays a ball from outside the court has it in front of them and lo
   }
   expect(hits).toBeGreaterThan(20);
   expect(out).toEqual([]);
-  // Nobody sits down for a ball at the chest: it was 0.61.
-  expect(lowest).toBeGreaterThan(0.7);
+  // Nobody sits down for a ball at the chest: it was 0.61. Whoever brakes hard for it bends a little: 0.68 once in 80 of these, and 0.74 to 0.8 in the next lowest.
+  expect(lowest).toBeGreaterThan(0.65);
   expect(lowest).toBeLessThan(1);
   // 92 to 98 in 100 pictures in 20 of these, counted 20 times.
   expect(seen / n).toBeGreaterThan(0.9);

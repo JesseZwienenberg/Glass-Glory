@@ -229,9 +229,11 @@ export const Rules = {
   Sturdy: 99,
   /** The first pane of the side glass is glass to the top, as on the courts of today: see `sideGlassHeight` in `court.ts`. */
   Clear: 101,
+  /** And out of the court nobody runs faster than people can: see `OUT_THERE.most` in `movement.ts`. */
+  Human: 102,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Clear;
+export const NOW: Rules = Rules.Human;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
