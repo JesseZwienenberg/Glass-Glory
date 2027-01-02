@@ -1915,11 +1915,13 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const crouched = smooth((low / D.s - CROUCHED.low) / CROUCHED.more);
     const around = goesAround(p, feet, { s: D.s, left: { x: ex, z: ez }, vx: a.vx, vz: a.vz });
     const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
+    /** Off the floor with both feet, as in the recording: then both legs go the way they went there, so they scissor in the air. */
+    const hangs = steps !== null && dance !== null && dance.feet.every((foot) => foot.k >= 0) ? 1 : 0;
     feet.forEach((went, i) => {
       // A leg that swings out high goes the way it went in the recording, and not straight to where it comes down. Until another movement takes over.
       const along = steps && p.dancing && went.k >= 0 ? steps[i]! : null;
       const drags = along ? smooth((Math.hypot(along.x - a.x, along.z - a.z) / D.s - TRAILS.from) / TRAILS.more) : 0;
-      const wants = along && !reaches ? Math.max(drags, smooth((Math.min(went.up, along.up) / D.s - SWINGS_OUT.from) / SWINGS_OUT.more)) * smooth(((dance?.much ?? 0) - 0.5) / 0.3) : 0;
+      const wants = along && !reaches ? Math.max(hangs, drags, smooth((Math.min(went.up, along.up) / D.s - SWINGS_OUT.from) / SWINGS_OUT.more)) * smooth(((dance?.much ?? 0) - 0.5) / 0.3) : 0;
       const sways = p.swingsOut[i]!;
       sways.much = along ? sways.much + clamp(wants - sways.much, -SWINGS_OUT.by * p.dt, SWINGS_OUT.by * p.dt) : 0;
       // And when that movement is over while the leg is still out, it comes back bit by bit.
