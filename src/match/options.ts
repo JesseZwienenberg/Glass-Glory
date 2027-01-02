@@ -5,7 +5,7 @@ import { Rules } from '../sim/craft.ts';
 import { SHORT_LOB, heldLine, lineAfter, lineDepth, spotX } from '../sim/formation.ts';
 import { outerX, outerY } from '../sim/movement.ts';
 import type { Choice, Rally } from '../sim/rally.ts';
-import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SPINS, STRAIGHT, caught, caughtAim, clampSpin, flightTime, gateAim, hookAim, intoNet, isLob, legalShots, meant, netAim, netOpen, outOver, overSide, riskAt, sideAim, slamAim, straightBack, strokeAt, turnOf } from '../sim/shots.ts';
+import { LIFT_DEEP, OVER_SIDE, POWER_OF, SERVE_TARGETS, SHOT_SPECS, SLAM_TO, SPINS, STRAIGHT, caught, caughtAim, clampSpin, flightTime, gateAim, hookAim, intoNet, isLob, legalShots, meant, netAim, netOpen, outOver, overSide, riskAt, sideAim, slamAim, straightBack, strokeAt, turnOf } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import { PRESSED } from './height.ts';
 
@@ -195,6 +195,8 @@ export function plainTarget(r: Rally, contact: ContactKind, shot: Shot): [number
     const [across, depth] = SERVE_TARGETS[1]!;
     return [across * side, depth * dir];
   }
+  // A smash goes down right behind the net: further on it comes to whoever waits there, and it won 32 points in 100 instead of 63.
+  if (isGate(r.contacts[contact]!, shot) && r.contacts[contact]!.slam) return gateTo(r.contacts[contact]!, (HALF_WIDTH - SLAM_TO[0][0]) * Math.sign(r.contacts[contact]!.x), SLAM_TO[0][1] * dir);
   // Short and down the side that I am on: to the middle it comes to them at the net, at ease.
   if (isGate(r.contacts[contact]!, shot)) return gateTo(r.contacts[contact]!, 3.4 * Math.sign(r.contacts[contact]!.x), 4 * dir);
   // From there a lob goes along the fence, over whoever waits at the net. Across the court it comes off the glass there, at ease.
