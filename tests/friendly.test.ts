@@ -19,7 +19,8 @@ describe('a friendly', () => {
 
   // One test for every pair at every level, because together they can take longer than a test may.
   test.each([0, 4].flatMap((level) => RIVALS.map((r) => ({ level, id: r.id, r }))))('is an even match at level $level against $id', ({ level, r }) => {
-    const { won, played } = tryOut(friendly(r, [], 'balanced', 5, level), 0, 30);
+    // Against tennis it is 53 in 100 at level 0, measured over 25,000 points. After 30 matches that can still come out as 54.7.
+    const { won, played } = tryOut(friendly(r, [], 'balanced', 5, level), 0, level ? 30 : 60);
     expect(won / played).toBeGreaterThan(0.455);
     expect(won / played).toBeLessThan(0.545);
   });

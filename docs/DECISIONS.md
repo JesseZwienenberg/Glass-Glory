@@ -423,7 +423,7 @@ One line each: what was chosen, and why.
 - **The camera turns to their net when I pick that shot, and not before**: until then I look for the ball and the court, and the lob needs that view.
 - **The strokes of good players are measured from a real match now** (Jesse, 28 December: really study how professionals move): poses after what coaches write were right at the hit, and looked like a drawing everywhere else. This replaces "No recorded movements" and "the strokes don't" above.
 - **From points that researchers marked, and not from film we liked**: that data may be used when its makers are named. Film of a match belongs to somebody else, so it was only there to look at and to check, and no picture of it is in the game.
-- **117 different strokes, and not one average of each**: the average of twenty volleys is a volley that nobody plays, and the same swing every time is what gives a computer away.
+- **170 different strokes, and not one average of each**: the average of twenty volleys is a volley that nobody plays, and the same swing every time is what gives a computer away.
 - **Legs and arm before a jump** (Jesse, 1 January, about a clip of a real point played in the game: "jumping a bit unnaturally high"): a take is played for balls at other heights as well, and the cheapest way to get a racket up is to lift the whole body, which is what it did. Nobody does that as long as a knee is bent or an arm can go up.
 - **Strokes measured from television stay in when they are not perfect, and are left out when too much is hidden**: a picture of 480 lines shows where hips, knees and hands are to within a few centimetres, and less well how far away they are, and that is enough to tell one way of playing from another. Jesse chose the film (1 January) and only numbers were taken from it, as from the points that the researchers marked. Four strokes of which the legs or the ball had to be guessed are not in the game.
 - **Only good players get them, and it mixes in with the level as before**: Jesse likes the lower levels as they are.
@@ -968,6 +968,15 @@ One line each: what was chosen, and why.
 - **Whoever just came back in turns around for the next smash**: waiting until they stood still cost them a second, and that was the run in Jesse's clip.
 - **Only on a way through the gate, and for everybody the same share**: on court the speed of every level was weighed many times, and nobody asked for another one there.
 
+## A smash from outside the court (2 January)
+
+- **A ball that hangs above their head beside the gate is smashed down through it** (`Rules.Slams`, 1 January, Jesse about the first points of a highlight video: "Make new animations if there are movements or shots that are not possible in the game yet"): Tapia wins the first point of that video with it, and here everybody waited until the ball was at the hip.
+- **Only for whoever is there in time and sure of a smash**: it asks for a run through the gate and a jump, so at level 0 it happens about once in a match and from level 3 up never.
+- **It is called "Smash through the gate" and not the smash button**: it has no topspin to choose and only one way in, so it takes the place of the ball through the gate.
+- **The ball that stands ready there stays the lob** (Jesse, 28 December: that is always the safer option), although the smash wins more: a smash from there is a risk to take myself.
+- **With a spread of its own it goes wrong 7 times in 100**: without that it was 3, and it won 61 points in 100, more than anybody makes of such a ball.
+- **The computer players keep the weights they had**: it is one stroke in a thousand, and what they know of a smash tells them enough: they take it two times out of three.
+
 ## Landscape on a computer (1 January)
 
 - **A wide window shows a match in all of it** (Jesse: simulated matches on a PC should look "a bit more like it does on TV"; "Yes, build that"): the score stays in the corner with both pairs and the games, also during a rally, because there is room for it.
@@ -1365,6 +1374,15 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **A last-ditch block comes back 2 times in 3 and wins 15 points in 100**: it is an effort and no way out, and a good smash has to stay worth hitting.
 - **In the picture they only run when they could just make it at a sprint**: the run is a hope then, and otherwise it is what Jesse saw and didn't believe.
 - **Only the new blocks fail that often** (`Rules.Sturdy`, found by the test of `Rules.Blocks`): the ones that players could already make were right as they were, and Jesse asked for more of them, not for worse ones.
+
+## Strokes out of the highlight video (1 January)
+
+- **The points were played again in the game first, and the strokes built in after that** (Jesse: "Can you replicate them inside the game?"): laid under the video, stroke by stroke, a wrong arm or a lost leg shows at once, and in a list of numbers it doesn't.
+- **Two of the twenty-one are left out**: the last try of the second point, where the racket can't be seen well enough to say which way it turns, and a high backhand off the glass by somebody who stood with the back to the net a second before it. In a match people get to that ball while they face the net, and they spun around to begin with it.
+- **Strokes that just missed the ball are in it too**: the body does the same for a ball that it gets, and the arm goes to the ball in any case.
+- **The upper arm of one kick turns a little slower than it was measured**: at 25 pictures a second that is as good as the measurement, and it keeps the limit of what an arm can do for all of them (`tests/takes.test.ts`). The chests of four others turn as evenly as in the rest of the strokes, by a few degrees, and the arms of one volley stay a few centimetres further from the belly.
+- **Amateurs stretch their bent knees before they jump too**, for every ball below the head (Jesse, 1 January: "jumping a bit unnaturally high"): good players did since the strokes of the other video, and the rest still hopped 15 centimetres for a volley at the height of the chest.
+- **A back only bends over as far as the ball asks for, and not for an arm that is short halfway**: with one of these strokes it went down 9 centimetres and up again within three pictures, right before the hit.
 
 ## The leg after a smash, and going down after a low save (1 January)
 

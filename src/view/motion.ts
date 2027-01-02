@@ -308,6 +308,8 @@ export interface Swing {
   yaw?: number;
   /** How much further from the ball they stand than usual, in metres, because it comes past them from the glass: see `dodge.ts`. */
   far?: number;
+  /** How high they jump for it at the least, in metres: a smash outside the court, on the run. */
+  flies?: number;
   /** The take that goes with it, for people who play well, and how many seconds the ball is on its way. */
   take?: number | undefined;
   since?: number;
@@ -400,11 +402,12 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null, left
     case 'tapout': return across(c, left, goes) ? 'fhtap' : shot;
     case 'tweener': case 'front': case 'touch': return shot;
     case 'hook': return c.forehand ? 'hook' : 'bhhook';
-    case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : forehand ? 'lob' : 'bhlob';
+    case 'lob': return c.kind === Kind.Overhead || c.slam ? 'bandeja' : forehand ? 'lob' : 'bhlob';
     case 'volley': case 'block': case 'drop':
       if (c.kind === Kind.Volley && c.reflex >= NO_SWING && c.z > AT_FEET) return forehand ? 'block' : 'bhblock';
       return c.kind === Kind.Volley ? (forehand ? 'vol' : 'bhvol') : forehand ? 'fh' : 'bh';
-    default: return c.z < 0.42 ? (forehand ? 'dig' : 'bhdig') : forehand ? 'fh' : 'bh';
+    default: if (c.slam) return 'overhead';
+      return c.z < 0.42 ? (forehand ? 'dig' : 'bhdig') : forehand ? 'fh' : 'bh';
   }
 }
 
@@ -588,6 +591,9 @@ export interface Sides { r: N3 | null; d: N3 | null; l: N3 | null; most: number 
 /** How many metres they need around them to swing a racket through the air, also when they walk on meanwhile. */
 const SWISHES = 1.4;
 
+/** How much a foot goes the whole way of a take, and how far that is from where it would be without. */
+export interface Swaying { much: number; x: number; z: number }
+
 /** What a body remembers from one frame to the next. */
 export class Puppet {
   readonly seat: number;
@@ -730,6 +736,8 @@ export class Puppet {
   running = false;
   /** They make the steps of a take. */
   dancing = false;
+  /** How much each foot goes the whole way of the take, and not only to where it comes down: see `SWINGS_OUT` in `pose.ts`. */
+  swingsOut: [Swaying, Swaying] = [{ much: 0, x: 0, z: 0 }, { much: 0, x: 0, z: 0 }];
   /** From 0 to 1: they are about to serve. */
   serves = 0;
   /** Seconds since the last small step. */
@@ -824,6 +832,7 @@ export class Puppet {
     this.held = 0;
     this.running = false;
     this.dancing = false;
+    this.swingsOut = [{ much: 0, x: 0, z: 0 }, { much: 0, x: 0, z: 0 }];
     this.rested = 0;
     this.fresh = true;
     this.mien.reset();

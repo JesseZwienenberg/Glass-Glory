@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
+import { shotText } from '../src/data/shots.ts';
 import { ballOn, comingUp, finishOf, newFilm, place, riseOf, shoot, trace, type Film, type Finish } from '../src/match/film.ts';
-import { clampTarget, waysOf } from '../src/match/options.ts';
+import { clampTarget, plainTarget, waysOf } from '../src/match/options.ts';
 import { endingOf } from '../src/match/story.ts';
-import { Contact, KINDS, Kind, awaits, findContacts, standAt } from '../src/sim/contact.ts';
+import { Contact, KINDS, Kind, SLAM, awaits, findContacts, standAt } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { GATE, GATE_HEIGHT, HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
@@ -40,12 +41,14 @@ type P3 = [number, number, number];
 const throwIt = ([x, y, z]: P3, [tx, ty, tz]: P3, time: number): Launch => ({ x, y, z, vx: (tx - x) / time, vy: (ty - y) / time, vz: (tz - z) / time + 4.905 * time, wx: 0, wy: 0, wz: 0 });
 const fly = (l: Launch, team = 0, physics = ph): Flight => simulate(new Flight(), physics, team, l, new Rng(1));
 
-/** Moments in rallies of good players in which the hitter could take a ball outside the court. */
+/** Moments in rallies of good players in which the hitter could take a ball outside the court at the hip, and those in which it still hangs above their head. */
 const moments: Rally[] = [];
-for (let seed = 1; moments.length < 40 && seed < 4000; seed++) {
+const hung: Rally[] = [];
+for (let seed = 1; (moments.length < 40 || hung.length < 4) && seed < 4000; seed++) {
   const r = new Rally(context(seed)).start(seed, seed % 4, seed % 2 === 0);
   while (!r.over) {
-    if (r.contacts[Kind.Outside]!.ok) moments.push(new Rally(r.ctx).copyFrom(r));
+    const c = r.contacts[Kind.Outside]!;
+    if (c.ok && (c.slam ? hung : moments).length < 40) (c.slam ? hung : moments).push(new Rally(r.ctx).copyFrom(r));
     r.play(decide(r, newChoice()));
   }
 }
@@ -176,6 +179,65 @@ describe('a ball from outside the court', () => {
     }
     const mean = off.reduce((a, b) => a + b, 0) / off.length;
     expect(Math.abs(mean)).toBeLessThan(0.12);
+  });
+});
+
+describe('a ball outside that still hangs above their head', () => {
+  /** Where a straight line from there to the target goes through the line of the fence: how far along it, and how high. */
+  const through = (c: { x: number; y: number; z: number }, [tx, ty]: [number, number]): [number, number] => {
+    const on = (Math.abs(c.x) - HALF_WIDTH) / (Math.abs(c.x) - Math.abs(tx));
+    return [c.y + (ty - c.y) * on, c.z * (1 - on)];
+  };
+
+  test('can be smashed down through the gate, or lobbed back in', () => {
+    expect(hung.length).toBeGreaterThanOrEqual(4);
+    for (const r of hung) {
+      const c = r.contacts[Kind.Outside]!;
+      expect(c.past).toBe(true);
+      expect(c.z).toBeLessThan(SLAM.to);
+      expect(legalShots(c, false).map((s) => s.name)).toContain('lob');
+      const way = waysOf(r).find((w) => w.kind === Kind.Outside)!;
+      expect(way.shots).toEqual(legalShots(c, false).map((s) => s.name));
+      if (!way.shots.includes('ground')) continue;
+      expect(shotText('ground', Kind.Outside, false, c.slam).name).toBe('Smash through the gate');
+      for (const [x, y] of [[0, 4], [4, 1], [-4, 9]] as const) {
+        const [tx, ty] = clampTarget(r, 'ground', x, y * facing(teamOf(r.hitter)), Kind.Outside);
+        const [along, high] = through(c, [tx, ty]);
+        expect(Math.abs(along)).toBeLessThan(GATE);
+        expect(high).toBeLessThan(GATE_HEIGHT);
+        expect(ty * facing(teamOf(r.hitter))).toBeGreaterThan(0);
+        expect(Math.abs(tx)).toBeLessThan(HALF_WIDTH);
+      }
+    }
+    expect(hung.filter((r) => legalShots(r.contacts[Kind.Outside]!, false).some((s) => s.name === 'ground')).length).toBeGreaterThan(hung.length / 2);
+  });
+
+  test('goes in most of the time, and fast', () => {
+    const chances: number[] = [];
+    for (const r of hung) {
+      const c = r.contacts[Kind.Outside]!;
+      if (!legalShots(c, false).some((s) => s.name === 'ground')) continue;
+      const [tx, ty] = plainTarget(r, Kind.Outside, 'ground');
+      const ch: Choice = { contact: Kind.Outside, shot: 'ground', risk: 'normal', power: 0, spin: 0, tx, ty, px: NaN, py: NaN };
+      chances.push(previewShot(r, ch).chanceIn);
+      const s = strokeOf(r.ctx.seats[r.hitter]!.skills, ch, newStroke());
+      expect(Math.hypot(tx - c.x, ty - c.y, c.z) / flightTime(c, s, tx, ty)).toBeGreaterThan(14);
+    }
+    const mean = chances.reduce((a, b) => a + b, 0) / chances.length;
+    expect(mean).toBeGreaterThan(0.7);
+    expect(mean).toBeLessThan(0.99);
+  });
+
+  test('was only for the hip in points from before', () => {
+    for (const r of hung.slice(0, 4)) {
+      const old = context(1);
+      playBy(old, Rules.Slams - 1 as Rules);
+      const out = Array.from({ length: KINDS }, () => new Contact());
+      const f = new Flight();
+      simulate(f, old.physics, 0, throwIt([0, 3, 2.6], [8, -0.5, 3], 0.5), new Rng(1));
+      findContacts(f, 0, { ...r.bodies[r.hitter]!, x: 6.6, y: -0.4, out: true }, legsOf(player('legs', 0).attributes), false, 0, 0, out);
+      expect(out[Kind.Outside]!.slam).toBe(false);
+    }
   });
 });
 
