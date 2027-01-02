@@ -1335,6 +1335,7 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **It goes around in front of a leg and over it, and not behind it**: that is how people carry a racket past their knees, and the arm doesn't have to fold for it.
 - **At the hit itself nothing changes**: there the racket has to be on the ball, and a knee already makes room for it.
 - **A skirt may only stand off as far as the thigh on that side is up**: real cloth does fly up in a dive, but it looked like a mistake, and nobody wants to look under it.
+- Around a leg, but not into the net or the glass: next to those the racket stays as far away as it was, even if that leaves it closer to the leg. A racket in the net is easier to see than one that touches a shin. In 197 pickups right beside the net or a wall three more were deep in it with the detour, and now none.
 
 ## A last-ditch block instead of a run that is too late (1 January)
 

@@ -210,6 +210,8 @@ const NET_ROOM = 0.11;
 const OUT_OF_NET = 0.5;
 const IN_FRONT = 0.065;
 const TIP_IN_FRONT = 0.035;
+/** Metres from the net and the walls from which a racket that goes around a leg doesn't come any closer to them. */
+const DETOUR_ROOM = 0.05;
 /**
  * The free hand on the racket: how far from the other one its palm is, in metres, with the fingers across and with the fingers up (`further`), how far up they point, in
  * radians from across, how far the hand leans to the face, half of how thick a racket and a hand are together, and how far the tips are from the palm. From how far to
@@ -1997,6 +1999,14 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   };
   const [meant, points] = [wanted.clone(), j.dir.clone()];
   wields();
+  /** How many metres three places on the racket are from the glass at the back, that or the fence at their side, and the net, for whoever is on the court. */
+  const besides = (): number[] => [0, 1, TIP].flatMap((far) => {
+    const q = tmp.a.copy(j.fist).addScaledVector(j.dir, D.sweet * far);
+    const [x, z] = toWorld(q.x, q.z);
+    const end = Math.sign(a.z);
+    const over = Math.max(0, q.y - netHeight(x + a.x));
+    return [HALF_LENGTH - end * (z + a.z), Math.abs(z + a.z) > GATE ? HALF_WIDTH - Math.sign(a.x) * (x + a.x) : DETOUR_ROOM, end * (z + a.z) + over];
+  });
   if (!tells) {
     // Now that it is known where arm, racket and legs are: off those legs. Between or behind them it has to go for some tricks, and in front of them is the net for whoever taps that.
     const free = (1 - flies) * (1 - scoops) * a.swings.reduce((least, s) => (s.trick || s.kind === 'tap' ? Math.min(least, smooth(Math.abs(t - s.t) - 0.5)) : least), giving);
@@ -2004,10 +2014,18 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     steady(p.holds[2]!, face, j.dir, most, true);
     const off = p.detour.step({ at: j.fist, dir: j.dir, face }, standing, V(0, 0, 1).applyMatrix4(rot.pelvis).setY(0).normalize(), { size: D.s, girth: f.look.girth, skirt: f.look.skirt === true }, free, p.dt, V());
     if (off.lengthSq() > 1e-8) {
-      j.handR.add(off);
-      wanted.copy(meant);
-      j.dir.copy(points);
-      wields();
+      const walls = Math.abs(a.x) < HALF_WIDTH ? besides() : [];
+      // But not into the glass, the fence or the net, for whoever picks up a ball right beside one of those. The wrist turns the racket too, so that shows only afterwards.
+      for (let n = 0; n < 3 && off.lengthSq() > 1e-8; n++) {
+        j.handR.add(off);
+        wanted.copy(meant);
+        j.dir.copy(points);
+        wields();
+        const now = walls.length ? besides() : [];
+        const [back, side, net] = [0, 1, 2].map((k) => now.reduce((most, room, i) => (i % 3 === k ? Math.max(most, Math.min(DETOUR_ROOM, walls[i]!) - room) : most), 0)) as N3;
+        const [x, z] = toLocal(-Math.sign(a.x) * side, Math.sign(a.z) * (net - back));
+        off.set(x, 0, z);
+      }
     }
   }
   const handle = orient(M(), j.handR, wanted, j.dir);
