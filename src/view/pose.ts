@@ -339,7 +339,7 @@ const LEVEL = 0.6;
 /** How high a knee and an elbow are that are on the floor, in metres for somebody of 1.8 m. */
 const KNEELS = 0.055;
 /** Metres that the foot is behind the hips of somebody who goes down on that knee, and the other one ahead of them: from there on they can, and over how many more. And how many seconds that takes at least. */
-const TO_KNEEL = { from: 0.1, ahead: 0.05, over: 0.22, lasts: 0.16 } as const;
+const TO_KNEEL = { from: 0.18, ahead: 0.05, over: 0.18, lasts: 0.16 } as const;
 /** And an ankle of a foot that has just left it. */
 const IN_AIR = 0.115;
 const LEANS = 0.04;

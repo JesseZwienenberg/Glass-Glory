@@ -1464,6 +1464,7 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **About one in four volleys below 40 cm is played that way**, and only when the other foot is in front and the one of that knee behind (`TO_KNEEL` in `pose.ts`): with a foot right under the hips a knee doesn't know which way to go and jumps.
 - **The free hand does what it did on the film when a volley is punched or chopped**: it came by for the ball and went back in a tenth of a second.
 - **10038, 10056, 10023, 10007 and 10048 are repaired by hand** after the test: a racket through the shoulder, a leg that came down in 0.1 s, and elbows that were folded shut and then flipped to the other side.
+- **10024, 12008 and 12037 have the racket back earlier than on the film**: there they still ran with it on the other side half a second before the hit. Jesse wants it ready early for a ball off the glass. 12009 has its hips 15 degrees further to the net, or the ball was behind them outside the court, and 12007 is only for balls up to 2.1 m (`FITS`): for a higher one it hopped 7 cm at the hit.
 
 ## Rolling on over a shoulder after a dive (2 January)
 
