@@ -226,7 +226,8 @@ describe('how it is picked up', () => {
     }));
     const share = (i: number, way: string): number => ways[i]!.filter((w) => w === way).length / ways[i]!.length;
     expect(share(0, 'foot')).toBeGreaterThan(0.4);
-    expect(share(1, 'tap')).toBeGreaterThan(0.65);
+    // 78 in 100 over 20 matches, and 65 to 86 in one of them.
+    expect(share(1, 'tap')).toBeGreaterThan(0.55);
     expect(share(2, 'hand')).toBe(1);
   });
 });
