@@ -1450,7 +1450,7 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 
 ## Strokes of the point at 6:33 in Jesse's video (2 January 2027)
 
-- **55 of the 57 strokes go into matches** (numbers from 10002). The first one stays in the clip because the picture is still fading in, and so does a lob at the fence (10042) in which the body turns nearly all the way around.
+- **54 of the 57 strokes go into matches** (numbers from 10002). The first one stays in the clip because the picture is still fading in, and so does a lob at the fence (10042) in which the body turns nearly all the way around. So does the last smash (10057), hit right at the net with the ball behind the hips: it came up for whoever plays a ball from outside the court, and they have to look at it (`tests/close-up.test.ts`).
 - **Smashes are hit as high as a stretched body reaches without a jump**: read from the camera behind the court they came out 10 to 20 cm higher, and then everybody hung in the air for a moment.
 - **The leg that is thrown out after the smashes 10040, 10050 and 10056 is by eye**, as in the point at 5:39.
 - **10024 is a half volley, and counts as a backhand volley**: as a backhand from the back the racket was ready too late for a ball that comes slowly.
