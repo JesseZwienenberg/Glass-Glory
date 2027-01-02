@@ -65,6 +65,11 @@ const WHEN_OUTSIDE: typeof WHEN = {
   lob: 'You need the time: your half is open until you are back.',
 };
 
+/** And for one out there that still hangs above my head. */
+const WHEN_HUNG: typeof WHEN = {
+  ground: 'It wins more than a lob from there, but it has to fit through the gate.',
+};
+
 /** And for a ball that lies right in front of my own net. */
 const WHEN_LOW: typeof WHEN = {
   drop: 'Aim away from them: it has to go up first, so they have a moment.',
@@ -234,11 +239,11 @@ export const SERVE_HELP: readonly Entry[] = [
 ];
 
 /** What a shot is, and when it is worth a thought. */
-export const shotLine = (s: Shot, contact: ContactKind = Kind.Ground, foot = false): string => `${shotText(s, contact, foot).note}. ${(contact === Kind.Outside ? WHEN_OUTSIDE : foot ? WHEN_LOW : WHEN)[s] ?? ''}`;
+export const shotLine = (s: Shot, contact: ContactKind = Kind.Ground, foot = false, slam = false): string => `${shotText(s, contact, foot, slam).note}. ${(contact === Kind.Outside && slam && WHEN_HUNG[s] ? WHEN_HUNG : contact === Kind.Outside ? WHEN_OUTSIDE : foot ? WHEN_LOW : WHEN)[s] ?? ''}`;
 
 /** What the "?" says about the shots on screen. */
-export const shotHelp = (shots: readonly Shot[], contact: ContactKind, foot = false): Entry[] =>
-  shots.map((s) => ({ name: shotText(s, contact, foot).name, text: shotLine(s, contact, foot) }));
+export const shotHelp = (shots: readonly Shot[], contact: ContactKind, foot = false, slam = false): Entry[] =>
+  shots.map((s) => ({ name: shotText(s, contact, foot, slam).name, text: shotLine(s, contact, foot, slam) }));
 
 /** Hints that belong to one part of a screen. */
 export const PART_HINTS = {
