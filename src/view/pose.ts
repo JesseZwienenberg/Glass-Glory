@@ -10,6 +10,7 @@ import { diveSteps, plunging } from './dive.ts';
 import type { Lean } from './roll.ts';
 import { STRADDLES, astride, givesWay, straddles, type Parts } from './dodge.ts';
 import { goesAround, moveFeet, past, stand, type Foot, type Dancing, type Down, type Hip, type Place } from './feet.ts';
+import { clearsOf, swivel, turnsOut, type Trunk } from './trunk.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
@@ -26,6 +27,9 @@ import { ALERT, BOTH, PRO, SERVER, dip } from './strokes.ts';
 import { LASTS, TOES, goingOf, momentOf, muchOf, paceOf, raises, startOf, stretches, type Going, type Moment, type Raised } from './take.ts';
 import { TAKES } from './takes.ts';
 import { SWEET, TOES_OUT, between, goesBetween, type Between } from './tweener.ts';
+
+/** How quickly an arm gets out of the way of the belly, per second. */
+const CLEARS = { elbow: 42, hand: 30 } as const;
 
 const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const M = (): THREE.Matrix4 => new THREE.Matrix4();
@@ -707,7 +711,7 @@ function looksOut(f: Figure, p: Puppet, a: Cue): void {
     const by = path(u);
     if (Math.hypot(at.x - a.x - by.x, at.z - a.z - by.z) > LOOKS.near) continue;
     const then: Puppet = Object.assign(Object.create(Object.getPrototypeOf(p) as object) as Puppet, p, {
-      dt: 0, turn: p.soon(u), sides: [new Map(), new Map()] satisfies Puppet['sides'], holds: [...p.holds], clear: { is: { ...p.clear.is }, by: { ...p.clear.by } }, kept: { is: { ...p.kept.is }, by: { ...p.kept.by } },
+      dt: 0, turn: p.soon(u), sides: [new Map(), new Map()] satisfies Puppet['sides'], holds: [...p.holds], out: p.out.map((o) => o.map(([is, by]) => [is, by] as [number, number])), clear: { is: { ...p.clear.is }, by: { ...p.clear.by } }, kept: { is: { ...p.kept.is }, by: { ...p.kept.by } },
     });
     pose(f, then, { ...a, t: a.t + u, x: a.x + by.x, z: a.z + by.z }, false, (parts, local) => {
       const balls = [-0.5, -0.25, 0, 0.25, 0.5].flatMap((q) => {
@@ -1569,6 +1573,22 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   };
   // An arm gives way to the glass, the fence and the wire: it bends, instead of pushing the whole body away. At a hit nothing changes, because then the racket has to be on the ball.
   const giving = smooth((a.swings.reduce((least, s) => Math.min(least, Math.abs(t - s.t)), 9) - 0.01) / 0.1);
+  /** And no elbow or forearm goes through the belly: the elbow turns away from it, and the hand gives way, so `much` of it. */
+  const body: Trunk = { low: hips, high: neck, across: [V().setFromMatrixColumn(rot.pelvis, 0), V().setFromMatrixColumn(rot.chest, 0)], size: D.s, girth: f.look.girth, belly: f.look.belly };
+  const staysOut = (i: 0 | 1, shoulder: THREE.Vector3, h: THREE.Vector3, elbow: THREE.Vector3, much: number): void => {
+    if (tells) return;
+    // Both go there and back on a spring: an arm that comes in from behind has another way out a moment later.
+    const was = p.out[i]!;
+    const follows = (k: 0 | 1 | 2 | 3, to: number): number => {
+      const [is, speed] = p.dt > 0 ? springs(was[k]![0], was[k]![1], to, k ? CLEARS.hand : CLEARS.elbow, p.dt) : [to, 0];
+      was[k] = [is, speed];
+      return is;
+    };
+    swivel(j.pole, shoulder, h, follows(0, turnsOut(body, shoulder, h, D.upper, D.fore, j.pole, was[0]![0])));
+    reach(shoulder, h, D.upper, D.fore, j.pole, elbow);
+    const { x, y, z } = clearsOf(body, elbow, h, tmp.c);
+    h.add(tmp.c.set(follows(1, x), follows(2, y), follows(3, z)).multiplyScalar(much));
+  };
   /** No arm folds so far that the hand is in the shoulder: on its way past it goes around, in front of it. */
   const unfolds = (h: THREE.Vector3, shoulder: THREE.Vector3, side: 1 | -1): void => {
     const least = FOLDS * (D.upper + D.fore);
@@ -2182,6 +2202,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (flies > 0) j.handR.y = Math.max(j.handR.y, LEANS * D.s + Math.max(0, wanted.y));
   if (p.dt > 0) passesBy(j.handR, j.shR);
   p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), most);
+  staysOut(0, j.shR, j.handR, j.elR, giving);
   const wields = (): void => {
     reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
     if (flies > 0) offFloor(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR, LEANS * D.s, -1, 0, plunge!.rolled && j.pole.clone());
@@ -2427,6 +2448,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   gives(j.handL);
   if (flies > 0) j.handL.y = Math.max(j.handL.y, LEANS * D.s);
   p.holds[0] = steady(p.holds[0]!, j.pole, tmp.a.subVectors(j.handL, j.shL), most);
+  staysOut(1, j.shL, j.handL, j.elL, 1 - smooth(helps));
   reach(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL);
   if (flies > 0) offFloor(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL, LEANS * D.s, 1, 0, plunge!.rolled && j.pole.clone());
   if (tells) {
