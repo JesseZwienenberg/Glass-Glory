@@ -267,8 +267,9 @@ export const HOOK = { from: 0.1, to: 0.38, low: 0.42, high: 0.95, best: 0.85, le
  *
  * On television the best do this a good deal more often than they did here, so since `Rules.Televised` they see it `sooner`, need `hasty` seconds less to spare and meet it as close as `nearest` to the net (`Legs.pounces`,
  * all of it at level 0 and nothing from level 2 down: `learns` of the way to level 8). It may also be a ball that hands are only just quick enough for, and that is less accurate (`scant`).
+ * Against the people of the friendlies that made one point in six a tap out, twice as many as before, so since `Rules.Choosy` all of that counts for the share `choosy`.
  */
-export const HANGS = { near: 0.35, far: 1.7, low: 1.7, steep: 1.2, sees: 0.25, more: 0.3, time: 0.08, fast: 15, from: 5, sooner: 0.2, scant: 0.6, nearest: 0.2, hasty: 0.03, learns: 0.25 };
+export const HANGS = { near: 0.35, far: 1.7, low: 1.7, steep: 1.2, sees: 0.25, more: 0.3, time: 0.08, fast: 15, from: 5, sooner: 0.2, scant: 0.6, nearest: 0.2, hasty: 0.03, learns: 0.25, choosy: 0.5 };
 /** Seconds to spare that somebody needs at the least to step in for a ball that hangs above the net. */
 export const spareFor = (legs: Pick<Legs, 'pounces'>): number => HANGS.time - HANGS.hasty * legs.pounces;
 /** How steep a ball can go down from here and still clear the net: see `LEAP`. */

@@ -239,9 +239,11 @@ export const Rules = {
   Rolls: 105,
   /** And nobody hits that smash from outside (`Slams`) softer than an ordinary one: see `gentlest` in `policy.ts`. */
   Meant: 106,
+  /** And the best step in for an easy ball above the net half as eagerly as since `Televised`, or one point in six ends that way: see `HANGS.choosy` in `contact.ts`. */
+  Choosy: 107,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Meant;
+export const NOW: Rules = Rules.Choosy;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

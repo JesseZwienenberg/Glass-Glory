@@ -48,8 +48,8 @@ describe('the hips', () => {
   });
 });
 
-/** One player in one picture. */
-interface Seen { sprints: boolean; hips: THREE.Vector3; up: THREE.Vector3; feet: { on: boolean; ankle: THREE.Vector3; toe: THREE.Vector3; yaw: number }[]; near: number; v: P2; raised: number }
+/** One player in one picture, at second `t`. Who is outside the court isn't in it, so two pictures after each other can be a second apart. */
+interface Seen { t: number; sprints: boolean; hips: THREE.Vector3; up: THREE.Vector3; feet: { on: boolean; ankle: THREE.Vector3; toe: THREE.Vector3; yaw: number }[]; near: number; v: P2; raised: number }
 const at = (f: Figure, bone: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(f.bones[bone]!.matrixWorld);
 
 describe('in a rally of good players', () => {
@@ -83,7 +83,7 @@ describe('in a rally of good players', () => {
           const left = (i === 0) !== a.puppet.left;
           return { on: f.k < 0 && f.up < 0.01, ankle: at(a.figure, left ? B.footL : B.footR), toe: at(a.figure, left ? B.toeL : B.toeR), yaw: f.yaw };
         });
-        seen[seat]!.push({ sprints: a.puppet.mover?.plays.startsWith('w_run_fast') ?? false, hips, up: neck.sub(chest).normalize(), feet, near: Math.min(9, ...own), v: { x: a.cue.vx, z: a.cue.vz }, raised: a.puppet.raised * a.puppet.free });
+        seen[seat]!.push({ t, sprints: a.puppet.mover?.plays.startsWith('w_run_fast') ?? false, hips, up: neck.sub(chest).normalize(), feet, near: Math.min(9, ...own), v: { x: a.cue.vx, z: a.cue.vz }, raised: a.puppet.raised * a.puppet.free });
       });
     }
     seen.forEach((s, seat) => {
@@ -140,7 +140,7 @@ describe('in a rally of good players', () => {
 
   test('hips that go up for feet that are close together never set off at full speed', () => {
     // How much faster that goes from one picture to the next, in metres.
-    const jerks = all.flatMap(({ seen }) => seen.slice(2).map((s, n) => Math.abs(s.raised - 2 * seen[n + 1]!.raised + seen[n]!.raised)));
+    const jerks = all.flatMap(({ seen }) => seen.slice(2).map((s, n) => (s.t - seen[n]!.t < 2.5 * DT ? Math.abs(s.raised - 2 * seen[n + 1]!.raised + seen[n]!.raised) : 0)));
     expect(Math.max(...all.flatMap(({ seen }) => seen.map((s) => s.raised)))).toBeGreaterThan(0.03);
     // It was up to 3.8 cm.
     expect(Math.max(...jerks)).toBeLessThan(0.02);
