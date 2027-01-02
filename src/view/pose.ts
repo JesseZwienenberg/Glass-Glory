@@ -288,6 +288,8 @@ const UNDER = 0.22;
 const HELPS = 0.05;
 /** How much higher the hips stay at the most for feet that are closer together than in the recording, in metres, and how quickly that changes. */
 const RAISED_BY = { most: 0.25, quick: 20 } as const;
+/** How quickly the shoulders turn to a ball that comes by just out of reach. */
+const GRABS = 12;
 /** How far somebody leans into speeding up and braking, in radians for every metre per second per second. */
 const LEAN = 0.03;
 /** From how many metres before the glass a hand slows down, and how far from it a hand stays: a little more than an arm needs by itself (`LIMB` in gate.ts). */
@@ -1125,8 +1127,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   // A ball that comes by: they stretch, lean and jump for it, and fall just short.
   const grab = p.stretch * (1 - inSwing) * (1 - slump);
   const [gx, gz] = grab > 0.01 ? toLocal(p.to.x - a.x, p.to.z - a.z) : [0, 0];
+  // One that goes past behind them is on their other side at once, and the shoulders are not.
+  const side = clamp(Math.atan2(gx, Math.max(0.1, gz)), -1, 1);
+  if (!asks && !tells && p.dt > 0) p.grabs = grab > 0.01 ? p.grabs + (side - p.grabs) * (1 - Math.exp(-GRABS * p.dt)) : 0;
   if (grab > 0.01) {
-    key.twist += clamp(Math.atan2(gx, Math.max(0.1, gz)), -1, 1) * 0.5 * grab;
+    key.twist += p.grabs * 0.5 * grab;
     key.low += (clamp(0.42 - p.high * 0.3, 0.06, 0.34) - key.low) * grab;
     hop += clamp(p.high - 2.1, 0, 0.6) * 0.55 * grab * (1 - run);
   }

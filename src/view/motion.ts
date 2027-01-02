@@ -704,6 +704,8 @@ export class Puppet {
   raised = 0;
   /** And how much that is going to be: it follows this, so that it never starts at full speed. */
   raising = 0;
+  /** How far the shoulders turn for a ball that comes by just out of reach: -1 to 1. */
+  grabs = 0;
   /** Where the middle of their weight is, from the middle of the body. */
   readonly weight: P2 = { x: 0, z: 0 };
   /** How much lower the hips are because the feet stand far apart, in metres. */
