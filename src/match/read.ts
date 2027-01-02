@@ -154,7 +154,17 @@ export function takenBy(r: Rally, ch: Choice, f: Flight): Take | null {
     const list = seat % 2 ? listB : listA;
     const u = comfort(r, f, seat, bodies[seat]!, serve, list);
     const high = list[Kind.Overhead]!;
+    const tap = list[Kind.Tap]!;
     const most: number = best?.comfort ?? 0;
+    // Whoever can step in and tap it out does that, also when they could wait for an easier ball off the glass.
+    if (tap.ok && best?.contact.kind !== Kind.Tap) {
+      best = { seat, comfort: Math.max(u, most), contact: tap };
+      continue;
+    }
+    if (best?.contact.kind === Kind.Tap) {
+      if (tap.ok && tap.comfort > best.contact.comfort) best = { seat, comfort: Math.max(u, most), contact: tap };
+      continue;
+    }
     // Some run across for a lob that their partner could have put away as well, and it is no less of a danger for that.
     if (seat === hunter && goesFor(r.ctx, seat, high, r.called[them].crossed, 0)) best = { seat, comfort: Math.max(u, most), contact: high };
     else if (u > most) best = { seat, comfort: u, contact: list.reduce((a, c) => (c.ok && (!a.ok || c.comfort > a.comfort) ? c : a)) };
@@ -167,6 +177,7 @@ export function takenBy(r: Rally, ch: Choice, f: Flight): Take | null {
 
 /** What to be warned of: a ball they can put away before it bounces. */
 export function dangerOf(t: Take | null): string {
+  if (t?.contact.kind === Kind.Tap) return 'Easy tap out';
   if (!t || t.comfort < EASY || noTime(t.contact)) return '';
   if (t.contact.kind === Kind.Overhead) return 'Easy overhead';
   return t.contact.kind === Kind.Volley && t.contact.z > 1 ? 'Easy volley' : '';

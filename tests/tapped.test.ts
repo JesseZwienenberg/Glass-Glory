@@ -5,7 +5,7 @@ import { bodyOf, dress } from '../src/data/cast.ts';
 import { ballAt, newFilm, shoot } from '../src/match/film.ts';
 import { lessonFor } from '../src/match/lessons.ts';
 import { chancesOf, clampTarget, describeContact, dialsOn, easiestOf, plainTarget, whenOf, worthWaiting } from '../src/match/options.ts';
-import { startChoice } from '../src/match/read.ts';
+import { dangerOf, isSafe, startChoice, takenBy } from '../src/match/read.ts';
 import { momentsOf } from '../src/match/replay.ts';
 import { endingOf } from '../src/match/story.ts';
 import { ARM, Contact, HANGS, Kind, SHORT_OF_NET, scrambled, spareFor } from '../src/sim/contact.ts';
@@ -16,6 +16,7 @@ import { NET, lineDepth } from '../src/sim/formation.ts';
 import { Match } from '../src/sim/match.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
+import { previewShot } from '../src/sim/preview.ts';
 import { CLOSES, Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { WORN, gauge, tapAim } from '../src/sim/shots.ts';
 import type { SimPlayer } from '../src/sim/types.ts';
@@ -101,16 +102,40 @@ describe('a weak ball that hangs above the net', () => {
     };
     const [best, good, weaker] = [count(0), count(3), count(7)];
     expect(best).toBeGreaterThan(10);
-    // The best have been sooner than that since they play as on television.
-    expect(best).toBeGreaterThan(1.4 * count(0, Rules.Lofts));
+    // The best have been sooner than that since they play as on television, but not as often as that first made them.
+    expect(best).toBeGreaterThan(count(0, Rules.Lofts));
+    expect(best).toBeLessThan(count(0, Rules.Televised));
     const [master, next, second, fourth] = [0, 1, 2, 4].map((rating) => context(rating).seats[0]!.legs.pounces);
-    expect(master).toBeGreaterThan(0.9);
-    expect(next).toBeGreaterThan(0.4);
-    expect(second).toBeLessThan(0.25);
+    expect(master).toBeGreaterThan(0.9 * HANGS.choosy);
+    expect(next).toBeGreaterThan(0.4 * HANGS.choosy);
+    expect(second).toBeLessThan(0.25 * HANGS.choosy);
     expect(fourth).toBe(0);
     expect(good).toBeLessThan(best);
     expect(weaker).toBeLessThan(3);
     expect(count(0, Rules.Sharp)).toBe(0);
+  });
+
+  test('is never called safe when it is mine that they can tap out, and that is a warning', () => {
+    let [warned, tapped, quiet, missed] = [0, 0, 0, 0];
+    let said: boolean | null = null;
+    balls(0, 300, (r, ch) => {
+      const taps = ch.contact === Kind.Tap;
+      if (said !== null) {
+        if (said) [warned, tapped] = [warned + 1, tapped + +taps];
+        else [quiet, missed] = [quiet + 1, missed + +taps];
+      }
+      said = null;
+      if (ch.shot === 'serve') return;
+      const take = takenBy(r, ch, previewShot(r, ch).flight);
+      said = take?.contact.kind === Kind.Tap;
+      if (!said) return;
+      expect(dangerOf(take)).toBe('Easy tap out');
+      if (ch.contact !== Kind.Outside) expect(isSafe(r, ch)).toBe(false);
+    });
+    expect(warned).toBeGreaterThan(20);
+    // The ball itself seldom goes exactly where it was meant to, so it is a chance and no promise.
+    expect(tapped / warned).toBeGreaterThan(0.08);
+    expect(missed / quiet).toBeLessThan(0.02);
   });
 
   test('stands ready for me, with words that fit, and is not shown again every time', () => {

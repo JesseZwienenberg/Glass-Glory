@@ -183,7 +183,7 @@ const legsWith = (p: SimPlayer, fatigue: number, pressure: number, flair: Flair 
   if (rules >= Rules.Practice) legs.unsure = PRACTICE.takes * (1 - legs.leap);
   if (rules >= Rules.Tapped && legs.leap > 0) legs.taps = HANGS.sees + HANGS.more * (1 - legs.leap);
   if (rules >= Rules.Televised) {
-    legs.pounces = Math.max(0, Math.min(1, 1 - greenOf(p.attributes) / HANGS.learns));
+    legs.pounces = (rules >= Rules.Choosy ? HANGS.choosy : 1) * Math.max(0, Math.min(1, 1 - greenOf(p.attributes) / HANGS.learns));
     legs.taps -= HANGS.sooner * legs.pounces;
   }
   legs.eager = Math.max(EAGER.least, Math.min(EAGER.most, (m?.eager ?? 0) + (EAGER.by * q.smashDefence) / 20));
