@@ -27,7 +27,7 @@ type P3 = [number, number, number];
 const throwIt = ([x, y, z]: P3, [tx, ty, tz]: P3, time: number): Launch => ({ x, y, z, vx: (tx - x) / time, vy: (ty - y) / time, vz: (tz - z) / time + 4.905 * time, wx: 0, wy: 0, wz: 0 });
 const fly = (l: Launch, team = 0, physics = ph): Flight => simulate(new Flight(), physics, team, l, new Rng(1));
 
-/** Moments in rallies of good players in which the hitter could take a ball outside the court, and how many of those are past the net. */
+/** Moments in rallies of good players in which the hitter could take a ball outside the court at the hip. One that still hangs above their head is smashed, see `outside.test.ts`. */
 const collect = (rules: Rules | null, seeds: number): Rally[] => {
   const all: Rally[] = [];
   for (let seed = 1; seed <= seeds; seed++) {
@@ -37,7 +37,7 @@ const collect = (rules: Rules | null, seeds: number): Rally[] => {
     // Somebody can be out there for a tap out before it is hit, and then it comes down elsewhere: see `venture.test.ts`.
     let tapped = false;
     while (!r.over) {
-      if (r.contacts[Kind.Outside]!.ok && !tapped) all.push(new Rally(r.ctx).copyFrom(r));
+      if (r.contacts[Kind.Outside]!.ok && !r.contacts[Kind.Outside]!.slam && !tapped) all.push(new Rally(r.ctx).copyFrom(r));
       const choice = decide(r, newChoice());
       tapped = choice.shot === 'tapout';
       r.play(choice);
