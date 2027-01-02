@@ -240,6 +240,9 @@ export function paceOf(take: Take): number {
 const HARD: readonly SwingKind[] = ['vol', 'bhvol', 'fh', 'bh'];
 const FASTEST = 9;
 
+/** Takes that only fit a ball between these heights, for somebody of 1.8 m: with the elbow so far back, a higher ball pulls the arm behind the shoulder, and a lower one the hand into it. */
+const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56, 1.85] };
+
 /** The take that fits a stroke best: a ball at that height, for somebody who comes from there. */
 export function takeFor(a: Asked): number | undefined {
   const kinds = FOR[a.kind] ?? [a.kind];
@@ -251,7 +254,8 @@ export function takeFor(a: Asked): number | undefined {
   let best: number | undefined;
   let least = Infinity;
   TAKES.forEach((take, i) => {
-    if (!kinds.includes(take.kind)) return;
+    const fits = FITS[take.n];
+    if (!kinds.includes(take.kind) || (fits && (a.y < fits[0] || a.y > fits[1]))) return;
     const { from, to } = endsOf(take);
     const chance = Math.sin((a.luck * 97 + i) * 12.9898) * 43758.5453;
     let cost = ((y - take.at[1]!) / (smash ? 0.28 : 0.22)) ** 2 + ((a.from.x - from.x) ** 2 + (a.from.z - from.z) ** 2) / 0.5 + ((a.to.x - to.x) ** 2 + (a.to.z - to.z) ** 2) / 1.2
