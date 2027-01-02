@@ -229,7 +229,11 @@ export const Rules = {
   Sturdy: 99,
   /** The first pane of the side glass is glass to the top, as on the courts of today: see `sideGlassHeight` in `court.ts`. */
   Clear: 101,
-  /** What happens in rallies of professionals on television happens here as well: the best play a bandeja or a víbora after a quicker lob too. See `DROPS.sooner` in `contact.ts`. */
+  /** And out of the court nobody runs faster than people can: see `OUT_THERE.most` in `movement.ts`. */
+  Human: 102,
+  /**
+   * What the best do all the time on television they do here as well: a bandeja or a víbora after a quicker lob too (`DROPS` in `contact.ts`), and a step in for an easy ball above the net (`HANGS`).
+   */
   Televised: 103,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];

@@ -1150,7 +1150,7 @@ function runsPast(film: Film, seat: number, left: boolean, s: Swing): boolean {
   const [a, b] = [standing(film, seat, left, s.t - TURNS.late - 0.15), standing(film, seat, left, s.t - TURNS.late)];
   const [x, z] = [b.x - a.x, b.z - a.z];
   const hips = (left ? -1 : 1) * momentOf(TAKES[s.take]!, -TURNS.late).yaw;
-  return Math.abs(b.x) > HALF_WIDTH && Math.hypot(x, z) > TURNS.pace * 0.15 && Math.abs(wrap(Math.atan2(x, z) - baseYaw(seat) - (s.yaw ?? 0) - hips)) > TURNS.off;
+  return Math.abs(standing(film, seat, left, s.t).x) > HALF_WIDTH && Math.hypot(x, z) > TURNS.pace * 0.15 && Math.abs(wrap(Math.atan2(x, z) - baseYaw(seat) - (s.yaw ?? 0) - hips)) > TURNS.off;
 }
 
 /** Which take goes with a stroke. It stays the same, also when the film changes on the way there. */

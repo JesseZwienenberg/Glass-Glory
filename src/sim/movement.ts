@@ -61,9 +61,11 @@ export interface Legs {
 /**
  * On court people run to a ball with the next stroke in mind. Whoever runs out through the gate after a smash just runs (Jesse: "players that are moving outside of the court to retrieve a smash are
  * oftentimes not really running that fast [...] You can make them a bit faster"), so that is this much faster, and they are this much sooner at that speed. `was` is from before `Rules.Bolts`
- * ("Still feels like they're so slow to go out of the court").
+ * ("Still feels like they're so slow to go out of the court"). But nobody gets any faster by it than `most`, in metres per second and per second squared, since `Rules.Human` ("so much faster than
+ * the ball [...] This is not realistic at all"): professionals went up to 7.5 and 9.7. Real ones reach 4.2 at the most in an average match, and the best young tennis players 6.7 in the second five
+ * metres of a sprint in a straight line, where these have a bend in the gate and a ball to hit.
  */
-export const OUT_THERE = { speed: 1.25, start: 1.5, was: { speed: 1.12, start: 1.2 } } as const;
+export const OUT_THERE = { speed: 1.25, start: 1.5, most: { speed: 5.8, start: 7 }, was: { speed: 1.12, start: 1.2 } } as const;
 
 /** `by` is the quality of their legs, see `qualities.ts`. */
 export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, rules: Rules = NOW, by = 0): Legs {
@@ -117,6 +119,11 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     legs.acceleration *= own.speed;
     legs.stretch += own.reach;
     legs.retreat *= own.retreat;
+  }
+  if (rules >= Rules.Human) {
+    const { most } = OUT_THERE;
+    legs.sprint = Math.max(1, Math.min(legs.sprint, most.speed / legs.topSpeed));
+    legs.bursts = Math.max(1, Math.min(legs.bursts, most.start / legs.acceleration));
   }
   return legs;
 }
