@@ -7,9 +7,9 @@ import { ballAt, newFilm, place, shoot, standsAgain, tryOf, type Film } from '..
 import { describeContact, diveOnly, feelOf, plainTarget, shotsAt, waysOf, withSpot } from '../src/match/options.ts';
 import { isSafe } from '../src/match/read.ts';
 import { momentName, momentsOf } from '../src/match/replay.ts';
-import { DIVES, FRONT, Kind, type Contact } from '../src/sim/contact.ts';
+import { DIVES, FRONT, Kind, ROLLS, type Contact } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
-import { HALF_LENGTH, HALF_WIDTH, facing, teamOf } from '../src/sim/court.ts';
+import { HALF_LENGTH, HALF_WIDTH, facing, partnerOf, teamOf } from '../src/sim/court.ts';
 import { CRAFT, NOW, Rules } from '../src/sim/craft.ts';
 import { makePlayer, mindOf, plainPlayer } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
@@ -233,6 +233,45 @@ describe('a ball between the legs with the face to the net', () => {
   });
 });
 
+describe('rolling on over a shoulder after a dive', () => {
+  const rolled = strokes.filter(({ s }) => s.contact.rolls);
+
+  test('is for some of the dives: fast, along the net, with room behind the ball and nobody in the way', () => {
+    const all = strokes.filter(({ s }) => s.contact.dive > 0).length;
+    expect(rolled.length).toBeGreaterThan(8);
+    expect(rolled.length).toBeLessThan(0.4 * all);
+    for (const { s } of rolled) {
+      const [c, was, now] = [s.contact, s.before[s.hitter]!, s.after[s.hitter]!];
+      const mate = s.before[partnerOf(s.hitter)]!;
+      const [dx, dy] = [c.x - was.x, c.y - was.y];
+      expect(Math.abs(dy)).toBeLessThan((ROLLS.across + 0.05) * Math.hypot(dx, dy));
+      // They come up on the other side of the ball, on their own half, and still have to get up first.
+      expect(Math.hypot(now.x - c.x, now.y - c.y)).toBeCloseTo(ROLLS.past, 5);
+      expect((now.x - c.x) * dx + (now.y - c.y) * dy).toBeGreaterThan(0);
+      expect(Math.abs(now.x)).toBeLessThan(HALF_WIDTH - 0.7);
+      expect(Math.abs(now.y)).toBeLessThan(HALF_LENGTH);
+      expect(now.y * was.y).toBeGreaterThan(0);
+      expect(Math.hypot(mate.x - now.x, mate.y - now.y)).toBeGreaterThan(ROLLS.mate);
+      expect(now.delay).toBeGreaterThan(1.1);
+    }
+  });
+
+  test('is not in points from before it, and a dive is the same ball with and without it', () => {
+    expect(points(0, 300, ['flair'], () => {}, Rules.Slams).flatMap((f) => f.strokes).some((s) => s.contact.rolls)).toBe(false);
+    for (const { r, ch } of dived.filter((d) => d.c.rolls)) {
+      const [on, off] = [true, false].map((rolls) => {
+        const q = new Rally(r.ctx).copyFrom(r);
+        q.history = [];
+        q.contacts[ch.contact]!.rolls = rolls;
+        q.play({ ...ch });
+        return q.history[0]!;
+      });
+      expect(on!.launch).toEqual(off!.launch);
+      expect(on!.bodies).toEqual(off!.bodies);
+    }
+  });
+});
+
 describe('in the picture', () => {
   let troupe = new Troupe();
   const at = new THREE.Vector3();
@@ -253,7 +292,7 @@ describe('in the picture', () => {
     const { figure } = troupe.actors[seat]!;
     return new THREE.Vector3(0, figure.dims.sweet, 0).applyMatrix4(figure.bones[B.racket]!.matrixWorld);
   };
-  const dives = strokes.filter(({ s, i }) => s.contact.dive > 0 && i > 0).slice(0, 40);
+  const dives = [false, true].flatMap((rolls) => strokes.filter(({ s, i }) => s.contact.dive > 0 && s.contact.rolls === rolls && i > 0).slice(0, rolls ? 15 : 30));
 
   test('nobody gets to a dive faster than somebody sprints', () => {
     const spot = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -278,7 +317,7 @@ describe('in the picture', () => {
       const joints = [B.pelvis, B.chest, B.head, B.racket, B.foreAL, B.foreAR, B.handL, B.handR, B.shinL, B.shinR, B.footL, B.footR, B.toeL, B.toeR];
       let was: THREE.Vector3[] | null = null;
       let lowest = 9;
-      let [stood, fastest] = [0, 0];
+      let [stood, fastest, over] = [0, 0, 0];
       watch(film, s.at, [-1.2, 2.2], (u, dt) => {
         const now = joints.map((b) => from(seat, b));
         if (u === 0) {
@@ -305,11 +344,15 @@ describe('in the picture', () => {
         }
         if (u > 0.2 && u < 0.6) lowest = Math.min(lowest, now[0]!.y);
         if (u > 1.5) stood = Math.max(stood, now[0]!.y);
+        if (u > 0.6 && u < 0.8) over = Math.max(over, now[0]!.y - now[2]!.y);
         was = now;
       });
       expect(fastest).toBeLessThan(1);
       expect(lowest).toBeLessThan(0.2);
       expect(stood).toBeGreaterThan(0.7);
+      // Whoever rolls is upside down for a moment: the hips are a lot higher than the head. Nobody else is.
+      if (s.contact.rolls) expect(over).toBeGreaterThan(0.2);
+      else expect(over).toBeLessThan(0.05);
     }
   });
 

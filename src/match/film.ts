@@ -1010,6 +1010,7 @@ export function place(film: Film, who: number, t: number, out: Spot): Spot {
   let b = s.after[who]!;
   let rest = false;
   const legs = film.legs[who]!;
+  if (s.contact.rolls && s.hitter === who && t - s.at < ROLLS_ON) return curve(still(s.before[who]!, rolling), b, 0, t - s.at, ROLLS_ON, out);
   for (const q of s.turns) {
     if (q.seat !== who) continue;
     // Until they turn they go where they were going.
@@ -1027,6 +1028,10 @@ export function place(film: Film, who: number, t: number, out: Spot): Spot {
   }
   return bodyAt(b, legs, t - s.at, out);
 }
+
+/** Seconds after the hit in which whoever rolls on after a dive gets to where they stand up. They lie on the floor for longer than that. */
+const ROLLS_ON = 0.9;
+const rolling: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 
 const triesOf = new WeakMap<Stroke, { state: unknown[]; found: Try | null }[]>();
 /** What this player does for the ball after stroke `i`, when that comes past them and they only just don't get it: see `tries.ts`. */
