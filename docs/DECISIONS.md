@@ -1438,6 +1438,15 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **2023 has the racket in front before the ball gets to the glass**, as everybody else: it hung behind the body there, and five in forty backhands at level 1 used it.
 - **6014 lifts the arm more slowly after the hit, and the leg that 6015 throws out is not quite stretched**: a knee that is straight can bend to either side, and it chose the wrong one for a moment.
 
+## Strokes of the point at 5:39 in Jesse's video (2 January 2027)
+
+- **42 of the 44 strokes go into matches** (numbers from 9002). The serve stays in the clip because the picture is still fading in, and so does the smash after the bounce (9040): the camera can't tell whether that arm is in front of the body or behind it, and the recording put it behind.
+- **The standing leg and the leg that is thrown out in 9024, 9032 and 9038 are by eye**: the program folds a leg that sticks out to the side, and then both feet hung together in the air.
+- **No elbow of these strokes is folded shut** (at least 40 degrees for the racket arm, 55 for the free one): an arm that is folded double can bend to either side, and it flipped over in nine of them. A free arm that the program lost behind a head goes one calm way in front of the body.
+- **The free hand points at a high ball in six overheads** where it hung down in the video, for the same reason as in the point at 4:12: those balls were lower.
+- **After the hit 4005 keeps the racket in front of the belly, and 121 folds the arm less**: the racket of the first went through the chest in nearly every smash.
+- **Nothing was changed for a forehand volley right at the body**: an elbow that jumped there came from test points in which a left-hander was drawn as a right-hander. In good points it is 1 in 92, and a small one.
+
 ## Rolling on over a shoulder after a dive (2 January)
 
 - **Only out of a dive with real speed, and two in three matches**: in 45 minutes of the best points of a year it happens once, and somebody who rolls after a dive on the spot looks like a show.
