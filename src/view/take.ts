@@ -288,7 +288,7 @@ export function swingsLeg(take: Take): boolean {
 
 /** Which takes go with a stroke. */
 const FOR: Partial<Record<SwingKind, readonly SwingKind[]>> = {
-  dig: ['fh', 'lob', 'vol'], bhdig: ['bh', 'bhlob', 'bhvol'], overhead: ['bandeja', 'kick'], vibora: ['bandeja'], rulo: ['kick'],
+  dig: ['fh', 'lob', 'vol'], bhdig: ['bh', 'bhlob', 'bhvol'], overhead: ['bandeja', 'kick', 'overhead'], vibora: ['bandeja'], rulo: ['kick'],
 };
 
 /** What is known about a stroke before it is played, seen by somebody who faces the net. */
@@ -377,9 +377,18 @@ export const startOf = (since: number): number => -Math.min(WHILE.from, Math.max
 export function muchOf(u: number, since: number, calmly = false, take?: Take): number {
   const from = startOf(since);
   const longer = (take && DOWN[take.n]) ?? 0;
-  return smooth((u - from) / (calmly ? Math.max(WHILE.in, Math.min(CALMLY, -from - READY)) : WHILE.in)) * (1 - smooth((u - WHILE.to - longer) / (WHILE.out - longer)));
+  const begins = calmly ? CALMLY : take ? Math.min(CALMLY, turnOf(take) / TURNS) : 0;
+  return smooth((u - from) / Math.max(WHILE.in, Math.min(begins, -from - READY))) * (1 - smooth((u - WHILE.to - longer) / (WHILE.out - longer)));
 }
 /** Seconds that it takes to begin then, and before the hit at which it is all there. */
 const CALMLY = 0.6;
 const READY = 0.3;
+const turns = new Map<Take, number>();
+/** How far the hips are turned away from the net when a take begins, either way around. Whoever still looks at the net then needs that much longer, at this many radians per second. */
+const TURNS = 5;
+function turnOf(take: Take): number {
+  let turn = turns.get(take);
+  if (turn === undefined) turns.set(take, (turn = Math.abs(momentOf(take, WHILE.in - WHILE.from).yaw)));
+  return turn;
+}
 export const LASTS = WHILE.to + WHILE.out;

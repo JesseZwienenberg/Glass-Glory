@@ -24,7 +24,7 @@ import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from
 import { TAPPED, giveAt } from './netting.ts';
 import { baseYaw, looks as looksTo, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { ALERT, BOTH, PRO, SERVER, dip } from './strokes.ts';
-import { LASTS, TOES, goingOf, momentOf, muchOf, paceOf, raises, startOf, stretches, type Going, type Moment, type Raised } from './take.ts';
+import { LASTS, TOES, goingOf, momentOf, muchOf, paceOf, raises, startOf, stretches, swingsLeg, type Going, type Moment, type Raised } from './take.ts';
 import { TAKES } from './takes.ts';
 import { SWEET, TOES_OUT, between, goesBetween, type Between } from './tweener.ts';
 
@@ -291,6 +291,8 @@ const HEEL = 0.3;
 const UNDER = 0.22;
 /** A leg that is swung out goes higher than that, up to `over` the hip, from so far out of it until so far, all as a part of how long the leg is. */
 const SWUNG = { from: 0.55, to: 0.85, over: 0.3 } as const;
+/** One that the recording itself throws up (`swingsLeg` in `take.ts`) goes as high as it did there, up to this far over the hip, so many seconds around the hit: a lower ceiling that comes and goes with how far out it is would let it dip on the way. */
+const THROWN = { over: 0.55, before: 0.1, after: 0.6 } as const;
 /** How much closer a heel has to bring a leg that is too short to the floor to come up for it, in metres for every radian. */
 const HELPS = 0.05;
 /** How much higher the hips stay at the most for feet that are closer together than in the recording, in metres, and how quickly that changes. */
@@ -1273,6 +1275,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   // After a full smash they come down on one leg, and the other one swings out.
   const smashed = a.skill > 0 && a.path && !a.out ? a.swings.find((s) => s.swings && t > s.t - 0.1 && t < s.t + LANDED) : undefined;
   const swings = smashed ? landsWith(p, smashed, a) : 0;
+  const throwsLeg = a.swings.some((s) => s.take !== undefined && t > s.t - THROWN.before && t < s.t + THROWN.after && swingsLeg(TAKES[s.take]!));
   const out = smashed ? legOut(swings, t - smashed.t) : null;
   if (out) {
     rot.pelvis.premultiply(tmp.m.makeRotationZ(-out.hips));
@@ -1964,16 +1967,16 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const [folded, aside] = [HEEL * (D.thigh + D.shin), Math.hypot(j.ankle.x - hip.x, j.ankle.z - hip.z)];
       if (aside < folded) j.ankle.y = Math.min(j.ankle.y, hip.y - Math.sqrt(folded * folded - aside * aside));
       // And no heel comes up as high as the hip behind somebody who sinks down out of a sprint: that knee would not know whether to go over or under it.
-      const flung = smooth((aside / (D.thigh + D.shin) - SWUNG.from) / (SWUNG.to - SWUNG.from));
-      j.ankle.y = Math.min(j.ankle.y, hip.y - (UNDER * (1 - (side > 0 ? (tumbles?.kneels ?? 0) : 0)) * (1 - flung) - SWUNG.over * flung) * (D.thigh + D.shin));
+      const flung = throwsLeg ? 1 : smooth((aside / (D.thigh + D.shin) - SWUNG.from) / (SWUNG.to - SWUNG.from));
+      j.ankle.y = Math.min(j.ankle.y, hip.y - (UNDER * (1 - (side > 0 ? (tumbles?.kneels ?? 0) : 0)) * (1 - flung) - (throwsLeg ? THROWN.over : SWUNG.over) * flung) * (D.thigh + D.shin));
       // A knee goes the way of the toes, but not further from the way of the hips than it can.
       const knee = facing + clamp(wrap(way - facing), -0.9, 0.9) * 0.6;
       /** That leg of somebody who rolls: it can go any way, also over their head. */
       const limb = plunge?.rolled?.legs[i];
       const ahead = (from: THREE.Vector3, to: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 => {
-        // Straight ahead, or for a leg that is nearly level, like the one at the back in a sprint: under it. Otherwise that knee would go up.
+        // Straight ahead, or for a leg that is nearly level, like the one at the back in a sprint: under it. Otherwise that knee would go up. One that is thrown up to the side keeps its knee to the front.
         const d = tmp.a.subVectors(to, from).normalize();
-        const level = limb ? 0 : smooth((LEVEL + d.y) / 0.3);
+        const level = limb || throwsLeg ? 0 : smooth((LEVEL + d.y) / 0.3);
         if (level > 0) out.lerp(tmp.b.set(Math.cos(knee), 0, -Math.sin(knee)).crossVectors(d, tmp.b), level);
         return out;
       };
