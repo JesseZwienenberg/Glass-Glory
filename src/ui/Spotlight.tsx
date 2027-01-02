@@ -4,7 +4,7 @@ import { LAYER } from '../app/back.ts';
 import { TAB_NAMES, calledIn, matesOf, peopleIn, sizeOf, tabOf, tabs, wholeNameOf, type Tab } from '../app/find.ts';
 import { knownBy } from '../app/people.ts';
 import { faceFor, waitWithFaces, wantFaces } from '../app/portraits.ts';
-import { wide } from '../app/shape.ts';
+import { low, wide } from '../app/shape.ts';
 import { closeSpotlight, lightOut, lightUp, openSpotlight } from '../app/spotlight.ts';
 import { candidate, choose, fourNow, friendlyLevel, putIn, theDirector } from '../app/state.ts';
 import { threeOf } from '../data/stats.ts';
@@ -14,8 +14,9 @@ import { CROWN } from '../view/director.ts';
 import { useBack } from './back.ts';
 import { Back, Close, Find, Link, Next } from './icons.tsx';
 
-/** Share of the width that a finger goes for the next one, and how fast a shorter swipe has to be, in pixels per millisecond. */
+/** Share of the width that a finger goes for the next one, of at most so many pixels, and how fast a shorter swipe has to be, in pixels per millisecond. */
 const FAR = 0.22;
+const WIDEST = 560;
 const FAST = 0.35;
 /** So many faces on both sides of the one in the middle are made ready. */
 const AROUND = 7;
@@ -126,8 +127,8 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
   const name = id === undefined ? '' : calledIn(id);
   const under = useRoom(searching);
   // What a keyboard leaves decides what is there besides the face and the button.
-  const left = theDirector().height - under;
-  const room = !searching || wide.value || left >= 620 ? '' : left >= 420 ? ' tight' : ' tight tiny';
+  const left = innerHeight - under;
+  const room = !searching ? '' : low.value ? (under ? ' typing' : '') : wide.value || left >= 620 ? '' : left >= 420 ? ' tight' : ' tight tiny';
   const field = useRef<HTMLInputElement>(null);
   // Right after the tap, or a phone keeps its keyboard away.
   useLayoutEffect(() => { if (searching) field.current!.focus(); }, [searching]);
@@ -145,8 +146,8 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
   const title = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     const { bottom } = title.current!.getBoundingClientRect();
-    // In a wide window the name is beside them.
-    theDirector().raise(wide.value ? CROWN - 0.2 : CROWN - bottom / theDirector().height);
+    // In a wide window the name is beside them. When a phone has just been turned, the director only hears of the new height after this.
+    theDirector().raise(wide.value ? CROWN - 0.2 : CROWN - bottom / innerHeight);
   }, [searching, under, room, name.length, wide.value]);
 
   /** How many people in a group have this name. */
@@ -222,7 +223,7 @@ export function Spotlight({ start, close }: { start: number; close: () => void }
       theDirector().pull = 0;
       if (!from) return;
       const dx = e.clientX - from.x;
-      if (Math.abs(dx) > FAR * theDirector().width || (Math.abs(dx) > 14 && Math.abs(dx) / Math.max(1, e.timeStamp - from.at) > FAST)) step(dx > 0 ? -1 : 1);
+      if (Math.abs(dx) > FAR * Math.min(WIDEST, theDirector().width) || (Math.abs(dx) > 14 && Math.abs(dx) / Math.max(1, e.timeStamp - from.at) > FAST)) step(dx > 0 ? -1 : 1);
     },
     onPointerCancel: () => { pull.current = null; theDirector().pull = 0; },
   };

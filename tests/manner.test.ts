@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { YOU, bodyOf, dress } from '../src/data/cast.ts';
 import { ballAt, type Film } from '../src/match/film.ts';
 import { Session, newSave } from '../src/match/session.ts';
+import { HALF_LENGTH, HALF_WIDTH } from '../src/sim/court.ts';
 import { closes, walkTo } from '../src/view/between.ts';
 import { B, type Figure, type Look } from '../src/view/figure.ts';
 import { ACTS, HANDS, KINDS, WAY, habitFor, looksTired, mannersOf, wayOf, type Habit, type Sort } from '../src/view/manner.ts';
@@ -44,13 +45,21 @@ describe('who does what', () => {
   });
 
   test('the tired ones wipe their faces and put a hand on their hip, and at the end of a long match it shows', () => {
-    const share = (tired: number, what: Habit): number => Array.from({ length: 400 }, (_, i) => habitFor(KINDS.proud, false, tired, i / 400)).filter((h) => h === what).length / 400;
+    const share = (tired: number, what: Habit): number => Array.from({ length: 400 }, (_, i) => habitFor(KINDS.proud, false, tired, true, i / 400)).filter((h) => h === what).length / 400;
     expect(share(1, 'wipe') + share(1, 'hip')).toBeGreaterThan(0.4);
     expect(share(0, 'wipe') + share(0, 'hip')).toBe(0);
     expect(looksTired(0.03, 0)).toBe(0);
     expect(looksTired(0.3, 0)).toBeGreaterThan(0.6);
     // A long rally does it for a moment.
     expect(looksTired(0, 1)).toBeGreaterThan(0.5);
+  });
+
+  test('nobody plays a lost stroke again with the net or a wall right beside them', () => {
+    for (const kind of kinds) {
+      const does = (room: boolean): Set<Habit> => new Set(Array.from({ length: 400 }, (_, i) => habitFor(KINDS[kind], true, 0.5, room, i / 400)));
+      expect(does(true)).toContain('swish');
+      expect(does(false)).not.toContain('swish');
+    }
   });
 });
 
@@ -103,7 +112,7 @@ describe.each([['right', false], ['left', true]] as const)('between two points, 
     });
   };
   const did = new Map<Habit, number>();
-  const wrong = { early: 0, far: 0, fast: 0, low: 0 };
+  const wrong = { early: 0, far: 0, fast: 0, low: 0, near: 0 };
   const walks = { all: 0, air: 0, whirls: 0 };
   const bent: Record<'fresh' | 'tired', number[]> = { fresh: [], tired: [] };
   /** On a walk: how far a knee is bent when the foot comes down, in degrees, how far that foot went, and how often it only made a tiny step. */
@@ -120,6 +129,8 @@ describe.each([['right', false], ['left', true]] as const)('between two points, 
     if (p.act && p.act.u < 1.5 * STEP) did.set(p.act.what, (did.get(p.act.what) ?? 0) + 1);
     // Nobody does anything of the kind before the walk, or goes on with it when there is something else to do.
     if (p.acting > 0 && t < over) wrong.early++;
+    // With the net or a wall right beside them a swing through the air would go through it.
+    if (p.act?.what === 'swish' && p.acting > 0.99 && Math.min(Math.abs(c.z), HALF_LENGTH - Math.abs(c.z), HALF_WIDTH - Math.abs(c.x)) < 1.3) wrong.near++;
     const now = { ...spots(seat), turn: p.turn };
     const long = figure.dims.upper + figure.dims.fore;
     const speed = Math.hypot(c.vx, c.vz);
@@ -171,7 +182,7 @@ describe.each([['right', false], ['left', true]] as const)('between two points, 
   });
 
   test('hands stay with their arms, the racket stays in its hand, and none of it goes in jumps', () => {
-    expect(wrong).toEqual({ early: 0, far: 0, fast: 0, low: 0 });
+    expect(wrong).toEqual({ early: 0, far: 0, fast: 0, low: 0, near: 0 });
   });
 
   test('a walk is a walk: hardly ever are both feet off the floor', () => {
@@ -197,5 +208,9 @@ test('every habit ends where it began, in its own time', () => {
       for (const k of ['r', 'l', 'd', 'brow'] as const) if (a[k] && b[k]) expect(Math.hypot(...a[k].map((v, i) => v - b[k]![i]!)) / (0.01 * long), `${what} ${k} ${u}`).toBeLessThan(k === 'd' ? 16 : 8);
     }
     expect(Math.abs((at(1).roll ?? 0) % (2 * Math.PI)), what).toBeCloseTo(0, 5);
+    // And the hand never jumps: from one picture to the next it goes faster or slower by a few centimetres at the most.
+    const spots = Array.from({ length: Math.floor(60 * long) }, (_, i) => at(i / 60 / long).r);
+    const steps = spots.slice(1).map((r, i) => (r && spots[i] ? Math.hypot(...r.map((v, k) => v - spots[i]![k]!)) : 0));
+    expect(Math.max(...steps.slice(1).map((v, i) => Math.abs(v - steps[i]!))), what).toBeLessThan(0.03);
   }
 });

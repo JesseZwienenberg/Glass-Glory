@@ -159,8 +159,11 @@ function comesHome(p: Passing, over: number): Try | null {
   const sure = clamp((short - GIVES_IN.from) / (GIVES_IN.to - GIVES_IN.from));
   let then = u + GIVES_IN.doubts + (GIVES_IN.sure - GIVES_IN.doubts) * sure + NOT_ALIKE.late * dice(short, 97);
   const goes = (v: number): boolean => Math.hypot(p.me(v).vx, p.me(v).vy) > TAPS.fast;
-  while (then < u + GIVES_IN.latest && goes(then - GIVES_IN.stands)) then += EVERY;
-  if (goes(then - GIVES_IN.stands)) return null;
+  // All that time, and not only at the start of it: who turns around to run after the ball stops for a moment as well.
+  for (let v = then - GIVES_IN.stands; v < then; v += EVERY) {
+    if (goes(v)) then = v + EVERY + GIVES_IN.stands;
+    if (then > u + GIVES_IN.latest + EVERY) return null;
+  }
   const stands = p.me(then);
   if (Math.abs(stands.y) > TAPS.deep) return null;
   return { u: then, how: 'tap', ball, at: { x: stands.x, y: 0, z: netHeight(stands.x) - IN_NET + NOT_ALIKE.high * dice(short, 61) }, short, much: 0, home: true, knows: 0 };
