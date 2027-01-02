@@ -1,5 +1,6 @@
 /** What a body is doing: its swings as a few poses each, and where it turns and looks. `pose.ts` makes a body of it. */
 import { Balance } from './balance.ts';
+import { yieldsNot, type Passes, type Yields } from './skull.ts';
 import type * as THREE from 'three';
 import type { Bent, Near } from './knees.ts';
 import { HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
@@ -700,6 +701,8 @@ export class Puppet {
   away = 0;
   /** On which side the hands and the racket go past the chest, for every movement from one pose to another that is going on: in the picture before and in this one. */
   sides: [was: Map<string, Sides>, is: Map<string, Sides>] = [new Map(), new Map()];
+  /** How the racket arm and the free one go around the head (`skull.ts`). */
+  readonly yields: [racket: Yields, free: Yields] = [yieldsNot(), yieldsNot()];
   /** Where the arm points that reaches for a ball that they don't get, as long as it is from the shoulder to the hand. */
   reaches: N3 | null = null;
   /** Where both feet stand when somebody goes down at the hit of `t`: they stay there until they get up. */
@@ -739,8 +742,11 @@ export class Puppet {
   readonly opens = [{ is: 0, by: 0 }, { is: 0, by: 0 }];
   /** Hip, knee and ankle of both legs in the picture before, without what a knee opened. */
   readonly limbs: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
-  /** At a low ball somebody like them goes a moment ahead: how much each knee is in the way of the arms then, for every way that it can turn (`knees.ts`). And so far they turn for it now. */
-  scout: { hit: number; round: number; t: number; was: Puppet; coming: { t: number; round: number; near: number[][] }[]; last: { things: Near[]; legs: Bent[] } | null } | null = null;
+  /**
+   * At a stroke somebody like them goes a moment ahead: where both arms go past the head then (`skull.ts`), and at a low ball how much each knee is in the way of the arms, for every way that
+   * it can turn (`knees.ts`). And so far the knees turn for it now.
+   */
+  scout: { hit: number; round: number; t: number; was: Puppet; arms: [racket: Passes[], free: Passes[]]; coming: { t: number; round: number; near: number[][] }[]; last: { things: Near[]; legs: Bent[] } | null } | null = null;
   bent: number[] = [0, 0];
   /** How far a foot goes aside to get past the other leg, in metres, and how fast that changes: the left one first. */
   readonly rounds = [0, 1].map(() => ({ x: 0, z: 0, vx: 0, vz: 0, up: 0, was: { x: 0, z: 0 } }));

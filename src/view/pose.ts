@@ -21,12 +21,13 @@ import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
 import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, CAUGHT, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SORRY, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, leapsWith, meetsAt, springs, stanceFor, tapAt, tapOn, tapSwing, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt, sorryAt } from './five.ts';
+import { giveWay, nearHead, roomFor, yieldsNot } from './skull.ts';
 import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { TAPPED, giveAt } from './netting.ts';
 import { baseYaw, looks as looksTo, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { ALERT, BOTH, PRO, SERVER, dip } from './strokes.ts';
-import { LASTS, TOES, goingOf, hangsIn, kneelsIn, momentOf, muchOf, paceOf, raises, startOf, stretches, swingsLeg, type Going, type Moment, type Raised } from './take.ts';
-import { TAKES } from './takes.ts';
+import { LASTS, TOES, goingOf, hangsIn, kneelsIn, momentOf, muchOf, paceOf, raises, startOf, stretches, swingsLeg, type Going, type Moment, type Raised, type Take } from './take.ts';
+import { GRID, TAKES } from './takes.ts';
 import { SWEET, TOES_OUT, between, goesBetween, type Between } from './tweener.ts';
 
 /** How quickly an arm gets out of the way of the belly, per second. */
@@ -383,6 +384,8 @@ const SITS_TURNS = 14;
 const KNEE_GOES = 6;
 /** How many seconds ahead a foot in a take sees that it goes by under the hip, where it has to be lower, and how quickly it goes there. */
 const DIPS = { sees: 0.06, quick: 40 } as const;
+/** From the joint of the head to the middle of it, in metres for somebody of 1.8 m. */
+const HEAD = 0.105;
 /** How far the upper lids hang, and how far they turn to close the eyes. */
 const LIDS = 0.06;
 const SHUT = 0.55;
@@ -453,7 +456,7 @@ function jointOf(rest: Joints, left: boolean, name: string, out: THREE.Vector3):
   return out.set(left ? -v.x : v.x, v.y, v.z);
 }
 
-const fk = { hips: V(), at: V(), sh: V(), el: V(), wr: V(), to: V(), up: V(), fore: V(), pole: V(), d: V(), short: V(), pelvis: Q(), chest: Q(), spine: Q(), back: Q() };
+const fk = { chestAt: V(), hips: V(), at: V(), sh: V(), el: V(), wr: V(), to: V(), up: V(), fore: V(), pole: V(), d: V(), short: V(), pelvis: Q(), chest: Q(), spine: Q(), back: Q() };
 /** One moment of a take as a pose of this body: both hands are where its own arms bring them. */
 function keyOf(m: Moment, { s, hipY, shoulderY, upper, fore, fist, rest }: Dims, left: boolean): Key {
   const hs = shoulderY / 1.42;
@@ -470,7 +473,7 @@ function keyOf(m: Moment, { s, hipY, shoulderY, upper, fore, fist, rest }: Dims,
   fk.at.set(0, m.hip * hipY, 0);
   step(fk.hips.set(0, hipY, 0), 'spine', fk.pelvis);
   step('spine', 'chest', fk.spine);
-  const chest = fk.at.clone();
+  const chest = fk.chestAt.copy(fk.at);
   /** Where the wrist is, and which way the elbow points. */
   const arm = (shoulder: string, upArm: N3, foreArm: N3, usual: N3): [THREE.Vector3, N3] => {
     fk.at.copy(chest);
@@ -494,6 +497,31 @@ function keyOf(m: Moment, { s, hipY, shoulderY, upper, fore, fist, rest }: Dims,
     u: 0, r: [wrist.x / s, wrist.y / hs, wrist.z / s], d: m.racket, l: [free.x / s, free.y / hs, free.z / s], twist: m.twist, pitch, arch, tilt, low: ((1 - m.hip) * hipY) / s,
     elbow, bow, hold: m.hold, taken: 1, hips: m.yaw,
   };
+}
+
+const nearest = new Map<Take, number>();
+/** How near to the middle of the head an arm comes in a take, in metres for somebody of 1.8 m: the forearm or the hand, of both arms the nearest. */
+export function nearsHead(take: Take, D: Dims): number {
+  let least = nearest.get(take);
+  if (least === undefined) {
+    least = Infinity;
+    for (const u of GRID) {
+      if (u < -LOW.before || u > LOW.after) continue;
+      const m = momentOf(take, u);
+      keyOf(m, D, false);
+      const head = fk.at.copy(fk.chestAt);
+      for (const [from, to] of [['chest', 'neck'], ['neck', 'head']] as const) head.add(jointOf(D.rest, false, to, fk.to).sub(jointOf(D.rest, false, from, fk.d)).applyQuaternion(fk.chest));
+      head.add(fk.to.set(0, HEAD * D.s, 0).applyQuaternion(fk.chest));
+      for (const [shoulder, up, fore, held] of [['shoulderR', m.upR, m.foreR, m.racket], ['shoulderL', m.upL, m.foreL, null]] as const) {
+        const elbow = jointOf(D.rest, false, shoulder, V()).sub(jointOf(D.rest, false, 'chest', fk.d)).applyQuaternion(fk.chest).add(fk.chestAt).addScaledVector(fk.to.set(...up), D.upper);
+        const wrist = elbow.clone().addScaledVector(fk.to.set(...fore), D.fore);
+        nearHead({ elbow, wrist, held: held ? V(...held).multiplyScalar(HOLDS * D.s) : V(), head }, fk.to);
+        least = Math.min(least, fk.to.length() / D.s);
+      }
+    }
+    nearest.set(take, least);
+  }
+  return least;
 }
 
 const raising = Q();
@@ -760,6 +788,11 @@ const LOOKS = { every: 0.025, sees: [0.27, 0.16, 0.08], near: 1.35, runs: 8 } as
  * middle of the leg: for the arms, the racket and the ball. And how fast a knee turns for it at most, in radians per second.
  */
 const LOW = { under: 0.95, before: 0.42, after: 0.65, every: 1 / 30, sees: 0.3, again: 0.13, ball: 0.04, arm: 0.125, handle: 0.105, face: 0.09, across: 0.11, leads: 0.055, quick: 36, turns: 8 } as const;
+/**
+ * A take in which an arm comes nearer to the middle of the head than `near` can bring it through the head of another body: about one in three. For so many seconds it is kept where an arm
+ * went past, this quickly an arm follows what is worked out, and so many seconds later it is there.
+ */
+const PAST_HEAD = { near: 0.26, keeps: 0.16, quick: 90, sooner: 0.02 } as const;
 /** The same person as a copy, for everything that changes from one picture to the next. What only `advance` changes stays as it is. */
 function twin<T>(v: T, deep = 0): T {
   if (v === null || typeof v !== 'object' || ArrayBuffer.isView(v)) return v;
@@ -772,17 +805,23 @@ function twin<T>(v: T, deep = 0): T {
   for (const k in v) out[k] = k === 'flow' || k === 'act' || k === 'scout' ? v[k] : twin(v[k], deep + 1);
   return out as T;
 }
-/** Works out beforehand how far the knees have to turn to let the arms and the racket by. */
+/** How much the hand with the racket holds: from the wrist to the other end of the hand, in metres for somebody of 1.8 m. */
+const HOLDS = 0.1;
+/** Works out beforehand how the arms go around the head, and how far the knees have to turn to let the arms and the racket by. */
 function makesRoom(f: Figure, p: Puppet, a: Cue): void {
   if (!(p.dt > 0)) return;
-  const s = a.swings.find((o) => o.at.y < LOW.under && !o.trick && !o.dive && a.t > o.t - LOW.before && a.t < o.t + LOW.after);
+  // Looking ahead takes as long as drawing the body, so only whoever needs it does that.
+  const needs = (o: Swing): boolean => o.at.y < LOW.under || (o.take !== undefined && nearsHead(TAKES[o.take]!, f.dims) < PAST_HEAD.near);
+  const s = a.swings.find((o) => !o.trick && !o.dive && a.t > o.t - LOW.before && a.t < o.t + LOW.after && needs(o));
   p.bent = [0, 0];
   if (!s) {
     p.scout = null;
+    Object.assign(p.yields, [yieldsNot(), yieldsNot()]);
     return;
   }
+  const low = s.at.y < LOW.under;
   const round = Math.floor((a.t - s.t + LOW.before) / LOW.again);
-  if (p.scout?.hit !== s.t || p.scout.round < round) p.scout = { hit: s.t, round, t: a.t, was: twin(p), coming: p.scout?.hit === s.t ? p.scout.coming : [], last: null };
+  if (p.scout?.hit !== s.t || p.scout.round < round) p.scout = { hit: s.t, round, t: a.t, was: twin(p), arms: p.scout?.hit === s.t ? p.scout.arms : [[], []], coming: p.scout?.hit === s.t ? p.scout.coming : [], last: null };
   const { scout } = p;
   const size = f.dims.s;
   for (let n = 0; n < 4 && scout.t < a.t + LOW.sees; n++) {
@@ -793,7 +832,13 @@ function makesRoom(f: Figure, p: Puppet, a: Cue): void {
     const free = freeAt(a, u);
     const sways = smooth(p.flowing) * free;
     Object.assign(then, { dt: LOW.every, turn: p.soon(u), settle: Math.max(0, then.settle - LOW.every / 0.22), free, sways: { x: p.balance.off.x * sways, z: p.balance.off.z * sways } });
-    pose(f, then, { ...a, t: scout.t, x: a.x + by.x, z: a.z + by.z }, false, ({ r, l, racket }, local) => {
+    pose(f, then, { ...a, t: scout.t, x: a.x + by.x, z: a.z + by.z }, false, ({ r, l, racket, head }, local) => {
+      for (const [i, [, elbow, wrist]] of [r, l].entries()) {
+        const off = V();
+        const on = nearHead({ elbow: elbow!, wrist: wrist!, held: i ? V() : V().subVectors(racket.at, wrist!).setLength(HOLDS * size), head: head.at }, off);
+        scout.arms[i] = [...scout.arms[i]!.filter((c) => c.round === scout.round || Math.abs(c.t - scout.t) > LOW.every / 2), { t: scout.t, round: scout.round, off, on, front: head.front }];
+      }
+      if (!low) return;
       const way = V().subVectors(racket.at, r[2]!).normalize();
       const wide = V().crossVectors(way, racket.face).normalize().multiplyScalar(LOW.across * size);
       const tip = V().copy(racket.at).addScaledVector(way, 0.1 * size);
@@ -819,6 +864,13 @@ function makesRoom(f: Figure, p: Puppet, a: Cue): void {
       scout.coming = scout.coming.filter((c) => c.round === scout.round || c.t > scout.t + LOW.every / 2);
       scout.coming.push({ t: scout.t, round: scout.round, near: near.map((ways) => ways.map((much) => much * counts)) });
     });
+  }
+  for (const i of [0, 1] as const) {
+    const is = p.yields[i];
+    scout.arms[i] = scout.arms[i].filter((c) => c.t > a.t - PAST_HEAD.keeps).sort((c, d) => c.t - d.t);
+    const needs = roomFor(scout.arms[i], a.t + PAST_HEAD.sooner, size, is);
+    [is.much, is.speed] = springs(is.much, is.speed, needs, PAST_HEAD.quick, p.dt);
+    if (needs === 0 && is.much < 0.002) is.way = null;
   }
   scout.coming = scout.coming.filter((c) => c.t > a.t).sort((c, d) => c.t - d.t);
   const { coming } = scout;
@@ -883,7 +935,7 @@ function shifts(f: Figure, p: Puppet, a: Cue): Cue {
 }
 
 /** `asks`: only how much further than by themselves the hips have to go for the ball at this moment. `tells`: only where everything is then. */
-function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts, local: (at: Swing['at']) => N3) => void): Reaching['to'] {
+function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts & { head: { at: THREE.Vector3; front: THREE.Vector3 } }, local: (at: Swing['at']) => N3) => void): Reaching['to'] {
   const D: Dims = f.dims;
   const { rest } = D;
   const { t, five } = a;
@@ -1712,6 +1764,22 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     out.copy(at).addScaledVector(j.dir, Math.cos(angle) * long).addScaledVector(side, Math.sin(angle) * long);
     return now;
   };
+  let ly = eyes;
+  for (const s of a.swings) {
+    if (s.trick !== 'blind') continue;
+    // Away from where the ball goes, a moment before it is hit and for a while after.
+    const away = smooth(clamp((t - s.t + 0.34) / 0.2, 0, 1)) * (1 - smooth(clamp((t - s.t - 0.55) / 0.3, 0, 1)));
+    const [side] = toLocal(s.goes ?? 1, 0);
+    ly += ((side > 0 ? -1.15 : 1.15) - ly) * away;
+  }
+  const { mien } = p;
+  rot.head.makeRotationFromEuler(euler.set(
+    p.nod * (1 - slump) + CLAP.nods * slap.nod + PLEADS.nods * excuse.nod * sorry + stoops.nod * stoop + DUCKS.nod * ducks + Math.max(slump * 0.5, HANGS_HEAD * p.tired * carry) + mien.sway.pitch + (act?.nod ?? 0) * passes, ly + mien.sway.yaw + (act?.look ?? 0) * passes, mien.sway.roll - (act?.tilt ?? 0) * passes, 'YXZ',
+  ));
+  if (plunge && flies > 0) rot.head.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.head).slerp(tmp.r.setFromRotationMatrix(tmp.m.copy(lying).multiply(plunge.rolled ? leaning(plunge.rolled.head) : M().makeRotationX(plunge.nods))), flies));
+  rot.neck.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.chest).slerp(tmp.r.setFromRotationMatrix(rot.head), 0.5));
+  /** The middle of the head. */
+  const skull = next('head', 'neck', rot.neck, neck, V()).add(tmp.a.set(0, HEAD * D.s, 0).applyMatrix4(rot.head));
   // An arm gives way to the glass, the fence and the wire: it bends, instead of pushing the whole body away. At a hit nothing changes, because then the racket has to be on the ball.
   const giving = smooth((a.swings.reduce((least, s) => Math.min(least, Math.abs(t - s.t)), 9) - 0.01) / 0.1);
   /** And no elbow or forearm goes through the belly: the elbow turns away from it, and the hand gives way, so `much` of it. */
@@ -1729,6 +1797,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     reach(shoulder, h, D.upper, D.fore, j.pole, elbow);
     const { x, y, z } = clearsOf(body, elbow, h, tmp.c);
     h.add(tmp.c.set(follows(1, x), follows(2, y), follows(3, z)).multiplyScalar(much));
+  };
+  /** And none goes through the head, where somebody like them, a moment ahead, would do that. */
+  const aroundHead = (i: 0 | 1, shoulder: THREE.Vector3, h: THREE.Vector3, much: number): void => {
+    if (!tells) giveWay(shoulder, h, p.yields[i], much, (D.upper + D.fore) * 0.998);
   };
   /** No arm folds so far that the hand is in the shoulder: on its way past it goes around, in front of it. */
   const unfolds = (h: THREE.Vector3, shoulder: THREE.Vector3, side: 1 | -1): void => {
@@ -2399,6 +2471,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (p.dt > 0) passesBy(j.handR, j.shR);
   p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), Math.min(most, ROLLS_AT_HIT.racket * p.dt));
   staysOut(0, j.shR, j.handR, j.elR, giving);
+  aroundHead(0, j.shR, j.handR, giving);
   const wields = (): void => {
     reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
     if (flies > 0) offFloor(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR, LEANS * D.s, -1, 0, plunge!.rolled && j.pole.clone());
@@ -2473,20 +2546,6 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   put(B.racket, j.fist, orient(M(), j.fist, j.dir, j.front));
   const racket = j.front.clone();
 
-  let ly = eyes;
-  for (const s of a.swings) {
-    if (s.trick !== 'blind') continue;
-    // Away from where the ball goes, a moment before it is hit and for a while after.
-    const away = smooth(clamp((t - s.t + 0.34) / 0.2, 0, 1)) * (1 - smooth(clamp((t - s.t - 0.55) / 0.3, 0, 1)));
-    const [side] = toLocal(s.goes ?? 1, 0);
-    ly += ((side > 0 ? -1.15 : 1.15) - ly) * away;
-  }
-  const { mien } = p;
-  rot.head.makeRotationFromEuler(euler.set(
-    p.nod * (1 - slump) + CLAP.nods * slap.nod + PLEADS.nods * excuse.nod * sorry + stoops.nod * stoop + DUCKS.nod * ducks + Math.max(slump * 0.5, HANGS_HEAD * p.tired * carry) + mien.sway.pitch + (act?.nod ?? 0) * passes, ly + mien.sway.yaw + (act?.look ?? 0) * passes, mien.sway.roll - (act?.tilt ?? 0) * passes, 'YXZ',
-  ));
-  if (plunge && flies > 0) rot.head.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.head).slerp(tmp.r.setFromRotationMatrix(tmp.m.copy(lying).multiply(plunge.rolled ? leaning(plunge.rolled.head) : M().makeRotationX(plunge.nods))), flies));
-  rot.neck.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.chest).slerp(tmp.r.setFromRotationMatrix(rot.head), 0.5));
   put(B.neck, neck, rot.neck);
   put(B.head, next('head', 'neck', rot.neck, neck, head), rot.head);
   put(B.jaw, next('jaw', 'head', rot.head, head, j.up), rot.head);
@@ -2645,11 +2704,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (flies > 0) j.handL.y = Math.max(j.handL.y, LEANS * D.s);
   p.holds[0] = steady(p.holds[0]!, j.pole, tmp.a.subVectors(j.handL, j.shL), Math.min(most, ROLLS_AT_HIT.free * p.dt));
   staysOut(1, j.shL, j.handL, j.elL, 1 - smooth(helps));
+  aroundHead(1, j.shL, j.handL, 1 - smooth(helps));
   reach(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL);
   if (flies > 0) offFloor(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL, LEANS * D.s, 1, 0, plunge!.rolled && j.pole.clone());
   if (tells) {
     const face = racket.addScaledVector(j.dir, -racket.dot(j.dir)).normalize();
-    tells({ r: [j.shR, j.elR, j.handR], l: [j.shL, j.elL, j.handL], racket: { at: j.fist.clone().addScaledVector(j.dir, 0.27 * D.s), face }, back: [waist, neck, tmp.a.subVectors(head, neck).setLength(0.1 * D.s).add(head).clone()] }, local);
+    tells({ r: [j.shR, j.elR, j.handR], l: [j.shL, j.elL, j.handL], racket: { at: j.fist.clone().addScaledVector(j.dir, 0.27 * D.s), face }, back: [waist, neck, tmp.a.subVectors(head, neck).setLength(0.1 * D.s).add(head).clone()], head: { at: skull, front: V().setFromMatrixColumn(rot.head, 2) } }, local);
     return went;
   }
   arm(1, j.shL, j.elL, j.handL, looseL, palm, much);

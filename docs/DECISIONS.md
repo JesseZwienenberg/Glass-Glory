@@ -1534,3 +1534,17 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 ## Strokes of the point at 10:45 (2 January 2027)
 - **10 of the 12 strokes are in normal matches.** The serve stays out, the game has its own, and so does the dive for the last ball: the game has dives of its own, and this one only fits somebody who stays down afterwards.
 - **The special ones get a little help.** A take filmed on a long run hardly ever fits best here, because players in the game are at the ball earlier than on television. So a volley on top of the net or a smash with a leg thrown up never came up at all. Seven of them may be a bit further off than another take now (`SPECIAL`). In 400 points each came up one to seven times: often enough to be seen, and rare enough to stay special.
+
+## Strokes of the point at 11:25 (2 January 2027)
+- **11 of the 12 strokes are in normal matches.** The serve stays out, the game has its own. A reach at the last ball that just misses it stays in the clip: the game has its own way to try for a ball.
+- **Seven of them may be a bit further off than another take** (`SPECIAL`), as with the point before: a jumped smash from the back, overheads taken wide and a low backhand volley are made on a run that is rare here. In 1,800 strokes of test matches most of the eleven came up 2 to 20 times.
+- **The low forehand volley at full stretch is only used down to 30 centimetres.** Under that the player folded up over their own feet, and older takes do that better.
+- **Somebody goes ahead to see where the arms pass the head, instead of changing the recordings.** What was worked out from the recording alone was up to 15 cm off, because the hips go lower and the arm goes to where this ball is. So the look ahead is at the real body, a moment later.
+- **Only the hand gives way.** An elbow that was sent around the head as well flipped from one side to the other when the arm was folded, and that looked worse than what it repaired.
+- **Only strokes that need it look ahead.** Going a moment ahead at every stroke made drawing the players 16% slower; only at a low ball, or with an arm that comes near the head in the recording, it costs as much as before, and no arm went through a head either way.
+- **The lob with the back to the net (3250) gets half the help it had.** In the test it came up 64 times in 900 points, more than twice as often as any other low forehand, and then it is not special any more.
+
+## Strokes of the point at 11:57 (2 January 2027)
+- **8 of the 9 strokes are in normal matches.** The serve stays out, the game has its own.
+- **The lob by way of the own back glass is a backhand here** (`bhboast`), also for the left-hander who played it: seen from the own glass, the ball is on the side of the free arm. It is the only recording of that stroke, so every such ball between 15 and 85 centimetres uses it.
+- **The jumped smash with the back half to the net gets no help.** It only comes up when somebody ran the same way for it, because for an ordinary smash it looks like showing off.
