@@ -361,6 +361,8 @@ function offFloor(from: THREE.Vector3, to: THREE.Vector3, upper: number, lower: 
 }
 /** How fast a knee on the floor turns around the line from the hip to the foot at the most, in radians per second. */
 const KNEE_TURNS = 9;
+/** The same for the knees of somebody who sits down. */
+const SITS_TURNS = 14;
 /** How far the upper lids hang, and how far they turn to close the eyes. */
 const LIDS = 0.06;
 const SHUT = 0.55;
@@ -1870,7 +1872,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const place = { x: a.x + x, z: a.z + z, yaw: yaw + hand * (lies + (i ? -1 : 1) * leg.out * TOES_OUT) };
       return { ...stand(place), k: leg.y > IN_AIR * D.s ? 0.5 : -1 };
     }) as [Foot, Foot];
-    if (!fell) [p.kneesTo, p.knelt] = [0, null];
+    if (!fell) [p.kneesTo, p.knelt, p.kneesWere] = [0, null, [null, null]];
     if (fell && p.feet && (p.holdsOn?.t !== whole!.t || ledBy)) p.holdsOn = { t: whole!.t, feet: p.feet.map((q) => { const { x, z } = ledBy || q.k < 0 ? q : q.to; return { x, z, yaw: q.yaw }; }) };
     const reaches = falls ?? (fell ? tumbleSteps(fell, t - whole!.t, p.holdsOn && p.holdsOn.feet) : null) ?? (far ? lungeSteps(far.lunge!, far.at, t - far.t, D.s, yaw, { x: ex, z: ez })
       : a.astride ? straddles(a.astride.legs, a.astride.u, D.s, yaw, { x: ex, z: ez })
@@ -2078,6 +2080,18 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
         opens.by = e * (opens.by - YIELDS.quick * by);
         if (Math.abs(opens.is) + Math.abs(opens.by) < 1e-4) opens.is = opens.by = 0;
         if (opens.is) reach(hip, j.ankle, D.thigh, D.shin, j.pole.applyAxisAngle(down, opens.is), j.knee);
+      }
+      if (fell?.how === 'sits' && p.dt > 0) {
+        // A leg that comes from behind and goes up in front of them turns over, and that takes a moment.
+        const is = j.knee.clone().sub(hip);
+        is.addScaledVector(down, -is.dot(down)).normalize();
+        const was = p.kneesWere[i]?.addScaledVector(down, -p.kneesWere[i]!.dot(down)).normalize();
+        const angle = was ? was.angleTo(is) : 0;
+        if (was && angle > SITS_TURNS * p.dt) {
+          partWay(is, was, is.clone(), down, (SITS_TURNS * p.dt) / angle);
+          reach(hip, j.ankle, D.thigh, D.shin, j.pole.copy(is), j.knee);
+        }
+        p.kneesWere[i] = is;
       }
       standing[i] = [hip.clone(), j.knee.clone(), j.ankle.clone()];
       const kneeAhead = (): THREE.Vector3 => (swinging > 0 ? j.front.set(Math.sin(knee), 0, Math.cos(knee)).lerp(shows, swinging) : trails > 0 || kneels > 0 ? j.front.set(Math.sin(knee), 0, Math.cos(knee)).lerp(shows, Math.max(trails, kneels)) : j.front.set(Math.sin(knee), 0, Math.cos(knee))).applyAxisAngle(down, opens.is);

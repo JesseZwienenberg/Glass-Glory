@@ -657,6 +657,8 @@ export class Puppet {
   kneesTo = 0;
   /** The way that knee pointed a moment ago, as the body sees it. */
   knelt: THREE.Vector3 | null = null;
+  /** The same for both knees of somebody who sits down, left and right. */
+  kneesWere: [THREE.Vector3 | null, THREE.Vector3 | null] = [null, null];
   /** The last full smash, and how high the leg goes that swings out after it. `leaves`: from 0 to 1, how much that foot already goes to the next ball. */
   lands: { t: number; much: number; swings: boolean; foot: Flying | null; place: P2 | null; leaves: number } | null = null;
   /** How much further than usual they bend down for a ball on the floor, in metres that their hand was too high without it. */
@@ -820,6 +822,7 @@ export class Puppet {
     this.lands = null;
     this.kneesTo = 0;
     this.knelt = null;
+    this.kneesWere = [null, null];
     this.holdsOn = null;
     this.want = 0;
     this.stretch = 0;
