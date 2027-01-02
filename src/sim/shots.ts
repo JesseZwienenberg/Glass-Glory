@@ -1,4 +1,4 @@
-import { GATE, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
+import { GATE, GATE_HEIGHT, HALF_LENGTH, HALF_WIDTH, facing, netHeight, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { ARM, BY_NET, FRESH, HOOK, Kind, LEAP, PREPARED, atFoot, awkwardOf, boastable, hardOf, jamOf, lowOf, midwayOf, pinnedOf, pressedOf, rushOf, scrambled, type Contact, type ContactKind } from './contact.ts';
 import { CRAFT, NOW, Rules, averageOf, besides, dialsOf, greenIn, greenOf } from './craft.ts';
 import { freeFlight, type Launch, type Physics } from './physics.ts';
@@ -1072,7 +1072,7 @@ export const allTrouble = (c: Contact, { spec, absorb, through, cut, drive }: Pi
   (spec.name === 'boast' ? 1 : c.room) *
   // Lifting a ball over them without a bounce is a matter of feeling, and one that comes hard or low hardly lets itself be lifted.
   (spec.name === 'lob' ? (c.kind === Kind.Volley ? LOB_VOLLEY : 1) * (1 + CRAFT.hard.lob * c.hard + CRAFT.low.lob * c.low + CRAFT.pinned.lob * c.pinned) : 1) *
-  (c.kind === Kind.Outside && intoNet(c, spec.name) ? NARROW : 1);
+  (c.kind !== Kind.Outside ? 1 : intoNet(c, spec.name) ? NARROW : c.slam && spec.name === 'ground' ? SLAM_WILD : 1);
 
 /** From what a volley at the usual power pays for a hard ball to all of it for one with everything in it. */
 const paid = (least: number, through: number): number => (least === 1 ? 1 : least + (1 - least) * through ** CRAFT.tempo.bend);
@@ -1080,6 +1080,8 @@ const paid = (least: number, through: number): number => (least === 1 ? 1 : leas
 const LOB_VOLLEY = 1.35;
 /** Between the post and the fence, turned around and on the run: what that asks of somebody. */
 const NARROW = 3.5;
+/** And a smash out of a jump, on the run, down through a gate of two metres high and wide. */
+const SLAM_WILD = 3.5;
 
 /** Nerves and tired legs. */
 export function strainFactor(a: Attributes, s: Strain, rules: Rules = NOW): number {
@@ -1189,6 +1191,8 @@ export function lacking(c: Contact, shot: Shot, i: 0 | 1): number {
 }
 /** Outside they come running, and hit it as they pass it. */
 const ON_THE_RUN = 0.75;
+/** And out of a jump, down through the gate, they hit it as hard as they can. */
+export const SLAMMED = 1;
 /** Into the net from behind it is a punch, because the net stops the ball: this many times as fast as a drop shot. */
 const INTO_NET = 1.5;
 
@@ -1226,7 +1230,7 @@ export function paceOf({ spec, pace, far, through, extra, over, hurried }: Strok
   }
   else if (c.skims && !c.forehand && spec.name === 'bajada') v *= HIGH_BACKHAND;
   if (c.flair && c.kind === Kind.Volley && Math.abs(c.y) < AT_NET) v *= c.flair.net.pace;
-  if (c.kind === Kind.Outside) v *= intoNet(c, spec.name) ? INTO_NET : ON_THE_RUN;
+  if (c.kind === Kind.Outside) v *= intoNet(c, spec.name) ? INTO_NET : c.slam ? SLAMMED : ON_THE_RUN;
   if (c.kind === Kind.Tap) v *= STEPPED_IN;
   // Without the time to swing, how fast it goes back is up to the ball and not to the arm.
   if (c.reflex > 0) v = mix(v, Math.min(v, CRAFT.reflex.pace + CRAFT.reflex.back * Math.max(0, c.speed - CRAFT.reflex.from)), c.reflex);
@@ -1289,6 +1293,7 @@ export function flightTime(c: Contact, s: Stroke, tx: number, ty: number): numbe
   const dist = Math.sqrt(dx * dx + dy * dy);
   // Steep down from close by: then most of the way is down.
   if (caught(c) && s.spec.name !== 'touch') return Math.hypot(dist, c.z - (intoNet(c, s.spec.name) ? netSpot(c) : 0)) / paceOf(s, c);
+  if (c.slam && s.spec.name === 'ground') return Math.hypot(dist, c.z) / paceOf(s, c);
   const g = G + LIFT * s.pull;
   let time = dist / paceOf(s, c);
   // Slower than this takes a higher ball and a harder swing: that is a lob. `hand` is 0 in points from before there was a dial for spin.
@@ -1566,6 +1571,7 @@ function usualShots(c: Contact, isReturn: boolean): readonly ShotSpec[] {
     case Kind.Volley:
       return c.stops ? JUST_BLOCK : VOLLEYS;
     case Kind.Outside:
+      if (c.slam) return slamOpen(c) ? OUTSIDE : OVER;
       if (netOpen(c)) return gateOpen(c) ? JUST_PAST : FAR_PAST;
       return gateOpen(c) ? OUTSIDE : OVER;
     case Kind.Behind:
@@ -1678,6 +1684,35 @@ function gateOpen(c: Contact): boolean {
   if (c.past && (!c.netCounts || Math.abs(c.y) > PAST_IT)) return false;
   const [tx, ty] = gateAim(c, 0, 5 * theirs(c));
   return Math.abs(entryOf(c, tx, ty)!.y) <= GATE_EDGE + 0.01;
+}
+/** Whether a smash from outside gets through the gate: past the net it has to come down before it gets to that, see `slamAim`. */
+const slamOpen = (c: Contact): boolean => Math.abs(slamAim(c, 0, 0)[1]) > SLAM_DOWN.net - 1e-6;
+/** Metres from the net at which such a smash comes down at the least, metres from the fence, and how far under the top of the gate and from its end it comes in. */
+const SLAM_DOWN = { net: 0.2, least: 0.5, most: 3.2, under: 0.2, side: 0.2 };
+/** The place nearest to (x, y) that a smash from there can come down through the gate, when the ball is past the net: in between it is under the top of the gate and beside neither of its posts. */
+export function slamAim(c: Pick<Contact, 'x' | 'y' | 'z'>, x: number, y: number): [number, number] {
+  const side = Math.sign(c.x);
+  const dir = Math.sign(c.y);
+  const out = Math.abs(c.x) - HALF_WIDTH;
+  const past = Math.abs(c.y);
+  // A ball from this high is under the top of the gate when it has done that share of the way, or more.
+  const share = Math.max(0.05, 1 - (GATE_HEIGHT - SLAM_DOWN.under) / c.z);
+  const most = Math.min(SLAM_DOWN.most, out / share - out);
+  const inside = Math.max(SLAM_DOWN.least, Math.min(most, HALF_WIDTH - x * side));
+  const on = out / (out + inside);
+  const end = GATE - SLAM_DOWN.side;
+  const furthest = past + (end - past) / on;
+  const nearest = Math.max(SLAM_DOWN.net, past + (SLAM_DOWN.side - past) / on);
+  return [side * (HALF_WIDTH - inside), dir * Math.min(furthest, Math.max(nearest, y * dir))];
+}
+/** Close to the fence, and further into the court. */
+function slamTargets(c: Contact): ShotSpec['targets'] {
+  const dir = theirs(c);
+  const side = Math.sign(c.x);
+  return [[1.6, 0.3], [2.4, 0.4]].map(([inside, y]) => {
+    const [tx, ty] = slamAim(c, side * (HALF_WIDTH - inside!), y! * dir);
+    return [tx * dir, ty * dir] as const;
+  });
 }
 /** Metres past the net from which a ball can still go into the court through the gate. */
 const PAST_IT = 0.55;
@@ -1795,7 +1830,7 @@ function upClose(ideas: readonly Idea[], c: Contact): readonly Idea[] {
 function throughGate(ideas: readonly Idea[], c: Contact): readonly Idea[] {
   const { name } = ideas[0]!.spec;
   if (name === 'lob') return ideas;
-  const targets = name === 'drop' ? netTargets(c) : gateTargets(c);
+  const targets = name === 'drop' ? netTargets(c) : c.slam ? slamTargets(c) : gateTargets(c);
   return ideas.map((i) => ({ ...i, targets }));
 }
 /** For one that lies in front of the own net: it has to go up so steeply that it comes down close behind it, wherever that is across the court. */
