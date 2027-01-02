@@ -910,7 +910,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const legs = moment ? Math.min(Math.max(short, higher), stretches(moment) * hs) * skill : 0;
     extraLow -= (legs / D.s) * deep;
     // Then on the toes. What is still missing is a jump, that takes as long as gravity makes it.
-    const lift = Math.max(0, mix(short, Math.max(short, Math.min(higher, legs + TOES * D.s)), best ? skill : 0) - legs);
+    const lift = Math.max(s.flies ?? 0, mix(short, Math.max(short, Math.min(higher, legs + TOES * D.s)), best ? skill : 0) - legs);
     const toes = Math.min(lift, TOES * D.s);
     tall += over * toes * smooth(1.6 - Math.abs(u) / 0.16);
     if (lift > toes) hop += over * (lift - toes) * Math.max(0, 1 - u ** 2 / Math.max(0.026, (lift - toes) / 4.9));

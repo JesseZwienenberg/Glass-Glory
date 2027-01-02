@@ -306,6 +306,8 @@ export interface Swing {
   yaw?: number;
   /** How much further from the ball they stand than usual, in metres, because it comes past them from the glass: see `dodge.ts`. */
   far?: number;
+  /** How high they jump for it at the least, in metres: a smash outside the court, on the run. */
+  flies?: number;
   /** The take that goes with it, for people who play well, and how many seconds the ball is on its way. */
   take?: number | undefined;
   since?: number;
@@ -394,11 +396,12 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null, left
     case 'tapout': return across(c, left, goes) ? 'fhtap' : shot;
     case 'tweener': case 'front': case 'touch': return shot;
     case 'hook': return c.forehand ? 'hook' : 'bhhook';
-    case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : forehand ? 'lob' : 'bhlob';
+    case 'lob': return c.kind === Kind.Overhead || c.slam ? 'bandeja' : forehand ? 'lob' : 'bhlob';
     case 'volley': case 'block': case 'drop':
       if (c.kind === Kind.Volley && c.reflex >= NO_SWING && c.z > AT_FEET) return forehand ? 'block' : 'bhblock';
       return c.kind === Kind.Volley ? (forehand ? 'vol' : 'bhvol') : forehand ? 'fh' : 'bh';
-    default: return c.z < 0.42 ? (forehand ? 'dig' : 'bhdig') : forehand ? 'fh' : 'bh';
+    default: if (c.slam) return 'overhead';
+      return c.z < 0.42 ? (forehand ? 'dig' : 'bhdig') : forehand ? 'fh' : 'bh';
   }
 }
 

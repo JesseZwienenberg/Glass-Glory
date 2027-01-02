@@ -966,6 +966,15 @@ One line each: what was chosen, and why.
 - **Whoever just came back in turns around for the next smash**: waiting until they stood still cost them a second, and that was the run in Jesse's clip.
 - **Only on a way through the gate, and for everybody the same share**: on court the speed of every level was weighed many times, and nobody asked for another one there.
 
+## A smash from outside the court (2 January)
+
+- **A ball that hangs above their head beside the gate is smashed down through it** (`Rules.Slams`, 1 January, Jesse about the first points of a highlight video: "Make new animations if there are movements or shots that are not possible in the game yet"): Tapia wins the first point of that video with it, and here everybody waited until the ball was at the hip.
+- **Only for whoever is there in time and sure of a smash**: it asks for a run through the gate and a jump, so at level 0 it happens about once in a match and from level 3 up never.
+- **It is called "Smash through the gate" and not the smash button**: it has no topspin to choose and only one way in, so it takes the place of the ball through the gate.
+- **The ball that stands ready there stays the lob** (Jesse, 28 December: that is always the safer option), although the smash wins more: a smash from there is a risk to take myself.
+- **With a spread of its own it goes wrong 7 times in 100**: without that it was 3, and it won 61 points in 100, more than anybody makes of such a ball.
+- **The computer players keep the weights they had**: it is one stroke in a thousand, and what they know of a smash tells them enough: they take it two times out of three.
+
 ## Landscape on a computer (1 January)
 
 - **A wide window shows a match in all of it** (Jesse: simulated matches on a PC should look "a bit more like it does on TV"; "Yes, build that"): the score stays in the corner with both pairs and the games, also during a rally, because there is room for it.

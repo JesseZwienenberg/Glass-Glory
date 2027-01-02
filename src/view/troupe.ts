@@ -1230,6 +1230,9 @@ export function diveOf(film: Film, c: Contact, seat: number, at: P3, t: number):
 const facing = ({ x, z }: P2, seat: number): number => wrap(Math.atan2(x, z) - baseYaw(seat));
 const turnedTo = ({ x, z }: P2, seat: number, kind?: Swing['kind']): number => (kind && AWAY.has(kind) ? 0 : lungeYaw(wrap(Math.atan2(x, z) - baseYaw(seat))));
 
+/** Whoever smashes a ball outside the court jumps into it on the run, so many metres, and takes it so much further from the body (`SLAM` in the engine). */
+const FLIES_OUT = { flies: 0.34, far: 0.12 } as const;
+
 /** What somebody gets ready for while the stroke is not known yet. */
 const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'volley', [Kind.Behind]: 'boast', [Kind.Legs]: 'tweener', [Kind.Front]: 'front', [Kind.Leap]: 'tapout', [Kind.Over]: 'hook', [Kind.Tap]: 'tapout' };
 
@@ -1260,6 +1263,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
       pace: paceFor(s), cut: s.shot === 'block' ? 0 : cutFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s),
     });
     const near = out.at(-1)!;
+    if (c.slam && s.shot === 'ground') Object.assign(near, FLIES_OUT);
     if (k > 0 && comesBack(c, near)) Object.assign(near, standsAside(film, s, near, film.strokes[k - 1]!.path, since));
   }
   const p = film.pending;
