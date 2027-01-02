@@ -422,7 +422,7 @@ One line each: what was chosen, and why.
 - **The camera turns to their net when I pick that shot, and not before**: until then I look for the ball and the court, and the lob needs that view.
 - **The strokes of good players are measured from a real match now** (Jesse, 28 December: really study how professionals move): poses after what coaches write were right at the hit, and looked like a drawing everywhere else. This replaces "No recorded movements" and "the strokes don't" above.
 - **From points that researchers marked, and not from film we liked**: that data may be used when its makers are named. Film of a match belongs to somebody else, so it was only there to look at and to check, and no picture of it is in the game.
-- **117 different strokes, and not one average of each**: the average of twenty volleys is a volley that nobody plays, and the same swing every time is what gives a computer away.
+- **137 different strokes, and not one average of each**: the average of twenty volleys is a volley that nobody plays, and the same swing every time is what gives a computer away.
 - **Only good players get them, and it mixes in with the level as before**: Jesse likes the lower levels as they are.
 - **A bandeja is met beside the head and not in front of it**: that is how 23 of the 25 were measured, although one camera sees forward and backward least well. Kick smash and rulo stay a little behind the head, as Jesse asked.
 - **My own player only goes along with a stroke after the hit while I steer**: a body that takes half a step by itself before the hit would feel as if the stick doesn't listen.
@@ -1334,3 +1334,10 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **A last-ditch block comes back 2 times in 3 and wins 15 points in 100**: it is an effort and no way out, and a good smash has to stay worth hitting.
 - **In the picture they only run when they could just make it at a sprint**: the run is a hope then, and otherwise it is what Jesse saw and didn't believe.
 - **Only the new blocks fail that often** (`Rules.Sturdy`, found by the test of `Rules.Blocks`): the ones that players could already make were right as they were, and Jesse asked for more of them, not for worse ones.
+
+## Strokes out of the highlight video (1 January)
+
+- **The points were played again in the game first, and the strokes built in after that** (Jesse: "Can you replicate them inside the game?"): laid under the video, stroke by stroke, a wrong arm or a lost leg shows at once, and in a list of numbers it doesn't.
+- **One of the twenty-one is left out**: the last try of the second point, where the racket can't be seen well enough to say which way it turns.
+- **Strokes that just missed the ball are in it too**: the body does the same for a ball that it gets, and the arm goes to the ball in any case.
+- **The upper arm of one kick turns a little slower than it was measured**: at 25 pictures a second that is as good as the measurement, and it keeps the limit of what an arm can do for all of them (`tests/takes.test.ts`).
