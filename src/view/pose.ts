@@ -1940,10 +1940,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       // And when that movement is over while the leg is still out, it comes back bit by bit.
       if (along) {
         // It comes down where it is going to stand, or it would slide there.
-        const still = sways.much * smooth(along.left / SWINGS_OUT.lands);
+        // A foot that stood there and leaves again goes back to its own way bit by bit.
+        sways.free = Math.min(smooth(along.left / SWINGS_OUT.lands), sways.free + SWINGS_OUT.by * p.dt);
+        const still = sways.much * sways.free;
         [sways.x, sways.z] = [(along.x - went.x) * still, (along.z - went.z) * still];
       }
-      else [sways.x, sways.z] = [sways.x * Math.exp(-SWINGS_OUT.lets * p.dt), sways.z * Math.exp(-SWINGS_OUT.lets * p.dt)];
+      else [sways.free, sways.x, sways.z] = [1, sways.x * Math.exp(-SWINGS_OUT.lets * p.dt), sways.z * Math.exp(-SWINGS_OUT.lets * p.dt)];
       const stands = { ...went, x: went.x + around[i]!.x + sways.x, z: went.z + around[i]!.z + sways.z, up: Math.max(around[i]!.up, Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched)), along ? along.up * sways.much * (1 - crouched) : 0) };
       // The one on the side of the racket goes up with a ball between the two, and then back to where it stood.
       const by = i ? a.does?.foot : null;
