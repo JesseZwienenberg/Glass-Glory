@@ -5,7 +5,7 @@ import { HALF_LENGTH, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import type { Shot } from '../sim/types.ts';
 import { facesFor } from '../match/falls.ts';
-import { REGROUP, ballAt, ballOn, downAfter, overFor, place, shuffles, standsAgain, strokeAt, tryOf, type Film, type Path, type Stroke } from '../match/film.ts';
+import { REGROUP, ballAt, ballOn, downAfter, duckOf, overFor, place, shuffles, standsAgain, strokeAt, tryOf, type Film, type Path, type Stroke } from '../match/film.ts';
 import { dice, type Try } from '../match/tries.ts';
 import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
@@ -57,6 +57,8 @@ interface Actor {
   stoop: number;
   way: Technique;
   full: number;
+  /** How far they are down on their heels for a ball of their partner, from 0 to 1. */
+  ducks: number;
   /** The tap in the net that they turned to, how far they are turned for it, where along the net it is, and since when they know that. */
   taps: { t: number; yaw: number; x: number; since: number } | null;
 }
@@ -146,7 +148,7 @@ export class Troupe {
       puppet,
       cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
       entry: enter(figure),
-      was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false, stoop: 0, way: 'hand', full: 0, taps: null,
+      was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false, stoop: 0, way: 'hand', full: 0, ducks: 0, taps: null,
     };
   }
 
@@ -336,7 +338,9 @@ export class Troupe {
       if (!cut) spring(lunge, by ? (by.at.x - p.x) * step : 0, by ? (by.at.z - p.z) * step : 0, by ? 10 : 4, dt);
       p.x += lunge.x;
       p.z += lunge.z;
-      c.keen = keen(film, seat, t);
+      // Whoever goes down for a ball of their partner keeps their eyes on the other pair.
+      const ducks = ducksAt(film, seat, t);
+      c.keen = ducks < 0.1 && keen(film, seat, t);
       c.small = shuffles(film, seat, t);
       c.runs = 1 - beforeOrAfter(film, seat, left, t, 0.3);
       c.comes = comingTo(film, seat, left, t);
@@ -475,6 +479,9 @@ export class Troupe {
       if (does?.swing) c.swings = [...swings, does.swing];
       if (does?.front !== undefined) c.strolls = false;
       c.grab = by;
+      // And nobody is right down on their heels on a run.
+      const deep = ducks * (1 - 0.6 * smooth((Math.hypot(c.vx, c.vz) - 1.8) / 1.8));
+      c.ducks = a.ducks = cut ? deep : a.ducks + clamp(deep - a.ducks, -BENDS * dt, BENDS * dt);
       c.relaxed = false;
       c.fatigue = film.tired?.[seat] ?? 0;
       c.idle = walk !== null && c.carry > 0.97 && !c.does;
@@ -615,6 +622,19 @@ const FROM_SIDE = 0.9;
 const serverOf = (film: Film): number => film.strokes[0]?.hitter ?? film.pending?.hitter ?? -1;
 
 const swingsOf = (near: readonly Near[], seat: number): Near[] => near.filter((s) => s.hitter === seat);
+
+/** How far somebody is down on their heels at the net because their partner hits an overhead over them: see `duckOf`. */
+function ducksAt(film: Film, seat: number, t: number): number {
+  const i = strokeAt(film, t);
+  for (const k of [i + 1, i]) {
+    const s = film.strokes[k];
+    if (!s || s.hitter !== (seat ^ 1)) continue;
+    const duck = duckOf(film, k);
+    if (!duck || t < duck.from || t > duck.stands) continue;
+    return duck.deep * smooth((t - duck.from) / (duck.down - duck.from)) * (1 - smooth((t - duck.up) / (duck.stands - duck.up)));
+  }
+  return 0;
+}
 
 /** How often it is looked up where a ball is on its way to somebody, in seconds, and from which distance it has a direction, in metres. */
 const LOOKS = 1 / 60;
@@ -769,7 +789,7 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
   // Nobody goes for it while they get up from the floor.
   const stands = smooth((t - standsAgain(film, seat, t, true)) / 0.3);
   // A ball that everybody can see is going out goes past them, and that is all.
-  if (taker === seat || stands <= 0 || age < SEEN || t > overFor(film, seat) || tryOf(film, i, seat)) return null;
+  if (taker === seat || stands <= 0 || age < SEEN || t > overFor(film, seat) || tryOf(film, i, seat) || (taker === (seat ^ 1) && duckOf(film, i + 1))) return null;
   const end = taker < 0 ? s.path.dead : next ? next.at - s.at : film.pending!.contact.t;
   const last = Math.min(COMING, end - age);
   const far = (u: number): number => {

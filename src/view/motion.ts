@@ -541,6 +541,8 @@ export interface Cue {
   five?: { from: number; at: number; hands: P3; turn: number; mate: P3; first?: boolean; same?: boolean; glad?: number; fist?: number; sorry?: { from: number; to: number } | null } | null;
   /** A ball that comes by and that somebody else will play, or nobody: where it is nearest, and from 0 to 1 how much they try for it. */
   grab?: { at: P3; much: number } | null;
+  /** From 0 to 1: they are down on their heels at the net, because a ball of their partner comes over. */
+  ducks?: number;
   /** They walk from one place to another between two points: then they look where they go. */
   strolls?: boolean;
   /** Between two points, for whoever serves next: over which shoulder they would rather turn around, 1 for the left one and -1 for the right one. */
