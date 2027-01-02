@@ -63,7 +63,7 @@ function smashes(rating: number, points: number, rules: Rules = NOW): Smash[] {
 const share = <T>(all: T[], is: (one: T) => boolean): number => all.filter(is).length / all.length;
 const median = (all: number[]): number => [...all].sort((a, b) => a - b)[all.length >> 1]!;
 
-const best = smashes(0, 1600);
+const best = smashes(0, 2200);
 const before = smashes(0, 1600, Rules.Onward);
 /** Somebody with a good smash, close to the net, and with some time. */
 const short = (all: Smash[]): Smash[] => all.filter((s) => s.from < 5.5 && s.comfort >= 0.4);

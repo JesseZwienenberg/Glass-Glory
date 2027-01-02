@@ -8,7 +8,7 @@ import { chancesOf, clampTarget, describeContact, dialsOn, easiestOf, plainTarge
 import { startChoice } from '../src/match/read.ts';
 import { momentsOf } from '../src/match/replay.ts';
 import { endingOf } from '../src/match/story.ts';
-import { ARM, Contact, HANGS, Kind, SHORT_OF_NET, scrambled } from '../src/sim/contact.ts';
+import { ARM, Contact, HANGS, Kind, SHORT_OF_NET, scrambled, spareFor } from '../src/sim/contact.ts';
 import { contextOf, type PointContext } from '../src/sim/context.ts';
 import { facing, netHeight, teamOf } from '../src/sim/court.ts';
 import { NOW, Rules } from '../src/sim/craft.ts';
@@ -65,11 +65,11 @@ describe('a weak ball that hangs above the net', () => {
     for (const r of weak) {
       const c = tapOf(r);
       const depth = -c.y * facing(teamOf(r.hitter));
-      expect(depth).toBeGreaterThan(HANGS.near - 0.01);
+      expect(depth).toBeGreaterThan(HANGS.nearest - 0.01);
       expect(depth).toBeLessThan(HANGS.far + 0.01);
       expect(c.z).toBeGreaterThan(HANGS.low - 0.01);
       expect(c.z).toBeLessThan(ARM.reach + 0.01);
-      expect(c.slack).toBeGreaterThan(HANGS.time - 0.01);
+      expect(c.slack).toBeGreaterThan(spareFor(r.ctx.seats[r.hitter]!.legs) - 0.01);
       expect(c.reflex).toBe(0);
       expect(c.walls).toBe(0);
     }
@@ -100,8 +100,14 @@ describe('a weak ball that hangs above the net', () => {
       return n;
     };
     const [best, good, weaker] = [count(0), count(3), count(7)];
-    // Over 9,600 points 12 in 600 (4 to 19): half of what it was, since the ones at the back send more of them up (`Rules.Lofts`). At level 3 it is one in 1,000.
-    expect(best).toBeGreaterThan(3);
+    expect(best).toBeGreaterThan(10);
+    // The best have been sooner than that since they play as on television.
+    expect(best).toBeGreaterThan(1.4 * count(0, Rules.Lofts));
+    const [master, next, second, fourth] = [0, 1, 2, 4].map((rating) => context(rating).seats[0]!.legs.pounces);
+    expect(master).toBeGreaterThan(0.9);
+    expect(next).toBeGreaterThan(0.4);
+    expect(second).toBeLessThan(0.25);
+    expect(fourth).toBe(0);
     expect(good).toBeLessThan(best);
     expect(weaker).toBeLessThan(3);
     expect(count(0, Rules.Sharp)).toBe(0);

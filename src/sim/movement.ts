@@ -46,6 +46,8 @@ export interface Legs {
   unsure: number;
   /** Seconds after they have read a ball before they see that it is one to step in for and tap out: see `HANGS` in `contact.ts`. Endless for whoever never does that. */
   taps: number;
+  /** How quickly somebody steps in for an easy ball above the net, from 0 to 1 for the very best: see `HANGS` in `contact.ts`. */
+  pounces: number;
   /** How good their footwork is, 0 to 1: see `FOOTWORK`. */
   nimble: number;
   /** The share of the wait before they run out of the court after a ball that they don't need, and whether they also go when a smash finds them right at the back. */
@@ -85,6 +87,7 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     wonder: -Infinity,
     unsure: 0,
     taps: Infinity,
+    pounces: 0,
     nimble: 0,
     eager: 0,
     bold: false,

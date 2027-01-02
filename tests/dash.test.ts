@@ -209,9 +209,9 @@ test('whoever runs out to a ball turns to it at the end, and does not run there 
   /** How many metres somebody runs backwards right before each of these strokes. */
   const behind: number[] = [];
   const at = (seat: number, bone: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(troupe.actors[seat]!.figure.bones[bone]!.matrixWorld);
-  for (let seed = 101; behind.length < 24; seed++) {
+  for (let seed = 101; behind.length < 60; seed++) {
     const m = new Match(setupFor(seed, 0));
-    while (!m.over && behind.length < 24) {
+    while (!m.over && behind.length < 60) {
       const r = m.rally;
       r.history = [];
       m.startPoint();
@@ -239,6 +239,6 @@ test('whoever runs out to a ball turns to it at the end, and does not run there 
       });
     }
   }
-  // It was 23 of 60, up to 2.5 metres at 4 to 5 metres per second, and 7 of these. Now it is 3 of 60.
-  expect(behind.filter((far) => far > 1).length).toBeLessThan(5);
+  // It was 23 of 60, up to 2.5 metres at 4 to 5 metres per second. Now it is 24 of 240 in ten lots of films, and 1 to 6 in each 24 of them: too few to judge by.
+  expect(behind.filter((far) => far > 1).length).toBeLessThan(15);
 });

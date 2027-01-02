@@ -1,4 +1,4 @@
-import { ARM, EAGER, FOLLOWS, FLIES, HANGS, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, followTo, awaits, reflexOf, ripe, scantOf, lateFor, seesSmash, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, staysIn, steepOf, strayOf, type ContactKind } from './contact.ts';
+import { ARM, EAGER, FOLLOWS, FLIES, HANGS, Kind, LEAP, MAX_HEIGHT, OVERHEAD_FROM, PREPARED, REFLEX, SHOOTS_UP, armTime, followTo, awaits, reflexOf, ripe, scantOf, lateFor, seesSmash, readBy, halfVolleyOf, heightOffGlass, heightScore, roomScore, spare, spareFor, staysIn, steepOf, strayOf, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
 import { HALF_WIDTH, OUTER_LENGTH, OUTER_WIDTH, facing, sideFenceHeight, sideGlassHeight } from './court.ts';
 import { alongWith, setOff, timeToReach, type Body } from './movement.ts';
@@ -378,7 +378,7 @@ export function foreseeReply(
       if (z < ARM.reach && steepOf(STEPS_IN.at, z) > HANGS.steep && speed < HANGS.fast && x < HALF_WIDTH && x > -HALF_WIDTH) {
         const slack = t - timeToReach(b, legs, x, STEPS_IN.at * dir, legs.stretch) - legs.taps;
         if (slack > before) before = slack;
-        if (slack > HANGS.time) offer(Kind.Overhead, i, slack, x, STEPS_IN.at, z, speed, STEPS_IN.better, 1);
+        if (slack > spareFor(legs)) offer(Kind.Overhead, i, slack, x, STEPS_IN.at, z, speed, STEPS_IN.better, 1);
       }
     }
     // Out of the air: where they stand, or a few steps closer to the net to cut off the angle.

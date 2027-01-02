@@ -89,7 +89,7 @@ describe('a smash at a pair at the back', () => {
     const count = (rules: Rules) => {
       const back = { n: 0, blocked: 0, nobody: 0 };
       const up = { n: 0, blocked: 0 };
-      points(rules, 1, 700, (film, i, them) => {
+      points(rules, 1, 1000, (film, i, them) => {
         const next = film.strokes[i + 1];
         const near = them.some((seat) => Math.abs(film.strokes[i]!.before[seat]!.y) < 4);
         if (near) {

@@ -233,9 +233,11 @@ export const Rules = {
   Human: 102,
   /** A ball outside the court that is still above their head close to the gate is smashed down through it, out of a jump, by whoever gets there in time. See `SLAM` in `contact.ts`. */
   Slams: 103,
+  /** The best step in for an easy ball above the net sooner and tap it out, as they do on television: see `HANGS` in `contact.ts`. */
+  Televised: 104,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Slams;
+export const NOW: Rules = Rules.Televised;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;
