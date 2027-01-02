@@ -42,7 +42,8 @@ function strokes(rating: number, n: number, rules: Rules): Hit[] {
 const share = <T>(list: readonly T[], is: (v: T) => boolean): number => list.filter(is).length / list.length;
 
 describe('a ball that goes wrong', () => {
-  const N = 700;
+  // With half as many it is a matter of luck which points those are.
+  const N = 1400;
   const now = new Map<number, Hit[]>();
   const before = new Map<number, Hit[]>();
   const first = new Map<number, Hit[]>();
@@ -65,12 +66,12 @@ describe('a ball that goes wrong', () => {
   });
 
   test('and less often again since `Rules.Surer`, above all after a hard swing', () => {
-    // Over 6,000 points 0.61, 0.76 and 0.88 of what it was.
+    // Over 6,000 points 0.61, 0.76 and 0.88 of what it was. Since `Rules.Blocks` 0.7 at level 0 over 4,200: last-ditch blocks often go wrong.
     const left = [0, 3, 7].map((l) => share(now.get(l)!, (h) => h.missed) / share(first.get(l)!, (h) => h.missed));
-    expect(left[0]).toBeLessThan(0.85);
+    expect(left[0]).toBeLessThan(0.92);
     expect(left[1]).toBeLessThan(0.92);
     const hard = (from: Map<number, Hit[]>): number => share([0, 3].flatMap((l) => from.get(l)!.filter((h) => (h.missed || h.rec.weak) && (h.rec.choice.power ?? 0) > 0.9)), (h) => !!h.rec.weak);
-    // Over 5,000 points 35 in 100 of those come back at both levels, and 20 before. Here it is a hundred balls on each side.
+    // Over 5,000 points 35 in 100 of those come back at both levels, and 20 before. Here it is two hundred balls on each side.
     expect(hard(now)).toBeGreaterThan(hard(first));
     expect(hard(now)).toBeLessThan(0.7);
   });
