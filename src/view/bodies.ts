@@ -175,13 +175,16 @@ function joined(body: Baked, face: string, file: ArrayBuffer): Baked {
     out.set(u16(at, more).map((i) => i + first), n);
     return out;
   };
+  // Hair that is tied up is higher than anybody of the library.
+  const size = Math.max(body.size, h.size);
+  const scaled = (own: Int16Array, was: number): Int16Array => was === size ? own : own.map((v) => Math.round((v * was) / size));
   const way = ({ at, size }: { at: number; size: number }): Way => ({ from: first, n: h.n, at: new Int8Array(file, start + at, 3 * h.n), size });
   const welds = 1 + body.weld.subarray(0, first).reduce((a, b) => Math.max(a, b), 0);
   return {
-    ...body, n: first + h.n,
+    ...body, n: first + h.n, size,
     parts: { ...Object.fromEntries(parts), [`head-${face}`]: { stuff: STUFF.head, at: first, n: h.n, tri: [count('tri'), h.tri[1]], few: [count('few'), h.few[1]], crowd: [count('crowd'), 0] } },
     moods: { joy: way(h.moods.joy), strain: way(h.moods.strain) },
-    pos: after(body.pos, new Int16Array(file, start + h.pos, 3 * h.n).map((v) => Math.round((v * h.size) / body.size)), 3),
+    pos: after(scaled(body.pos, body.size), scaled(new Int16Array(file, start + h.pos, 3 * h.n), h.size), 3),
     uv: after(body.uv, u16(h.uv, 2 * h.n), 2), bone: after(body.bone, u8(h.bone, 4 * h.n), 4), weight: after(body.weight, u8(h.weight, 4 * h.n), 4),
     fade: after(body.fade, u8(h.fade, h.n), 1), light: after(body.light, u8(h.light, h.n), 1), weld: after(body.weld, u16(h.weld, h.n).map((w) => w + welds), 1),
     tri: triangles(body.tri, count('tri'), h.tri), few: triangles(body.few, count('few'), h.few),

@@ -15,7 +15,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy import ndimage
+from scipy import ndimage, sparse
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 import bake
@@ -32,6 +33,9 @@ OUT = Path(__file__).resolve().parents[2] / 'src/view/bodies/pros'
 
 """Faces that were measured on photos: where points of the head of `who` have to go, at rest and with a smile (.npz), and the skin, brows, beard and hair of those photos without their light (-skin.png), or a skin that is mixed out of the library (-skin.webp)."""
 MEASURED = Path(__file__).parent / 'measured'
+CREST, CREST_WIDE = (0, 0.35, -0.75), np.radians(17)
+
+
 def own_skin(name):
     return Image.open(next(p for p in (MEASURED / f'{name}-skin.webp', MEASURED / f'{name}-skin.png') if p.exists())).convert('RGBA')
 
@@ -42,6 +46,107 @@ MAP = 512
 
 """Where the lips touch on the picture of a head, in dots from the top."""
 SEAM = 413.2
+
+
+def own_hair(name):
+    """Where the picture of somebody who is painted whole has hair, 0 to 1."""
+    f = next((f for f in (MEASURED / f'{name}-hair.png', MEASURED / f'{name}-hair.webp') if f.exists()), None)
+    return None if f is None else np.asarray(Image.open(f).convert('L'), np.float32) / 255
+
+
+def crest(pos, uv, eyes, m):
+    """
+    The hair of somebody stands out as far as on their photos: `crest` says how much for directions from the middle of the head, `crest_on` where there is hair on the picture.
+    """
+    k, d, c = m['crest_k'][0], m['crest_k'][1:4], m['crest_k'][4:7]
+    p = (pos - eyes - d) / k + c
+    way = p - np.array(CREST)
+    far = np.linalg.norm(way, axis=1)
+    way = way / np.maximum(1e-6, far)[:, None]
+    near = np.arccos(np.clip(way @ m['crest_to'].T, -1, 1))
+    much = np.exp(-((near / CREST_WIDE) ** 2) / 2) @ m['crest']
+    on = m['crest_on'].astype(np.float32)
+    at = np.clip(uv, 0, 0.9999) * on.shape[1] - 0.5
+    here = ndimage.map_coordinates(on, [at[:, 1], at[:, 0]], order=1, mode='nearest') * (uv[:, 1] < 0.55)
+    _, same = np.unique(pos.round(3), axis=0, return_inverse=True)
+    same = same.ravel()
+    here = (np.bincount(same, here) / np.bincount(same))[same]
+    return pos + way * (much * here * k)[:, None]
+
+
+def untied(part, eyes):
+    """
+    The bun or the ponytail of a head of the library goes, so that there is room for hair of their own: what hangs on the head as a piece apart, at the back. Gives the edge of the hole that it leaves as well.
+    """
+    n = len(part.pos)
+    p = part.pos - eyes
+    skin = part.fade[part.tri].max(1) <= 200
+    tri = part.tri[skin]
+    link = sparse.coo_matrix((np.ones(3 * len(tri)), (tri.ravel(), np.roll(tri, 1, 1).ravel())), (n, n))
+    _, piece = connected_components(link, directed=False)
+    gone = np.zeros(n, bool)
+    for i in np.unique(piece[tri]):
+        at = piece == i
+        if p[at, 2].max() < -1.2 and np.abs(p[at, 0]).max() < 0.95:
+            gone |= at
+    _, same = np.unique(part.pos.round(3), axis=0, return_inverse=True)
+    same = same.ravel()
+
+    def edges(tri):
+        e = np.sort(np.stack([same[tri], np.roll(same[tri], -1, 1)], -1).reshape(-1, 2), 1)
+        one, many = np.unique(e, axis=0, return_counts=True)
+        return {tuple(x) for x in one[many == 1]}
+
+    left = tri[~gone[tri].any(1)]
+    first = {k: i for i, k in reversed(list(enumerate(same)))}
+    rim = [e for e in edges(left) if all(p[first[i], 2] < -1.0 and p[first[i], 1] > -1.2 for i in e)]
+    part.tri = part.tri[~gone[part.tri].any(1)]
+    next_ = {}
+    for i, j in rim:
+        next_.setdefault(i, []).append(j)
+        next_.setdefault(j, []).append(i)
+    loops, seen = [], set()
+    for i in next_:
+        loop = []
+        while i is not None and i not in seen:
+            seen.add(i)
+            loop.append(i)
+            i = next((j for j in next_[i] if j not in seen), None)
+        if len(loop) > 5:
+            loops.append(part.pos[[first[j] for j in loop]])
+    return part, loops
+
+
+def lid(loop, eyes, flat):
+    """Closes the hole where hair was tied: first in one colour (`flat` is its place on the picture), and over that a layer of hair. As `locks.grow` gives it."""
+    c = loop.mean(0)
+    u, _, v = np.linalg.svd(loop - c)
+    n = v[2] * np.sign(v[2] @ (c - eyes - [0, 0.3, -0.9]))
+    up = unit(np.array([0, 1, 0]) - n * n[1])
+    side = np.cross(up, n)
+    far = np.linalg.norm(loop - c, axis=1)
+    bulge = np.mean(far) ** 2 / 1.9
+    pos, uv, tri, light = [], [], [], []
+    for layer, (out, wide) in enumerate(((0.0, 1.06), (0.014, 1.3))):
+        base = len(pos)
+        rings = (0.0, 0.4, 0.75, 1.0)
+        for f in rings:
+            for q in loop:
+                p = c + (q - c) * f * wide + n * (bulge * (1 - f ** 2) + out)
+                pos.append(p)
+                a, b = (p - c) @ side / far.max(), (p - c) @ up / far.max()
+                uv.append(flat if layer == 0 else ((0.5 + 0.28 * a) / locks.ACROSS, (0.42 - 0.3 * b) / locks.DOWN))
+                light.append(0.72)
+        m = len(loop)
+        for r in range(len(rings) - 1):
+            for i in range(m):
+                j = (i + 1) % m
+                q = [base + r * m + i, base + r * m + j, base + (r + 1) * m + j, base + (r + 1) * m + i]
+                tri += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+    pos, tri = np.array(pos), np.array(tri)
+    face = np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]]) @ n
+    tri[face < 0] = tri[face < 0][:, ::-1]
+    return pos, np.array(uv), tri, np.array(light)
 
 
 def middle(who):
@@ -694,6 +799,12 @@ class Maker:
             far, at_ = ndimage.distance_transform_edt(~on, return_indices=True)
             beside = (what == 0) & (far < 14)
             head[beside], mask[beside] = head[tuple(at_)][beside], mask[tuple(at_)][beside]
+            whole_ = own_hair(one['skinned'])
+            if whole_ is not None:
+                # Painted whole, skin and hair and all: nothing of the library is left but the eyes and the mouth.
+                k = (own[..., 3] > 128) & (what != 3) & (what != 4)
+                k &= ~((lashes() > 0.02) & on)
+                head[k], mask[k] = np.maximum(linear(own[..., :3]), 2e-3)[k], whole_[k]
         out = picture_.copy()
         out[..., :3] = screen(np.concatenate([head, loose], 1)).round().clip(0, 255).astype(np.uint8)
         out[:, :HEAD, 3] = (np.clip(mask, 0, 1) * 255).round().astype(np.uint8)
@@ -749,6 +860,12 @@ def main(library, folder, names):
             own = own_skin(one['skinned']).getchannel('A').resize((HEAD // 2, HEAD // 2), Image.LANCZOS)
             k = np.asarray(own, np.float32)[..., None] / 255 * 0.65
             bump_[:, :HEAD // 2] = (bump_[:, :HEAD // 2] * (1 - k) + np.array([128, 128, 255]) * k).round().astype(np.uint8)
+        if one.get('measured'):
+            m = np.load(MEASURED / f"{one['measured']}.npz")
+            if 'crest' in m:
+                part.pos = crest(part.pos, part.uv * [wide, 1], eyes, m)
+        if {'knots', 'tails'} & set(one.get('locks', {})):
+            part, open_ = untied(part, eyes)
         if one.get('round'):
             part = rounded(part, eyes, one['round'])
         if one.get('grin'):
@@ -762,22 +879,53 @@ def main(library, folder, names):
             bump_[:, :HEAD // 2][on[::2, ::2]] = (128, 128, 255)
             bitten = (len(part.pos) - len(bitten), bitten)
         more = None
+        if wide != 1 and 'flow' in one.get('locks', {}):
+            # The loose hair of the library goes, for locks of their own.
+            part.uv, part.tri = part.uv * [wide, 1], part.tri[part.fade[part.tri].max(1) != LOOSE]
+            picture_, bump_, wide = picture_[:, :HEAD], bump_[:, :HEAD // 2], 1.0
         if one.get('locks') and wide == 1:
             # Locks of their own, with their pictures next to that of the head.
             wide = 1.5
-            tone = [screen(np.array(c) * np.array(info['hair_'])) for c in one['locks'].get('tones', (0.6, 3.2))]
-            picture_ = np.concatenate([picture_, locks.sheet(*tone, curl=one['locks'].get('curl', 0.0))], 1)
+            how = one['locks']
+            if 'flow' in how:
+                picture_ = np.concatenate([picture_, locks.fine_sheet(how['colour'], *how.get('tones', (1, 1)), curl=how.get('curl', 0), wave=how.get('wave', 70), tip=how.get('tip', 0.9))], 1)
+            else:
+                tone = [screen(np.array(c) * np.array(info['hair_'])) for c in how.get('tones', (0.6, 3.2))]
+                picture_ = np.concatenate([picture_, locks.sheet(*tone, curl=how.get('curl', 0.0))], 1)
             bump_ = np.concatenate([bump_, np.full((HEAD // 2, pictures.LOOSE // 2, 3), (128, 128, 255), np.uint8)], 1)
             info['wide'] = wide
             part.uv = part.uv / [wide, 1]
             skin_ = part.tri[part.fade[part.tri].max(1) <= 200]
-            pos, uv, tri, more = locks.grow(locks.Scalp(part.pos, skin_, eyes + [0, 0.15, -0.75], one['locks'].get('crown', (0, 0.9, -0.42))), one['locks']['tufts'])
+            if 'flow' in how:
+                bare_ = Part(part.stuff, part.pos, part.uv * [wide, 1], part.w, skin_)
+                surface = bake.paint(bare_, (512, 512), part.pos, over=1)
+                grown = [locks.flow(surface, m['comb'], m['thick'], f, seed=11 + i, tint=m['tint'] if 'tint' in m.files and np.ndim(how['colour']) > 1 else None) for i, f in enumerate(how['flow'])]
+                grown += [locks.knot(eyes + np.array(k['at']), k, seed=5 + i) for i, k in enumerate(how.get('knots', []))]
+                if 'knots' in how or 'tails' in how:
+                    grown += [lid(loop, eyes, ((36 / HEAD - 1) / 0.5, 12 / HEAD)) for loop in open_]
+                    picture_[:24, 24:48] = (*screen(np.exp(np.atleast_2d(how['colour'])[0]) * 0.8).round().astype(np.uint8), 255)
+                if how.get('hoops'):
+                    # Their colour is in a corner of the picture where nothing else is.
+                    grown.append(locks.hoops(surface, how['hoops'], ((12 / HEAD - 1) / 0.5, 12 / HEAD)))
+                    picture_[:24, :24] = (*[int(how['hoops'].get('colour', '#d9a648')[i:i + 2], 16) for i in (1, 3, 5)], 255)
+                grown += [locks.tail(eyes + np.array(k['at']), k) for k in how.get('tails', [])]
+                pos, uv, tri, more = [], [], [], []
+                for a, b, c, d in grown:
+                    tri.append(c + sum(map(len, pos)))
+                    pos.append(a), uv.append(b), more.append(d)
+                pos, uv, tri, more = [np.concatenate(v) for v in (pos, uv, tri, more)]
+            else:
+                pos, uv, tri, more = locks.grow(locks.Scalp(part.pos, skin_, eyes + [0, 0.15, -0.75], one['locks'].get('crown', (0, 0.9, -0.42))), one['locks']['tufts'])
             w = np.zeros((len(pos), part.w.shape[1]))
             w[:, BONES.index('head')] = 1
             hair = Part('head', pos, (uv * [0.5, 1] + [1, 0]) / [wide, 1], w, tri, np.full(len(pos), float(LOOSE)))
             bare, part = part, bake.join(part, hair)
             part.moods = np.concatenate([bare.moods, np.zeros((len(pos), bare.moods.shape[1]))])
         pictures.save(picture_, OUT / f'{key}.webp', OUT / f'{key}-hair.webp', 74, 70)
+        if 'flow' in one.get('locks', {}):
+            # Every hair of its own is in the colours; where there is hair may be a bit softer, and that is half of the file.
+            soft = Image.fromarray(ndimage.gaussian_filter(picture_[..., 3].astype(np.float32), 1.2).round().astype(np.uint8)).convert('RGB')
+            soft.save(OUT / f'{key}-hair.webp', quality=45, method=6)
         for quality in (64, 56, 48, 40):
             Image.fromarray(bump_).save(OUT / f'{key}-folds.webp', quality=quality, method=6)
             if (OUT / f'{key}-folds.webp').stat().st_size < 84_000:
