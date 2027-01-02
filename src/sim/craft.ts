@@ -225,9 +225,11 @@ export const Rules = {
   Lofts: 97,
   /** Between the legs with the face to the net is only for a ball that comes straight at their legs: nobody runs or steps aside to get over one any more. See `FRONT.astride` in `contact.ts`. */
   Astride: 98,
+  /** And a block that they could already make comes back as often as it did: only the ones of `LAST_BLOCK` need the time of `KEPT.calmly` in `weak.ts`. */
+  Sturdy: 99,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Astride;
+export const NOW: Rules = Rules.Sturdy;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

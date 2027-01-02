@@ -109,8 +109,8 @@ export function lungeSteps(l: Lunge, at: P3, u: number, s: number, yaw: number, 
   const [f, b] = [goes(STEPS.goes, STEPS.lands), goes(STEPS.plants - 0.2, STEPS.plants)];
   return [
     // On the toes, and more so the longer they hang on it.
-    { ...back, yaw: yaw + 0.35 * (turned - yaw), up: b.k < 0 ? 0 : 0.05 * s * Math.sin(Math.PI * b.k), lift: 0.75 * smooth((u - STEPS.plants) / 0.25) * (1 - smooth((u / later - 0.4) / 0.2)), ...b, land: back },
+    { ...back, yaw: yaw + 0.35 * (turned - yaw), up: b.k < 0 ? 0 : 0.05 * s * Math.sin(Math.PI * b.k), lift: 0.75 * smooth((u - STEPS.plants) / 0.25) * (1 - smooth((u / later - 0.4) / 0.2)), ...b, down: () => back },
     // The heel comes down first.
-    { ...front, yaw: turned, up: f.k < 0 ? 0 : 0.09 * s * Math.sin(Math.PI * f.k), lift: f.k < 0 ? 0 : -0.25 * smooth((f.k - 0.5) / 0.4), ...f, land: front },
+    { ...front, yaw: turned, up: f.k < 0 ? 0 : 0.09 * s * Math.sin(Math.PI * f.k), lift: f.k < 0 ? 0 : -0.25 * smooth((f.k - 0.5) / 0.4), ...f, down: () => front },
   ];
 }

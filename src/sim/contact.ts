@@ -427,6 +427,8 @@ export class Contact {
   braced = false;
   /** There is only a racket in front of it, see `BRACE`: a block and nothing else. Always false for points from before `Rules.Blunt`. */
   stops = false;
+  /** And without `LAST_BLOCK` there would not even be that. */
+  scarce = false;
   /** See `Flight.guarded`. */
   guarded = false;
   /** Topspin that a boast already has for whoever kicks it back, in rad/s: see `LENT` in `shots.ts`. Nothing for any other ball. */
@@ -531,6 +533,7 @@ export class Contact {
     this.angles = o.angles;
     this.braced = o.braced;
     this.stops = o.stops;
+    this.scarce = o.scarce;
     this.guarded = o.guarded;
     this.lent = o.lent;
     this.trouble = o.trouble;
@@ -705,6 +708,8 @@ const stopScore = new Float64Array(KINDS);
 const stopSlack = new Float64Array(KINDS);
 /** How much of their last long step they need for that. */
 const stopLunge = new Float64Array(KINDS);
+/** Whether `BRACE` gives them one. */
+let braces = false;
 const lured: Body = { x: 0, y: 0, vx: 0, vy: 0, delay: 0, tx: 0, ty: 0, since: 0 };
 const waker: Body = { ...lured };
 const seer: Body = { ...lured };
@@ -737,6 +742,7 @@ export function findContacts(
   let comfiest = 0;
   farScore.fill(0);
   stopScore.fill(0);
+  braces = false;
   const lunges = legs.lunge > 0;
   thrown.score = 0;
   const dives = legs.dive > 0 && legs.dives > f.dare && fromStage === 0 && !body.out;
@@ -900,6 +906,7 @@ export function findContacts(
       // The legs are in time and the stroke is not: at the back they still get a racket in front of it.
       if (f.braced && late > 0 && slack + late > 0 && depth > BRACE.from && z < BRACE.high && (stage === 0 ? z > BRACE.low : f.kick && stage === 1 && z > BRACE.turf.low && slack + late > BRACE.turf.spare)) {
         const score = BRACE.worth * heightScore(Kind.Volley, z, f.arm);
+        if (score > 0) braces = true;
         if (score > stopScore[Kind.Volley]!) {
           stopScore[Kind.Volley] = score;
           stopIndex[Kind.Volley] = i;
@@ -1028,6 +1035,7 @@ export function findContacts(
     c.angles = f.angles;
     c.braced = f.braced;
     c.stops = f.blunt && stopScore[k]! > 0;
+    c.scarce = c.stops && !braces;
     c.guarded = f.guarded;
     c.t = f.t[i]!;
     c.x = f.x[i]!;

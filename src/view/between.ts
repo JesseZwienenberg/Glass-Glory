@@ -1,6 +1,6 @@
 /**
  * What the four on court do between two points: after the high five they walk to where they start the next one, and one of them fetches the ball
- * on the way (`bring.ts`). When the pairs change ends first, they walk off the court to the bench beside the net instead, and come back from there at the other end.
+ * on the way (`bring.ts`). When the pairs change ends first, they walk off the court to their seats instead, and come back from there at the other end.
  * A walk is worked out once, step by step, so that nobody walks through somebody else. Only looks: the engine starts every point
  * with everybody in place.
  */
@@ -232,7 +232,7 @@ function stride(p: Step & { at: number }, t: number, w: Way, mate: Step): void {
   const k = by > most ? most / by : 1;
   p.vx += (vx - p.vx) * k;
   p.vz += (vz - p.vz) * k;
-  // Whoever still runs to the side when it is over stops in time for the fence, and so does somebody at the bench who steps around their partner.
+  // Whoever still runs to the side when it is over stops in time for the fence, and so does somebody outside who steps around their partner.
   const beside = Math.abs(p.x);
   const inside = beside < HALF_WIDTH;
   if (Math.abs(to.x) < HALF_WIDTH === inside && Math.abs(p.z) > OPENING && p.vx * p.x > 0 === inside) {
@@ -286,26 +286,27 @@ function gaveUp(film: Film, seat: number): number | null {
   return t + mix(...TAPPED, chanceOf('tap', Math.round(t * 1000), seat));
 }
 
-/** The way out: through the opening beside the net, on the side where the benches are, and to a place in front of the bench. */
+/** The way out: through the opening beside the net, on the side where they have their seats, and to a place in front of those. */
 const EXIT = { x: 5.4, z: 0.6 } as const;
 /** And where somebody is well inside again. */
 const INSIDE = { x: 3.6, z: 1.4 } as const;
 /** From there or from beside the net the shortest curve through the opening goes along the net, and the racket through it. So then they walk to this place in front of the opening first. This near to the net is too near for that. */
 const LANE = { x: 3.9, z: 1.15, near: 0.85, pace: 1.5 } as const;
-/** The way to the `bench` for whoever is on the court. */
-function toBench(at: P2 & Partial<Step>, bench: P2, end: number): P2[] {
-  const side = Math.sign(bench.x);
-  const way = pastPost(at, bench, end, true);
+/** The way to a place in front of their `seats` for whoever is on the court. */
+function toSeats(at: P2 & Partial<Step>, seats: P2, end: number): P2[] {
+  const side = Math.sign(seats.x);
+  const way = pastPost(at, seats, end, true);
   const lane = { x: side * LANE.x, z: end * LANE.z };
   const along = way.some((p) => p.x * side < LANE.x && Math.abs(p.z) < LANE.near) && at.x * side < LANE.x - 0.3;
-  return along ? [lane, ...pastPost({ ...lane, vx: side * LANE.pace, vz: 0 }, bench, end, true)] : way;
+  return along ? [lane, ...pastPost({ ...lane, vx: side * LANE.pace, vz: 0 }, seats, end, true)] : way;
 }
 /** Between these the fence is beside them, and this far from the net there is an opening in it. */
 const FENCE = [HALF_WIDTH - 0.35, HALF_WIDTH + 0.35] as const;
 const OPENING = 0.9;
-const BENCH = [{ x: 6.25, z: 7.5 }, { x: 6.25, z: 8.7 }] as const;
-/** Which side that is, for whoever looks from behind us: the benches stay where they are when the pairs change ends. */
-export const outOf = ({ swapped }: Pick<Film, 'swapped'>): 1 | -1 => (swapped ? -1 : 1);
+/** In front of the seats in the arenas, on either side of the umpire. Nobody sees them get there: the picture is dark by then. */
+const SEATS = [{ x: 10.4, z: 3 }, { x: 10.4, z: 4.2 }] as const;
+/** Which side that is, for whoever looks from behind us: the seats stay where they are when the pairs change ends. */
+export const outOf = ({ swapped }: Pick<Film, 'swapped'>): 1 | -1 => (swapped ? 1 : -1);
 const onSide = (seat: number, side: 1 | -1, p: P2): P2 => ({ x: p.x * side, z: -p.z * looks(seat) });
 
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -315,7 +316,7 @@ export interface Pause { walk: Walk; bring: Bring | null }
 interface Known { pause: Pause; then: Path['then']; lies: ReturnType<typeof liesAt> }
 const known = new WeakMap<Next, Known>();
 
-/** The walk after a point that is over, to the places of the next one or to the bench. Null when nothing comes after it. */
+/** The walk after a point that is over, to the places of the next one or to their seats. Null when nothing comes after it. */
 export const walkAfter = (film: Film): Walk | null => pauseAfter(film)?.walk ?? null;
 
 /** That walk, and who fetches the ball. */
@@ -358,7 +359,7 @@ function planned(film: Film, late: number): Pause {
     return { ...is, vx: vx * k, vz: -vy * k, out };
   };
   const errand = errandOf(film, (seat) => ({ ...startOf(seat, ready(seat)), at: ready(seat), yaw: baseYaw(seat) + (wins(seat) ? five.pair[seat % 2]!.turn : 0) }), (metres) => walks(metres) + late);
-  // Whoever stands nearest to the way out goes first, and to the end of the bench. But not whoever fetches the ball.
+  // Whoever stands nearest to the way out goes first, and to the seat further on. But not whoever fetches the ball.
   const nearest = [0, 2].map((a) => {
     const x = (seat: number): number => (seat === errand?.seat ? -9 : place(film, seat, over.at + 0.6, spot).x * side);
     return x(a) > x(a + 1) ? a : a + 1;
@@ -372,7 +373,7 @@ function planned(film: Film, late: number): Pause {
     const [dx, dz] = [mate.x - is.x, mate.z - is.z];
     return { ahead: dx * ux + dz * uz, right: dz * ux - dx * uz, round: { x: mate.x - uz * PASSES, z: mate.z + ux * PASSES } };
   };
-  /** Who sets off first: on the way to the bench the nearest, and otherwise whoever goes away from their partner, because the other one would walk right through them. */
+  /** Who sets off first: on the way to the seats the nearest, and otherwise whoever goes away from their partner, because the other one would walk right through them. */
   const leads = (seat: number): boolean => (next.change ? nearest.includes(seat) : seen(seat).ahead < seen(seat ^ 1).ahead || (seen(seat).ahead === seen(seat ^ 1).ahead && seat % 2 === 0));
   /** After a high five both can have to go past the other one. Then they go around each other. */
   const rounds = (seat: number): P2[] => {
@@ -385,17 +386,17 @@ function planned(film: Film, late: number): Pause {
     const from = ready(seat) + (fetches && wins(seat) ? -0.15 : fetches || leads(seat) || gave[seat] !== null ? 0 : 0.25);
     const { out, ...start } = startOf(seat, from);
     const to = next.places[seat]!;
-    const bench = onSide(seat, side, BENCH[first ? 1 : 0]!);
-    // Whoever is still outside comes back in through the gate, except when the bench is on that side.
+    const seats = onSide(seat, side, SEATS[first ? 1 : 0]!);
+    // Whoever is still outside comes back in through the gate, except when the seats are on that side.
     const beside = out && next.change && start.x * side > 0 && !fetches;
     const end = facing(teamOf(seat));
     const comes = out && !beside;
-    const on = (at: Step | P2): P2[] => (!next.change ? [{ x: to.x, z: -to.y }] : beside ? [bench] : toBench(at, bench, end));
+    const on = (at: Step | P2): P2[] => (!next.change ? [{ x: to.x, z: -to.y }] : beside ? [seats] : toSeats(at, seats, end));
     const door = onSide(seat, side, EXIT);
     const pace = (at: P2, on: readonly P2[]): number => (next.change ? clamp((beside ? wayOf(at, on) : wayOf(at, [door])) / OUT, ...PACE) : paceFor(wayOf(at, on)));
     if (fetches) return fetching(errand!, start, from, comes ? pastPost(start, errand!.stand, end, false).slice(0, -1) : rounds(seat), on(errand!.stand), next.change ? pace : homeFor(1));
     if (!comes) return { start, from, via: [...rounds(seat), ...on(start)], pace: pace(start, on(start)) };
-    // Whoever is on the wrong side for the bench first comes all the way in.
+    // Whoever is on the wrong side for the seats first comes all the way in.
     const inside = next.change ? { x: Math.sign(start.x) * INSIDE.x, z: end * INSIDE.z } : { x: to.x, z: -to.y };
     const mate = next.places[seat ^ 1]!;
     const via = [...pastPost(start, inside, end, false), ...(next.change ? on(inside) : [])];
@@ -452,7 +453,7 @@ const IN_VIEW = 2.3;
 
 /**
  * The walk to the places where a point starts. `now` is where everybody is, or null when we come back to them later: then they are on
- * the last part of the way from the bench. `was` is what was happening to the ball, with the moment that is now at 0.
+ * the last part of the way from their seats. `was` is what was happening to the ball, with the moment that is now at 0.
  */
 export function pauseTo(places: readonly P2[], now: readonly Step[] | null, film: Pick<Film, 'swapped'>, hurry = 1, was: Bring | null = null): Pause {
   const side = outOf(film);

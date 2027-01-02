@@ -10,7 +10,8 @@ import { makePlayer, mindOf } from '../src/sim/players.ts';
 import { decide } from '../src/sim/policy.ts';
 import { Rally, newChoice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
-import { legalShots } from '../src/sim/shots.ts';
+import { legalShots, newStroke, type Stroke } from '../src/sim/shots.ts';
+import { KEPT, keptOf } from '../src/sim/weak.ts';
 
 const context = (rating: number, seed: number, rules: Rules = NOW): PointContext => {
   const p = (k: number) => makePlayer({ id: `bl${seed}-${k}`, rating });
@@ -21,10 +22,10 @@ const context = (rating: number, seed: number, rules: Rules = NOW): PointContext
 /** A kick smash from close to the net that comes up at their feet and climbs the glass. */
 const kick: Launch = { x: 1.2, y: 4.5, z: 2.5, vx: -6, vy: -31, vz: -1.5, wx: 300, wy: -60, wz: 0 };
 /** What player 0, who stands at the back, can do with it when somebody is at the net, and when nobody is. */
-function faced(alone: boolean, at: Partial<Body> = {}): Contact {
+function faced(alone: boolean, at: Partial<Body> = {}, ball = kick): Contact {
   const ctx = context(0, 1);
   const { legs, player } = ctx.seats[0]!;
-  const f = simulate(new Flight(), ctx.physics, 1, kick, new Rng(1));
+  const f = simulate(new Flight(), ctx.physics, 1, ball, new Rng(1));
   expect(f.smashed).toBe(true);
   f.alone = alone;
   const out = Array.from({ length: KINDS + 1 }, () => new Contact());
@@ -49,6 +50,24 @@ describe('a smash at a pair at the back', () => {
     }
     expect(more).toBeGreaterThan(2);
     expect(stretched).toBeGreaterThan(0);
+  });
+
+  test('comes back as often as ever from a block that they could already make', () => {
+    const stroke = (c: Contact): Stroke => ({ ...newStroke(), spec: legalShots(c, false)[0]! });
+    let [old, scarce] = [0, 0];
+    const flat: Launch = { ...kick, vz: 0, wx: 0, wy: 0 };
+    for (const ball of [kick, flat]) for (let x = -4; x <= 4; x += 0.1) {
+      const c = faced(true, { x, tx: x }, ball);
+      if (!c.stops) continue;
+      expect(c.scarce).toBe(!faced(false, { x, tx: x }, ball).ok);
+      const [then, now] = [Rules.Braves, NOW].map((rules) => keptOf(c, stroke(c), 2, 0, rules));
+      if (!c.scarce) old++;
+      else if (c.slack < KEPT.calmly) scarce++;
+      if (c.scarce && c.slack < KEPT.calmly) expect(now).toBeLessThan(then!);
+      else expect(now).toBe(then);
+    }
+    expect(old).toBeGreaterThan(2);
+    expect(scarce).toBeGreaterThan(2);
   });
 
   /** Plays points and looks at every smash that stayed in, at a pair of which nobody is within 5.5 metres of the net or on the way there. */
