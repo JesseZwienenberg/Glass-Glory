@@ -972,6 +972,7 @@ One line each: what was chosen, and why.
 - **"Play" goes under the right thumb there, and how to hit it under the left**: that is how a phone is held on its side. The court gives up a little on either side for it, so no finger is ever over the players.
 - **The bench asks its question across the court on such a phone**: nobody plays between the sets, and all four answers have to be in sight within ten seconds.
 - **With a lesson above them the shots only show their names there**: there is no height for both, and what a shot is for comes as soon as it is tapped.
+- **With a keyboard on such a phone the search shows only the field, the faces where they fit, and "Choose"**: half of the height is left, the button says the name already, and the player stands beside it.
 - **Turning the phone never counts as a swipe**: fingers that were on the screen are forgotten, and a target that was being dragged goes back, because a finger that holds the phone moves along.
 
 ## The short replays from beside the court (1 January)
@@ -1060,6 +1061,8 @@ One line each: what was chosen, and why.
 - **When nobody goes after a ball that left the court, the other pair stops too.** They ran on inside along the fence until it was down, and then the winners would have been glad while somebody still seemed to chase it.
 - **The tap goes into the net and not on top of it, once, and then they walk back** (Jesse, 1 January: "players should just tap in the net with a racket and not on it, and do it just once and then walk back to their starting position"). It was two pats on the tape, and then they stood there for a second and a half. Only whoever taps leaves early: their partner still looks after the ball, as before.
 - **They walk away in the same movement as the tap** (Jesse, 1 January: "After they tap it, they should also just immediately walk back"): the third to half a second that they waited before was meant as a look after the ball, but they have given up on that one.
+- **Nobody taps the net who only stops for a moment to turn around and run on**: they have to stand there for all of the half second before it (`GIVES_IN.stands`), and not only at the start of it.
+- **Nobody swings a racket through the air with the net or a wall within 1.4 m** (`SWISHES` in `motion.ts`): playing the lost stroke again is a nice habit, but after a tap they stand right at the net, and the racket went through it. They do something else there.
 - **The net gives when a racket is tapped into it**, as much as for a slow ball: from behind the court that shows better than the racket, which their own body hides.
 - **In a match that only is watched a special moment comes by once more by itself, once** (Jesse, 1 January: "in simulated matches, I want to see short replays"): in a match of your own it goes on until you press a button, but here nobody is playing and the match has to go on by itself. Whoever wants to look longer taps "Replay" or turns the camera.
 - **A shot without looking gets a replay too, in every match** (Jesse: "or any cool flair things"): together with the others that is still no more than a handful, because tricks are kept rare.
