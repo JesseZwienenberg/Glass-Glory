@@ -16,7 +16,7 @@ import { TUMBLE_LASTS, tumbleSteps, tumbling } from './tumble.ts';
 import { goesDown, LANDED, landSteps, legOut, staysFor, wayDown } from './landing.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SORRY, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, meets, springs, stanceFor, tapAt, tapOn, tapSwing, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, CAUGHT, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SORRY, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, leapsWith, meets, springs, stanceFor, tapAt, tapOn, tapSwing, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt, sorryAt } from './five.ts';
 import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { TAPPED, giveAt } from './netting.ts';
@@ -978,7 +978,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const much = muchOf(when, since, s.calmly);
       return mixKey(from, waiting(key, when), much, much, p.sidesOf(`take ${name}`));
     };
-    const all = taps !== null ? { ...fun, after: tapOn(contact, taps) } : jumps ? jumpsOn(contact, fun) : fun;
+    const leaps = CAUGHT.has(s.kind) && !lunge ? lift - toes : 0;
+    const all = taps !== null ? { ...fun, after: tapOn(contact, taps) } : jumps ? jumpsOn(contact, fun) : leaps > 0 ? leapsWith(fun, leaps / hs) : fun;
     const at = (when: number): Key => {
       const key = during(all, contact, from, when, HALTING);
       return pro ? mixKey(key, during(pro, contact, from, when, FLOWING), skill) : key;
@@ -2133,13 +2134,13 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   };
   const [meant, points] = [wanted.clone(), j.dir.clone()];
   wields();
-  /** How many metres three places on the racket are from the glass at the back, that or the fence at their side, and the net, for whoever is on the court. */
+  /** How many metres three places on the racket are from the glass at the back, that or the fence at their side, and the net, for whoever is on the court. In the gate there is nothing at their side. */
   const besides = (): number[] => [0, 1, TIP].flatMap((far) => {
     const q = tmp.a.copy(j.fist).addScaledVector(j.dir, D.sweet * far);
     const [x, z] = toWorld(q.x, q.z);
     const end = Math.sign(a.z);
     const over = Math.max(0, q.y - netHeight(x + a.x));
-    return [HALF_LENGTH - end * (z + a.z), Math.abs(z + a.z) > GATE ? HALF_WIDTH - Math.sign(a.x) * (x + a.x) : DETOUR_ROOM, end * (z + a.z) + over];
+    return [HALF_LENGTH - end * (z + a.z), Math.abs(z + a.z) > GATE ? HALF_WIDTH - Math.sign(a.x) * (x + a.x) : Infinity, end * (z + a.z) + over];
   });
   if (!tells) {
     // Now that it is known where arm, racket and legs are: off those legs. Between or behind them it has to go for some tricks, and in front of them is the net for whoever taps that.
@@ -2148,15 +2149,17 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     steady(p.holds[2]!, face, j.dir, most, true);
     const off = p.detour.step({ at: j.fist, dir: j.dir, face }, standing, V(0, 0, 1).applyMatrix4(rot.pelvis).setY(0).normalize(), { size: D.s, girth: f.look.girth, skirt: f.look.skirt === true }, free, p.dt, V());
     if (off.lengthSq() > 1e-8) {
-      const walls = Math.abs(a.x) < HALF_WIDTH ? besides() : [];
       // But not into the glass, the fence or the net, for whoever picks up a ball right beside one of those. The wrist turns the racket too, so that shows only afterwards.
+      // Bit by bit less of that for whoever walks out, and for a racket that comes out of the gate: it can be past the fence already.
+      const on = smooth((HALF_WIDTH - Math.abs(a.x)) / 0.3);
+      const walls = on > 0 ? besides() : [];
       for (let n = 0; n < 3 && off.lengthSq() > 1e-8; n++) {
         j.handR.add(off);
         wanted.copy(meant);
         j.dir.copy(points);
         wields();
         const now = walls.length ? besides() : [];
-        const [back, side, net] = [0, 1, 2].map((k) => now.reduce((most, room, i) => (i % 3 === k ? Math.max(most, Math.min(DETOUR_ROOM, walls[i]!) - room) : most), 0)) as N3;
+        const [back, side, net] = [0, 1, 2].map((k) => now.reduce((most, room, i) => (i % 3 === k && walls[i]! < Infinity ? Math.max(most, (Math.min(DETOUR_ROOM, walls[i]!) - room) * on) : most), 0)) as N3;
         const [x, z] = toLocal(-Math.sign(a.x) * side, Math.sign(a.z) * (net - back));
         off.set(x, 0, z);
       }

@@ -130,3 +130,35 @@ describe('a skirt', () => {
     }
   });
 });
+
+describe('a ball that flies back over the net', () => {
+  test('whoever jumps for it has the arm up before the hit and after it, and doesn\'t poke', () => {
+    const troupe = new Troupe();
+    troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave() {} }));
+    troupe.loose = false;
+    let seen = 0;
+    for (let seed = 5; seed < 60 && seen < 4; seed += 17) {
+      const s = new Session(newSave(setupFor(seed, 0), 0));
+      for (let n = 0; n < 30 && !s.over && seen < 4; n++) {
+        s.begin();
+        while (stepOn(s));
+        const film = s.film!;
+        const hit = film.strokes.find((q) => ['tapout', 'touch'].includes(q.shot) && q.contact.z > 2.9);
+        if (hit) {
+          seen++;
+          let was: number | null = null;
+          for (let t = 0; t < hit.at + 0.2; t += 1 / 60) {
+            const [, x, y, z] = ballAt(film, t);
+            troupe.update(film, t, 1 / 60, { x, y: z, z: -y });
+            const hand = V().setFromMatrixPosition(troupe.actors[hit.hitter]!.figure.bones[B.racket]!.matrixWorld).y;
+            // It was 15 metres per second, for a racket that only has to be in the way.
+            if (was !== null && Math.abs(t - hit.at) < 0.15) expect(Math.abs(hand - was) * 60, `${hit.shot}, point ${n} of ${seed}, ${(t - hit.at).toFixed(2)} s`).toBeLessThan(hit.shot === 'touch' ? 7 : 11);
+            was = hand;
+          }
+        }
+        s.finish();
+      }
+    }
+    expect(seen).toBeGreaterThan(2);
+  }, 120_000);
+});

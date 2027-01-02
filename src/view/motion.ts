@@ -363,6 +363,14 @@ export const TAP_LASTS = 1;
 /** Seconds after it from which on they turn away: the racket is in the net for that long. */
 const TAP_HOLDS = 0.1;
 
+/** What somebody does with a ball that flies back over the net. They often jump for it, half a metre and more. */
+export const CAUGHT: ReadonlySet<SwingKind> = new Set<SwingKind>(['tapout', 'fhtap', 'touch', 'hook', 'bhhook']);
+/** The same swing in a jump of so many metres: at every moment the hand is as much higher as the body is. Or it would stay where it is for somebody on the floor, and go up a metre in the last 0.07 s. */
+export const leapsWith = (swing: Swinging, high: number): Swinging => {
+  const up = (k: Key): Key => ({ ...k, r: [k.r[0], k.r[1] + Math.max(0, high - 4.9 * k.u ** 2), k.r[2]] });
+  return { ...swing, prep: swing.prep.map(up), after: swing.after.map(up) };
+};
+
 /** Seconds from the top at which an arm goes up in a jump for a ball that they don't get. The arm is up before they are at the top, and still up there when they come down again. It is made of the block of a high ball. */
 export const JUMPS_UP = -0.28;
 export const jumpsOn = (contact: Key, { prep, after, hit }: Swinging): Swinging => {

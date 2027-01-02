@@ -1354,6 +1354,8 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **At the hit itself nothing changes**: there the racket has to be on the ball, and a knee already makes room for it.
 - **A skirt may only stand off as far as the thigh on that side is up**: real cloth does fly up in a dive, but it looked like a mistake, and nobody wants to look under it.
 - Around a leg, but not into the net or the glass: next to those the racket stays as far away as it was, even if that leaves it closer to the leg. A racket in the net is easier to see than one that touches a shin. In 197 pickups right beside the net or a wall three more were deep in it with the detour, and now none.
+- In a jump at the net the arm goes up with the body, for tap outs as well as for touches: the fresh test found the touch (3 in 100 points), but every tap out in a jump had the same poke.
+- One deep lunge in 120 points still shows the front thigh up to the waist. Left: that thigh is bent up against the belly, where a real short skirt slides up too, and rules that hold the cloth there made it stand up in a squat before.
 
 ## A last-ditch block instead of a run that is too late (1 January)
 
