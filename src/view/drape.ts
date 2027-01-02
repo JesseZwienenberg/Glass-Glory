@@ -160,10 +160,16 @@ export function loosen(pos: ArrayLike<number>, bone: ArrayLike<number>, weight: 
         tops.push(high);
         tips.push(low);
       }
-      // A bob or a head full of curls is wider than that.
-      const wide = Array.from({ length: to - from }, (_, i) => from + i).some((i) => fade(i) === LOOSE && out(i) > 1.4 && Math.abs(pos[3 * i]!) > 0.1 * k);
       const mean = (all: readonly number[]): THREE.Vector3 => all.reduce((sum, i) => sum.add(place(i)), V()).divideScalar(Math.max(1, all.length));
       const [tied, end] = [mean(tops), mean(tips)];
+      // A strand that hangs beside the face is no part of it, and stays where it is.
+      const beside = new Set<number>();
+      for (const all of strips.values()) {
+        const at_ = mean(all);
+        if (Math.abs(at_.x) > 0.045 * k && at_.z > tied.z + 0.025 * k && at_.y < tied.y && all.every((i) => Math.abs(pos[3 * i]!) > 0.03 * k)) for (const i of all) beside.add(i);
+      }
+      // A bob or a head full of curls is wider than that.
+      const wide = Array.from({ length: to - from }, (_, i) => from + i).some((i) => fade(i) === LOOSE && !(tops.length && beside.has(i)) && out(i) > 1.4 && Math.abs(pos[3 * i]!) > 0.1 * k);
       // What is tied in the neck lies on the back, and does not swing.
       if (tops.length && !wide && tied.y > middle.y - 0.05 * k) {
         const way = end.clone().sub(tied);
@@ -173,7 +179,7 @@ export function loosen(pos: ArrayLike<number>, bone: ArrayLike<number>, weight: 
         let back = -Infinity;
         for (let i = from; i < to; i++) {
           const o = out(i);
-          if (o < 1.05) continue;
+          if (o < 1.05 || beside.has(i)) continue;
           const w = clamp(place(i).sub(tied).dot(way) / long, 0, 1) * smooth((o - 1.05) / 0.2);
           put(i, HAIR, w * w, 2 * w * (1 - w));
           if (w > 0.4 && w < 0.6) mid.push(i);

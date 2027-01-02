@@ -81,6 +81,32 @@ describe('a run in one piece', () => {
   });
 });
 
+test('whoever runs to a ball behind them and has no time left turns to where they hit it, and not past that and back', () => {
+  const troupe = new Troupe();
+  troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, false, false, false], () => ({ group: new THREE.Group(), leave: () => {} }));
+  const { puppet, cue } = troupe.actors[0]!;
+  const [hit, yaw, dt] = [2, 1.4, 1 / 60];
+  /** They run to the gate with their back to the ball, which comes around behind them until they hit it. */
+  const goes = { vx: 2.8, vz: -4.9 };
+  const turns: number[] = [];
+  for (let t = 0; t < hit; t += dt) {
+    const u = hit - t;
+    const around = (at: number): number => 1.5 + 2.3 * Math.min(1, (hit - at) / 0.5);
+    const from = { x: 3 + goes.vx * t, z: 8 + goes.vz * t };
+    const way = Math.PI + around(t);
+    Object.assign(cue, {
+      t, ...from, ...goes, splits: [], mood: 0, endAt: Infinity, keen: true, grab: null, does: null, strolls: false, small: 0, runs: 1, carry: 0, relaxed: false, skill: 1, fatigue: 0, idle: false, front: undefined,
+      path: undefined, five: null, out: false, ball: { x: from.x + 5 * u * Math.sin(way), y: 1, z: from.z + 5 * u * Math.cos(way) },
+      comes: { t: hit, from: 0, high: false, waits: 'bh', y: 1, wall: 1, around }, swings: [{ t: hit, kind: 'bh', take: 0, since: 2, from: hit - 0.62, yaw, at: { x: 0, y: 1, z: 0 } }],
+    } satisfies Partial<typeof cue>);
+    puppet.advance(cue, dt, dt);
+    turns.push(puppet.turn);
+  }
+  expect(Math.abs(turns.at(-1)! - yaw)).toBeLessThan(0.1);
+  // It was 0.9 further, and back again.
+  expect(Math.max(...turns)).toBeLessThan(yaw + 0.1);
+});
+
 test('nobody stops in the gate, not after a smash, not on the way back in and not when they change ends, and a run for a smash looks like one', () => {
   const troupe = new Troupe();
   troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
