@@ -713,6 +713,8 @@ export class Puppet {
   running = false;
   /** They make the steps of a take. */
   dancing = false;
+  /** How much each foot goes the whole way of the take, and not only to where it comes down: see `SWINGS_OUT` in `pose.ts`. */
+  swingsOut: [number, number] = [0, 0];
   /** From 0 to 1: they are about to serve. */
   serves = 0;
   /** Seconds since the last small step. */
@@ -804,6 +806,7 @@ export class Puppet {
     this.held = 0;
     this.running = false;
     this.dancing = false;
+    this.swingsOut = [0, 0];
     this.rested = 0;
     this.fresh = true;
     this.mien.reset();

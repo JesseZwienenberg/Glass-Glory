@@ -596,8 +596,11 @@ const POINTS = 0.8;
 /** How much higher a shoulder gets when the arm stretches up all the way, in metres. */
 const RISES = 0.16;
 
-/** From how high a foot follows the whole way that it went in a recording, in metres: below that it is a step, and only where it comes down counts. */
-const SWINGS_OUT = { from: 0.14, more: 0.14 } as const;
+/**
+ * From how high a foot follows the whole way that it went in a recording, in metres: below that it is a step, and only where it comes down counts. Only in a stroke: in a run
+ * the legs come up as high. `by` is how much of that can come or go in a second.
+ */
+const SWINGS_OUT = { from: 0.14, more: 0.14, by: 8 } as const;
 /**
  * A split step, as measured in 546 of them on film. In seconds from the hit of the other pair: when it starts, when they are off the floor the highest,
  * when they are lowest after they came down, and when it is over. Then how high the feet get, how much further apart each of them comes down, and how
@@ -780,7 +783,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   /** How much of a professional is in this swing. */
   let trained = 0;
   /** Where the feet are in the take that goes with it, or in the recording between two strokes. */
-  let dance: (Moment & { going: Going; faces: number; lands?: (left: number) => number }) | null = p.flow && flowing > 0.5 ? { ...p.flow.moment, going: p.flow.going, faces: yaw } : null;
+  let dance: (Moment & { going: Going; faces: number; lands?: (left: number) => number; much?: number }) | null = p.flow && flowing > 0.5 ? { ...p.flow.moment, going: p.flow.going, faces: yaw } : null;
   let near = 0;
   let heading = '';
   /** The stroke of a moment ago is still in this one. */
@@ -954,7 +957,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       // Whoever is turned further after a ball that has gone past makes the same steps, turned as far as the body is, and will be when the foot comes down.
       if (skill > DANCES && much > 0.5) {
         const front = baseYaw(p.seat) + (s.yaw ?? 0);
-        dance = { ...momentOf(take, u), going: goingOf(take, u), faces: front + p.after, lands: (left) => front + p.turnedAt(t + left, s.t) };
+        dance = { ...momentOf(take, u), going: goingOf(take, u), faces: front + p.after, lands: (left) => front + p.turnedAt(t + left, s.t), much };
       }
     }
     if (punch > 0 || chop > 0) {
@@ -1774,7 +1777,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     feet.forEach((went, i) => {
       // A leg that swings out high goes the way it went in the recording, and not straight to where it comes down.
       const swings = steps && !reaches && p.dancing && went.k >= 0 ? steps[i]! : null;
-      const out = swings ? smooth((Math.min(went.up, swings.up) / D.s - SWINGS_OUT.from) / SWINGS_OUT.more) : 0;
+      const wants = swings ? smooth((Math.min(went.up, swings.up) / D.s - SWINGS_OUT.from) / SWINGS_OUT.more) * smooth(((dance?.much ?? 0) - 0.5) / 0.3) : 0;
+      const out = p.swingsOut[i] = swings ? p.swingsOut[i]! + clamp(wants - p.swingsOut[i]!, -SWINGS_OUT.by * p.dt, SWINGS_OUT.by * p.dt) : 0;
       const stands = { ...went, x: went.x + around[i]!.x + (swings ? (swings.x - went.x) * out : 0), z: went.z + around[i]!.z + (swings ? (swings.z - went.z) * out : 0), up: Math.max(around[i]!.up, Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched))) };
       // The one on the side of the racket goes up with a ball between the two, and then back to where it stood.
       const by = i ? a.does?.foot : null;
