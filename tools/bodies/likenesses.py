@@ -1,5 +1,5 @@
 """
-The faces of the forty professionals in `src/data/professionals.ts`, in words and numbers. Every head is made from people of the Rocketbox library. Only Galán, Guerrero, Di Nenno, Coello and Lebrón have something of a photo in their skin; the shape of whoever has `measured` was measured on photos.
+The faces of the forty professionals in `src/data/professionals.ts`, in words and numbers. Every head is made from people of the Rocketbox library. Only Galán, Guerrero, Di Nenno and Coello have something of a photo in their skin; the shape of whoever has `measured` was measured on photos.
 
   who      whose head it is, with the hair                       hair     which kind of hair the game should call it
   face     whose face goes under that hair, on the picture       shape    whose faces the shape is made of, and how much of each (without it: `face`)
@@ -8,7 +8,7 @@ The faces of the forty professionals in `src/data/professionals.ts`, in words an
   skin, eyes                                                     colours
   brows    how much thicker, and how much darker                 beard    whose beard, how much of it, and perhaps only from this height down and this far to the side
 
-Somebody who is made from photos has these as well (`made` fills in what most of them have alike). The measures themselves are in measured/. Who took the photos of the skin of those five is in
+Somebody who is made from photos has these as well (`made` fills in what most of them have alike). The measures themselves are in measured/. Who took the photos of the skin of those four is in
 public/LICENSES.txt; the skins of the others are mixed out of the library, until programs that compare faces take them for the player, with the light and the colour of every part of the face as on their photos:
 
   measured   the shape: points all over the head that go to where they belong. For everybody but Galán the head comes from a model of what human heads look like (67 of the library), and only the eyes, the nose and the mouth straight from the photos; comes before `sculpt`
@@ -17,7 +17,8 @@ public/LICENSES.txt; the skins of the others are mixed out of the library, until
   level      how often the forehead above the brows is smoothed, and no skin behind the eyes; then the hair also begins where their own skin says. With 2 (the heads from the model) the lips also touch along one smooth line, and go `shut` past each other
   round      the skull without corners: edges under the hair that are longer than this (decimetres) get a corner in the middle, and then all of it is smoothed
   grin       how much more the smile shows than the library's: the corners of the mouth out, the upper lip up, the lower lip down
-             (decimetres, for whoever is as happy as can be); from the photos on which somebody smiles
+             (decimetres, for whoever is as happy as can be); from the photos on which somebody smiles; a fourth number takes this much (0 to 1)
+             of the point out of the middle of the upper lip
   ears       no hair on the ears (where on the picture, and how large), for a head whose ears have the colour of its hair
   even       long hair below where photos end is as dark as above it, this much (0 to 1)
   corners, slim    the corners of the mouth up or down, and narrower cheeks below the eyes
@@ -26,7 +27,8 @@ public/LICENSES.txt; the skins of the others are mixed out of the library, until
   iris       how much larger or smaller the iris is than usual
   rest       the face when nothing happens, mostly how far the eyelids are open; `joy` is the face when they are happy
   locks      loose locks of hair (locks.py), in one `colour` or in two: `tufts` say how many, where on the head, which way they fall, how long, broad and high.
-             `flow`: locks all over the head that lie the way the hair was combed on the photos (that way is in measured/). `tails`: a ponytail from `at`, with `braid` a plait, and thin ones beside the face.
+             `flow`: locks all over the head that lie the way the hair was combed on the photos (that way is in measured/), or only from a `box` (across, up, to the front, from between the eyes),
+             `turn` degrees further to the side, `tinted` in the second colour. That is how a fringe is made: it hangs in front of the forehead, and there is no hair on the skin under it. `tails`: a ponytail from `at`, with `braid` a plait, and thin ones beside the face.
              `knots`: a bun, or the band of a ponytail. `hoops`: earrings. Whoever has tails or knots loses the ponytail of the library
   keeps      what `KEEPS` in pictures.py is for this face alone
 """
@@ -72,13 +74,13 @@ MEN = {
         'AK_08_CheekSquintRight': 0.37, 'AK_19_EyeSquintLeft': 0.41, 'AK_20_EyeSquintRight': 0.41}, rest={'AK_03_BrowInnerUp': 0, 'SR_34_Mouth_Smile_Left': 0.28,
         'SR_35_Mouth_Smile_Right': 0.28, 'AU_12_LipCornerPuller': 0.05, 'AK_07_CheekSquintLeft': 0.05, 'AK_08_CheekSquintRight': 0.05, 'AK_19_EyeSquintLeft': -0.4,
         'AK_20_EyeSquintRight': -0.4}, iris=1.12, round=0.24, shut=0.034, grin=(0.04, 0.0143, 0.045)),
-    'm-lebron': made('lebron', who='Sports_Male_04', hair='crop', hair_='#1f130f', skin='#c4947d', lashes=0.45, keeps=dict(far=0.9, near=0.85, fine=1, red=0.85), locks=dict(colour=(-4.338,
-        -4.663, -5.098), tones=(2, 1.5), curl=0.3, wave=70, flow=[dict(many=260, long=(0.35, 0.65), wide=(0.13, 0.2), lift=(0.05, 0.14), end=(0.02, 0.1), mess=20, top=1.5, front=1.5,
-        curl=0.35, wave=6, past=0.1)]), joy={'AU_12_LipCornerPuller': 0.59, 'HB_07_MouthSmile': 0.72, 'SR_34_Mouth_Smile_Left': 0.25, 'SR_35_Mouth_Smile_Right': 0.25,
-        'AU_25_LipsPart': 0.26, 'AK_34_MouthLowerDownLeft': 0.11, 'AK_35_MouthLowerDownRight': 0.11, 'AK_07_CheekSquintLeft': 0.37, 'AK_08_CheekSquintRight': 0.37,
-        'AK_19_EyeSquintLeft': 0.28, 'AK_20_EyeSquintRight': 0.28}, rest={'AK_03_BrowInnerUp': 0, 'SR_34_Mouth_Smile_Left': 0.18, 'SR_35_Mouth_Smile_Right': 0.18,
-        'AU_12_LipCornerPuller': 0.05, 'AK_07_CheekSquintLeft': 0.05, 'AK_08_CheekSquintRight': 0.05, 'AK_19_EyeSquintLeft': 0.41, 'AK_20_EyeSquintRight': 0.41}, iris=1.04, round=0.48,
-        corners=0.012, sculpt={}),
+    'm-lebron': made('lebron', who='Sports_Male_04', hair='crop', hair_='#1f130f', skin='#c9947e', lashes=0.45, sculpt=dict(bridge=-0.035, nose=0.025, noseLong=-0.018), keeps=dict(far=0.9,
+        near=0.85, fine=1, red=0.85), locks=dict(colour=(-4.34, -4.665, -5.099), tones=(2, 1.5), curl=0.3, wave=70, flow=[dict(many=260, long=(0.35, 0.65), wide=(0.13, 0.2), lift=(0.05,
+        0.14), end=(0.02, 0.1), mess=20, top=1.5, front=1.5, curl=0.35, wave=6, past=0.1)]), joy={'AU_12_LipCornerPuller': 0.59, 'HB_07_MouthSmile': 0.72, 'SR_34_Mouth_Smile_Left': 0.25,
+        'SR_35_Mouth_Smile_Right': 0.25, 'AU_25_LipsPart': 0.26, 'AK_34_MouthLowerDownLeft': 0.11, 'AK_35_MouthLowerDownRight': 0.11, 'AK_07_CheekSquintLeft': 0.37,
+        'AK_08_CheekSquintRight': 0.37, 'AK_19_EyeSquintLeft': 0.28, 'AK_20_EyeSquintRight': 0.28}, rest={'AK_03_BrowInnerUp': 0, 'SR_34_Mouth_Smile_Left': 0.18,
+        'SR_35_Mouth_Smile_Right': 0.18, 'AU_12_LipCornerPuller': 0.05, 'AK_07_CheekSquintLeft': 0.05, 'AK_08_CheekSquintRight': 0.05, 'AK_19_EyeSquintLeft': 0.41,
+        'AK_20_EyeSquintRight': 0.41}, iris=1.04, round=0.48, corners=0.012, grin=(-0.005, 0.02, 0, 0.8)),
     'm-augsburger': made('augsburger', who='Police_Male_07', hair='curls', hair_='#201613', skin='#ef9a7c', sculpt=dict(skull=(0.95, 0.86, 0.97, 0.05), top=0.2, front=0.12),
         keeps=dict(far=0.9, near=0.85, fine=1, red=0.85), locks=dict(colour=(-3.357, -3.98, -4.195), tones=(2, 1.5), curl=1, wave=70, flow=[dict(many=323, long=(0.25, 0.42), wide=(0.11,
         0.18), lift=(0.08, 0.18), end=(0.05, 0.14), mess=40, top=2.5, front=1.5, curl=1.1, wave=3.5, past=0.05)]), joy={'AU_12_LipCornerPuller': 0.59, 'HB_07_MouthSmile': 0.72,
@@ -87,12 +89,15 @@ MEN = {
         'SR_34_Mouth_Smile_Left': 0.09, 'SR_35_Mouth_Smile_Right': 0.09, 'AU_12_LipCornerPuller': 0.05, 'AK_07_CheekSquintLeft': 0.05, 'AK_08_CheekSquintRight': 0.05,
         'AK_19_EyeSquintLeft': -0.24, 'AK_20_EyeSquintRight': -0.24}, iris=1.054, round=0.24, grin=(0, 0.018, 0.008)),
     'm-stupaczuk': made('stupaczuk', who='Police_Male_07', hair='crop', hair_='#2f2822', skin='#f2a898', lashes=0.45, sculpt=dict(skull=(0.95, 0.86, 0.97, 0.05), top=0.1, front=0.06,
-        mouth=0.11), keeps=dict(far=0.9, near=0.85, fine=1, red=0.85), locks=dict(colour=((-2.559, -3.015, -3.367), (-1.101, -1.516, -2.351)), tones=(2, 1.5), curl=0, wave=70,
-        flow=[dict(many=260, long=(0.35, 0.65), wide=(0.1, 0.17), lift=(0.04, 0.12), end=(0.02, 0.08), mess=14, top=2, front=2.5, past=0.16)]), joy={'AU_12_LipCornerPuller': 0.59,
-        'HB_07_MouthSmile': 0.72, 'SR_34_Mouth_Smile_Left': 0.25, 'SR_35_Mouth_Smile_Right': 0.25, 'AU_25_LipsPart': 0.28, 'AK_34_MouthLowerDownLeft': 0.12,
-        'AK_35_MouthLowerDownRight': 0.12, 'AK_07_CheekSquintLeft': 0.37, 'AK_08_CheekSquintRight': 0.37, 'AK_19_EyeSquintLeft': 0.31, 'AK_20_EyeSquintRight': 0.31},
-        rest={'AK_03_BrowInnerUp': 0, 'SR_34_Mouth_Smile_Left': 0.08, 'SR_35_Mouth_Smile_Right': 0.08, 'AU_12_LipCornerPuller': 0.05, 'AK_07_CheekSquintLeft': 0.05,
-        'AK_08_CheekSquintRight': 0.05, 'AK_19_EyeSquintLeft': -0.21, 'AK_20_EyeSquintRight': -0.21}, iris=1.057, round=0.24, grin=(-0.005, 0.025, 0)),
+        mouth=0.11), keeps=dict(far=0.9, near=0.85, fine=1, red=0.85), locks=dict(colour=((-3.041, -3.496, -3.85), (-0.809, -1.13, -1.637)), tones=(2, 1.5), curl=0, wave=70,
+        flow=[dict(many=225, long=(0.45, 0.8), wide=(0.07, 0.12), lift=(0.03, 0.085), end=(0.015, 0.06), mess=14, top=2, front=2.5, past=0.05, turn=8), dict(many=55, long=(0.6, 0.95),
+        wide=(0.07, 0.11), lift=(0.12, 0.2), end=(0.05, 0.11), mess=12, turn=16, past=0.35, box=((-0.4, 0.55), (0.6, 0.95), (-0.5, 1)), tinted=0.75), dict(many=60, long=(0.45, 0.8),
+        wide=(0.05, 0.1), lift=(0.1, 0.18), end=(0.04, 0.09), mess=11, turn=16, past=0.33, least=0.4, box=((-0.05, 0.52), (0.53, 0.76), (-0.35, 1)), tinted=1), dict(many=42, long=(0.5,
+        0.85), wide=(0.05, 0.1), lift=(0.1, 0.18), end=(0.04, 0.1), mess=11, turn=12, past=0.62, least=0.5, box=((-0.5, 0.05), (0.52, 0.76), (-0.45, 1)), tinted=1)]),
+        joy={'AU_12_LipCornerPuller': 0.59, 'HB_07_MouthSmile': 0.72, 'SR_34_Mouth_Smile_Left': 0.25, 'SR_35_Mouth_Smile_Right': 0.25, 'AU_25_LipsPart': 0.28,
+        'AK_34_MouthLowerDownLeft': 0.12, 'AK_35_MouthLowerDownRight': 0.12, 'AK_07_CheekSquintLeft': 0.37, 'AK_08_CheekSquintRight': 0.37, 'AK_19_EyeSquintLeft': 0.31,
+        'AK_20_EyeSquintRight': 0.31}, rest={'AK_03_BrowInnerUp': 0, 'SR_34_Mouth_Smile_Left': 0.08, 'SR_35_Mouth_Smile_Right': 0.08, 'AU_12_LipCornerPuller': 0.05,
+        'AK_07_CheekSquintLeft': 0.05, 'AK_08_CheekSquintRight': 0.05, 'AK_19_EyeSquintLeft': -0.21, 'AK_20_EyeSquintRight': -0.21}, iris=1.057, round=0.24, grin=(-0.005, 0.025, 0)),
     'm-yanguas': made('yanguas', who='Police_Male_07', hair='curls', hair_='#261912', skin='#e1917a', lashes=0.45, sculpt=dict(skull=(0.95, 0.86, 0.97, 0.05), top=0.16, front=0.1),
         keeps=dict(far=0.9, near=0.85, fine=1, red=0.85), locks=dict(colour=(-3.799, -4.376, -4.822), tones=(2, 1.5), curl=0.8, wave=70, flow=[dict(many=289, long=(0.35, 0.65), wide=(0.13,
         0.22), lift=(0.08, 0.2), end=(0.03, 0.14), mess=28, top=1.8, front=1.8, curl=0.85, wave=4.5, past=0.12)]), joy={'AU_12_LipCornerPuller': 0.59, 'HB_07_MouthSmile': 0.72,

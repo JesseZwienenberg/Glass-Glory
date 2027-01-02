@@ -73,11 +73,11 @@ with skin of that library, mirrored in part, and given other colours. What came 
 the licence CC BY-SA 4.0 as well. Neither the photographer nor Francisco Guerrero has anything to do with this game.
 
 
-The skin of Martín Di Nenno, Arturo Coello and Juan Lebrón: made from photos on Wikimedia Commons
+The skin of Martín Di Nenno and Arturo Coello: made from photos on Wikimedia Commons
 
 "Martín Di Nenno", by Gonzalo wim, https://commons.wikimedia.org/wiki/File:Mart%C3%ADn_Di_Nenno.jpg
 Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
-"Arturo Coello" and "Juan Lebron", both by Hombrey, https://commons.wikimedia.org/wiki/File:Arturo_Coello.jpg and https://commons.wikimedia.org/wiki/File:Juan_Lebron.jpg
+"Arturo Coello", by Hombrey, https://commons.wikimedia.org/wiki/File:Arturo_Coello.jpg
 Licence: Creative Commons Zero (CC0 1.0), https://creativecommons.org/publicdomain/zero/1.0/
 What was changed: the same as for Francisco Guerrero, and their hair was drawn. What came out of the photo of Martín Di Nenno (the pictures m-di-nenno in the game and
 di-nenno-skin.webp in the source) has the licence CC BY-SA 4.0 as well. Neither the photographers nor the players have anything to do with this game.
