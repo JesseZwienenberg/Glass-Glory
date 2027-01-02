@@ -33,14 +33,18 @@ const OUTSIDE_TEXT: Partial<Record<Shot, { name: string; note: string; noun: str
   drop: { name: 'Into their net', note: 'From their side, and it drops there', noun: 'ball into the net from their side' },
   lob: { name: 'Lob back in', note: 'Over the fence, and time to get back', noun: 'lob from outside' },
 };
+/** And a ball out there that still hangs above their head. */
+const SLAM_TEXT: typeof OUTSIDE_TEXT = {
+  ground: { name: 'Smash through the gate', note: 'Jump, and down past the end of the net', noun: 'smash through the gate' },
+};
 /** And when the ball lies right in front of the own net, and has to go up and over it. */
 const FOOT_TEXT: Partial<Record<Shot, { name: string; note: string }>> = {
   drop: { name: 'Just over the net', note: 'Up, and short on their side' },
   lob: { name: 'Lob', note: 'Steep, over the net and over them' },
 };
-/** What a shot is called when the ball is taken like this, and `foot` when it lies right in front of the own net. */
-export const shotText = (shot: Shot, contact: ContactKind, foot = false): { name: string; note: string } =>
-  (contact === Kind.Outside && OUTSIDE_TEXT[shot]) || (foot && FOOT_TEXT[shot]) || SHOT_TEXT[shot];
+/** What a shot is called when the ball is taken like this, `foot` when it lies right in front of the own net, and `slam` when it still hangs high outside the court. */
+export const shotText = (shot: Shot, contact: ContactKind, foot = false, slam = false): { name: string; note: string } =>
+  (contact === Kind.Outside && slam && SLAM_TEXT[shot]) || (contact === Kind.Outside && OUTSIDE_TEXT[shot]) || (foot && FOOT_TEXT[shot]) || SHOT_TEXT[shot];
 /** What the lob is for when the ball has come so far past the net that no other shot gets it back in. */
 export const ONLY_LOB = 'Past the gate: a lob is the only way back in';
 /** What a ball is for that I only get to with a dive, low or as a lob. */
@@ -52,7 +56,7 @@ export const waitsText = (name: string): string => `${name} waits for it at the 
 /** For the ones that are not called after what they are. */
 const NOUNS: Partial<Record<Shot, string>> = { touch: 'touch', hook: 'reach over the net', tweener: 'shot between the legs' };
 /** The same in the middle of a sentence. */
-export const shotNoun = (shot: Shot, contact: ContactKind): string => (contact === Kind.Outside && OUTSIDE_TEXT[shot]?.noun) || NOUNS[shot] || SHOT_TEXT[shot].name.toLowerCase();
+export const shotNoun = (shot: Shot, contact: ContactKind, slam = false): string => (contact === Kind.Outside && slam && SLAM_TEXT[shot]?.noun) || (contact === Kind.Outside && OUTSIDE_TEXT[shot]?.noun) || NOUNS[shot] || SHOT_TEXT[shot].name.toLowerCase();
 
 /** What more or less power does, for a ball along the ground and for a lob. Soft first. */
 export const POWER_TEXT: readonly { from: number; drive: string; lob: string }[] = [

@@ -369,7 +369,7 @@ function judge(ctx: PointContext, team: number, c: Contact, s: Stroke, kind: Con
   if (s.lent > 0) v += spunHome(s);
   if (ctx.rules >= Rules.Knows && spec.name === 'boast' && kind !== Kind.Behind) v -= p * spoiltBy(seats, first);
   if (!c.strewn || kind !== Kind.Outside) return v;
-  return isLob(spec) ? v + p * (ALONG.at + ALONG.on * tx * Math.sign(c.x)) : v - THROUGH;
+  return isLob(spec) ? v + p * (ALONG.at + ALONG.on * tx * Math.sign(c.x)) : c.slam ? v : v - THROUGH;
 }
 
 /**

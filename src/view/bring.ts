@@ -111,6 +111,7 @@ const LOOKS = 0.1;
 
 const spot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 
+const isOut = ([, x, y]: readonly [number, number, number, number]): boolean => Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_LENGTH;
 /** Where the ball of a point that is over is at a moment, when it is on the floor of the court, and how fast it rolls there. */
 interface Rolls extends P2 { from: number; rolls: number; /** Which way it goes, in the scene. */ yaw: number }
 /** All of those, from the end of the point until it lies still. */
@@ -127,10 +128,13 @@ function rollsOf(film: Film): Rolls[] {
   const out: Rolls[] = [];
   const at = (t: number): [number, number, number, number] => [...ballOn(path, t)];
   for (let t = over.at - s.at; t < end + LOOKS; t += LOOKS) {
-    const [, x, y, z] = at(t);
+    const now = at(t);
+    const [, x, y, z] = now;
     const [, x1, y1, z1] = at(t + LOOKS / 2);
-    if (Math.max(z, z1, at(t + LOOKS)[3]) > LOW || Math.abs(x) > HALF_WIDTH || Math.abs(y) > HALF_LENGTH) continue;
+    if (Math.max(z, z1, at(t + LOOKS)[3]) > LOW || isOut(now)) continue;
     const rolls = Math.hypot(x1 - x, y1 - y) / (LOOKS / 2);
+    // In its last centimetres it can still go over the line in the gate.
+    if (rolls < STILL && isOut(at(end + 1e6))) break;
     out.push({ x, z: -y, from: s.at + t, rolls, yaw: Math.atan2(x1 - x, y - y1) });
     if (rolls < STILL) break;
   }

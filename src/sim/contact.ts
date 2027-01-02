@@ -85,6 +85,12 @@ export const SHOOTS_UP = 3;
 /** The same off the turf, for a ball that was tapped down within `SPRINGS_BY` metres of the net: it shoots up right in front of them. */
 export const SPRINGS_UP = 5;
 const SPRINGS_BY = 2.5;
+/**
+ * A ball that comes down outside the court, right beside the gate. Everybody takes it at the hip there, but whoever is in time can also jump and smash it down through the gate while it still hangs above their head, no higher than `to`
+ * metres, as Tapia does in the first point of the highlights that Jesse sent on 1 January. That only goes from `near` to `far` metres beside the fence and from `from` to `on` metres past the net, and for who is
+ * there `spare` seconds early, and as much more as they are `Legs.unsure` of smashes. `best` is how high they like it: every metre more or less costs `less` of the comfort.
+ */
+export const SLAM = { to: 2.75, best: 2.3, less: 0.9, near: 0.35, far: 2.4, from: 0.05, on: 1.25, spare: 0.1 };
 /** What makes somebody late for a hard ball, see `lateFor`: seconds, and the speeds in m/s at which it begins and counts in full. */
 export const LATE = {
   over: { most: 0.35, from: 14, to: 19 },
@@ -421,6 +427,8 @@ export class Contact {
   netCounts = false;
   /** Whether a por tres also comes down well past the net, see `Physics.strewn`. */
   strewn = false;
+  /** Outside the court, and still above their head: see `SLAM`. */
+  slam = false;
   /** Whether the post of the net is in the way outside the court as well, see `Physics.posts`. */
   posts = false;
   /** See `Physics.tidy`. */
@@ -535,6 +543,7 @@ export class Contact {
     this.turnY = o.turnY;
     this.netCounts = o.netCounts;
     this.strewn = o.strewn;
+    this.slam = o.slam;
     this.posts = o.posts;
     this.tidy = o.tidy;
     this.arm = o.arm;
@@ -705,6 +714,8 @@ const bestScore = new Float64Array(KINDS);
 const bestSlack = new Float64Array(KINDS);
 /** The moment for a volley that they like the most so far, with how much the ball has to go up. */
 const liked = { pick: 0, i: 0, score: 0, slack: 0 };
+/** The same for a ball that they smash outside the court, see `SLAM`. */
+const slam = { i: 0, score: 0, slack: 0 };
 /** The same for what they only get to with a last long step, and how much of that they need. */
 const farIndex = new Int32Array(KINDS);
 const farScore = new Float64Array(KINDS);
@@ -752,6 +763,7 @@ export function findContacts(
   farScore.fill(0);
   stopScore.fill(0);
   braces = false;
+  slam.score = 0;
   const lunges = legs.lunge > 0;
   thrown.score = 0;
   const dives = legs.dive > 0 && legs.dives > f.dare && fromStage === 0 && !body.out;
@@ -818,8 +830,9 @@ export function findContacts(
     if (depth < nearest && !beyond) continue;
     const stage = f.stage[i]!;
     if (stage < fromStage) continue;
-    // Out there is room for a full swing at the hip, and nobody smashes at a fence.
-    if (beyond && (inside || z > OVERHEAD_FROM || stage === 0)) continue;
+    // Out there is room for a full swing at the hip, and nobody smashes at a fence: only through the gate.
+    const hung = beyond && z > OVERHEAD_FROM;
+    if (beyond && (inside || stage === 0 || (hung && !(f.slams && z < SLAM.to && f.vz[i]! < 0 && depth > -SLAM.on && depth < -SLAM.from && Math.abs(x) > HALF_WIDTH + SLAM.near && Math.abs(x) < HALF_WIDTH + SLAM.far)))) continue;
     if (stage === 1 && sprung && !beyond && f.vz[i]! > SPRINGS_UP) continue;
     if (stage > 1 && !beyond && ((f.climbs && z > heightOffGlass(depth)) || (f.shoots && f.vz[i]! > SHOOTS_UP))) continue;
     if ((f.kick || f.driven) && stage > 1 && !beyond && f.t[i]! < f.wallT + FLIES.turn && -f.vy[i]! * back > FLIES.fast) continue;
@@ -912,6 +925,7 @@ export function findContacts(
       slack -= late;
     }
     if (slack <= 0) {
+      if (hung) continue;
       // The legs are in time and the stroke is not: at the back they still get a racket in front of it.
       if (f.braced && late > 0 && slack + late > 0 && depth > BRACE.from && z < BRACE.high && (stage === 0 ? z > BRACE.low : f.kick && stage === 1 && z > BRACE.turf.low && slack + late > BRACE.turf.spare)) {
         const score = BRACE.worth * heightScore(Kind.Volley, z, f.arm);
@@ -946,6 +960,11 @@ export function findContacts(
       further(kind, i, short, legs.lunge, heightScore(kind, z, f.arm) * (stage > 0 ? roomScore(x, y) * (1 - 0.45 * half(f, i)) : 1) * (1 - 0.022 * Math.max(0, depth)));
       continue;
     }
+    if (hung) {
+      const score = slack < SLAM.spare + legs.unsure ? 0 : spare(kind, slack) * (1 - SLAM.less * Math.abs(z - SLAM.best));
+      if (score > slam.score) [slam.score, slam.i, slam.slack] = [score, i, slack];
+      continue;
+    }
     let score = spare(kind, slack) * heightScore(kind, z, f.arm);
     if (over && !early && f.human) score *= 1 - 0.5 * scantOf(time, stage ? Infinity : -f.vz[i]!, f.drops);
     if (stage > 0) score *= roomScore(x, y) * (1 - 0.45 * half(f, i));
@@ -974,6 +993,11 @@ export function findContacts(
     }
   }
 
+  if (slam.score > 0) {
+    bestScore[Kind.Outside] = slam.score;
+    bestIndex[Kind.Outside] = slam.i;
+    bestSlack[Kind.Outside] = slam.slack;
+  }
   const easy = bestScore.some((v, k) => k !== Kind.Behind && k !== Kind.Legs && v > LAST_DITCH.enough);
   // Nobody throws themselves at a ball that they can also just hit.
   if (lunges && !bestScore.some((v, k) => v > (k === Kind.Behind || k === Kind.Legs ? LAST_DITCH.boast : LAST_DITCH.enough)))
@@ -1037,6 +1061,7 @@ export function findContacts(
     c.turnY = strayed * f.strayY;
     c.netCounts = f.netCounts;
     c.strewn = f.strewn;
+    c.slam = k === Kind.Outside && f.z[i]! > OVERHEAD_FROM;
     c.posts = f.posts;
     c.tidy = f.tidy;
     c.arm = f.arm;

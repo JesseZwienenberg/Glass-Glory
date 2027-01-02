@@ -76,7 +76,7 @@ export function showAgain(d: Director, film: Film, names: Names, whole: boolean,
     else if (!m) say({ what: '', who: '', more });
     else {
       const { hitter, shot, contact } = film.strokes[m.stroke]!;
-      say({ what: m.plain ? shotText(shot, contact.kind).name : momentName(film, m), who: names.names[hitter]!, more });
+      say({ what: m.plain ? shotText(shot, contact.kind, false, contact.slam).name : momentName(film, m), who: names.names[hitter]!, more });
     }
   };
   d.rerun(film, what, RAISED);

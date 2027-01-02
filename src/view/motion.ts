@@ -308,6 +308,8 @@ export interface Swing {
   yaw?: number;
   /** How much further from the ball they stand than usual, in metres, because it comes past them from the glass: see `dodge.ts`. */
   far?: number;
+  /** How high they jump for it at the least, in metres: a smash outside the court, on the run. */
+  flies?: number;
   /** The take that goes with it, for people who play well, and how many seconds the ball is on its way. */
   take?: number | undefined;
   since?: number;
@@ -400,11 +402,12 @@ export function swingOf(shot: Shot, c: Contact, trick: Trick | null = null, left
     case 'tapout': return across(c, left, goes) ? 'fhtap' : shot;
     case 'tweener': case 'front': case 'touch': return shot;
     case 'hook': return c.forehand ? 'hook' : 'bhhook';
-    case 'lob': return c.kind === Kind.Overhead ? 'bandeja' : forehand ? 'lob' : 'bhlob';
+    case 'lob': return c.kind === Kind.Overhead || c.slam ? 'bandeja' : forehand ? 'lob' : 'bhlob';
     case 'volley': case 'block': case 'drop':
       if (c.kind === Kind.Volley && c.reflex >= NO_SWING && c.z > AT_FEET) return forehand ? 'block' : 'bhblock';
       return c.kind === Kind.Volley ? (forehand ? 'vol' : 'bhvol') : forehand ? 'fh' : 'bh';
-    default: return c.z < 0.42 ? (forehand ? 'dig' : 'bhdig') : forehand ? 'fh' : 'bh';
+    default: if (c.slam) return 'overhead';
+      return c.z < 0.42 ? (forehand ? 'dig' : 'bhdig') : forehand ? 'fh' : 'bh';
   }
 }
 
@@ -588,6 +591,9 @@ export interface Sides { r: N3 | null; d: N3 | null; l: N3 | null; most: number 
 /** How many metres they need around them to swing a racket through the air, also when they walk on meanwhile. */
 const SWISHES = 1.4;
 
+/** How much a foot goes the whole way of a take, and how far that is from where it would be without. */
+export interface Swaying { much: number; x: number; z: number }
+
 /** What a body remembers from one frame to the next. */
 export class Puppet {
   readonly seat: number;
@@ -604,8 +610,8 @@ export class Puppet {
   legs = 0;
   /** How much further it turns than the stroke does by itself, after a ball that has gone past. */
   after = 0;
-  /** The stroke for which they do that, and what `turn` is when they face the net at the hit: they may be a circle further by then. */
-  private follow: { t: number; front: number } | null = null;
+  /** The stroke for which they do that, and what `turn` is when they face the net at the hit: they may be a circle further by then. `most`: how far past that there is time for. */
+  private follow: { t: number; front: number; most: number } | null = null;
   /**
    * A high ball that they are going to hit: when, when the other pair hit it, and how long before the hit the stroke begins to turn the shoulders. How far they
    * turn to the side of the racket to go back for it, and may at the most, how far they had to go, how much of that turn there is, from 0 to 1, and how far
@@ -730,6 +736,8 @@ export class Puppet {
   running = false;
   /** They make the steps of a take. */
   dancing = false;
+  /** How much each foot goes the whole way of the take, and not only to where it comes down: see `SWINGS_OUT` in `pose.ts`. */
+  swingsOut: [Swaying, Swaying] = [{ much: 0, x: 0, z: 0 }, { much: 0, x: 0, z: 0 }];
   /** From 0 to 1: they are about to serve. */
   serves = 0;
   /** Seconds since the last small step. */
@@ -824,6 +832,7 @@ export class Puppet {
     this.held = 0;
     this.running = false;
     this.dancing = false;
+    this.swingsOut = [{ much: 0, x: 0, z: 0 }, { much: 0, x: 0, z: 0 }];
     this.rested = 0;
     this.fresh = true;
     this.mien.reset();
@@ -842,10 +851,12 @@ export class Puppet {
       // On around with it when there is time for that before the hit, or else back over the other shoulder, to where it will come from. With a ball in front of them there is nothing to go around with.
       const now = wrap(this.turn - yaw);
       const beside = off + wrap(now - off);
-      this.follow = { t: swing.t, front: this.turn - (Math.abs(comes) > BESIDE_THEM && Math.abs(beside) < IN_TIME * left ? beside : now) };
+      const turns = Math.abs(comes) > BESIDE_THEM && Math.abs(beside) < IN_TIME * left ? beside : now;
+      // Whoever has to come from the other side would go past the front and back again. Without the time for that they only turn to where they hit it.
+      this.follow = { t: swing.t, front: this.turn - turns, most: turns * off < 0 ? Math.max(0, CALMLY * left - Math.abs(turns)) / 2 : Infinity };
     }
     const { front } = this.follow;
-    const most = Math.min(Math.max(AROUND, Math.abs(this.turn - front)), COMES_BACK * left);
+    const most = Math.min(Math.max(AROUND, Math.abs(this.turn - front)), COMES_BACK * left, this.follow.most);
     this.after = Math.sign(off) * clamp(Math.abs(off) - BESIDE, 0, most) * smooth((Math.abs(comes) - BESIDE_THEM) / 0.5);
     return front + this.after;
   }
@@ -1341,6 +1352,8 @@ const FURTHER = 0.7;
 const AROUND_FRONT = 4;
 /** This quickly somebody can still go on around before the hit, in radians a second. */
 const IN_TIME = 8;
+/** And this quickly they turn there and back without a whirl. */
+const CALMLY = 4;
 /** From how far around somebody rather goes on than back. */
 const TURNED = 1;
 /** How far from the front a ball is right behind them. */
