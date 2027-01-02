@@ -15,6 +15,7 @@ import { arena } from './app/front.ts';
 import { intro, showsIntros } from './app/intro.ts';
 import { stayAwake } from './app/awake.ts';
 import { column, fills, watchShape, wide } from './app/shape.ts';
+import { watchTurns } from './app/turn.ts';
 import { callLet } from './app/let.ts';
 import { LAYER, watchBack } from './app/back.ts';
 import { guardTaps } from './app/taps.ts';
@@ -37,6 +38,7 @@ import { MatchScreen } from './ui/Match.tsx';
 import { Review } from './ui/Review.tsx';
 import { Settings } from './ui/Settings.tsx';
 import { Sheet } from './ui/Sheet.tsx';
+import { TurnOffer } from './ui/Turn.tsx';
 import { WatchScreen } from './ui/Watch.tsx';
 import { fetchHeads, loadBodies } from './view/bodies.ts';
 import { Director } from './view/director.ts';
@@ -64,7 +66,7 @@ function App() {
   const s = screen.value;
   const clip = intro.value;
   useBack(s === 'home' ? undefined : UP[s], LAYER.screen);
-  if (clip) return <main class="screen" key="intro"><Intro clip={clip} /></main>;
+  if (clip) return <><main class="screen" key="intro"><Intro clip={clip} /></main><TurnOffer key="turn" /></>;
   return (
     <>
       <main class={fills.value ? 'screen' : 'screen menu'} key={s}>
@@ -80,6 +82,7 @@ function App() {
       </main>
       {settingsOpen.value && <Settings />}
       {helpOpen.value && <Help />}
+      <TurnOffer key="turn" />
     </>
   );
 }
@@ -240,6 +243,7 @@ async function boot(): Promise<void> {
   });
   guardTaps();
   watchBack();
+  watchTurns();
   stayAwake(computed(() => onCourt.value || intro.value !== null), computed(() => exhibition.value !== null));
   addEventListener('pointerdown', () => {
     wake();
