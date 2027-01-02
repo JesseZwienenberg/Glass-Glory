@@ -243,6 +243,24 @@ const STILL = 0.05;
 /** Whoever taps the net because the smash is too good has stood there for this many seconds by then. */
 export const TAPS_FROM = 0.3;
 
+/** When somebody is on the other side of the fence, after stroke `k`: outside by `now` or not. `since`: when they were there for the first time, if they slid along the wire and were back for a moment. */
+export interface Flip { k: number; since: number; crosses: number; now: boolean }
+/**
+ * The times that count. Whoever turns around in the gate didn't go through it. And whoever does that twice goes through once, on a run that begins before the
+ * first time: or they would be in, go out again to begin their run there, and fly back in to be at the ball in time.
+ */
+export function throughs(flips: readonly Flip[]): Flip[] {
+  const all = flips.map((f) => ({ ...f }));
+  for (let i = 1; i < all.length; ) {
+    const [a, b, c] = [all[i - 1]!, all[i]!, all[i + 1]];
+    if (b.crosses - a.crosses < TURNS_BACK) {
+      if (c && c.crosses - b.crosses < TURNS_BACK) c.since = a.since;
+      all.splice(i - 1, 2);
+    } else i++;
+  }
+  return all;
+}
+
 /** The runs of one player in a film that are made here: after a smash, and through the gate. `stands`: where the body is wanted at a moment, `hits`: when they hit a ball, and `until`: when the point is over and they walk away. */
 export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hits: readonly number[], until = Infinity): Dash[] {
   const all: Dash[] = [];
@@ -299,27 +317,24 @@ export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hi
     const last = next ? next.at : s.at + (contact ? contact.t : s.path.dead) + LONGEST.after;
     return { next, contact, turns, bodies, last };
   };
-  /** Every time that they go to the other side of the fence. */
-  const flips: { k: number; crosses: number; now: boolean }[] = [];
+  /** Every time that the engine has them on the other side of the fence. */
+  const flips: Flip[] = [];
   film.strokes.forEach((s, k) => {
     const { contact, bodies, last } = way(k);
     if (!bodies.some((b) => b.out || isOutside(b.tx)) && !(contact && isOutside(contact.x))) return;
     let was = is(s.at).out;
     for (let t = s.at + LOOKS; t < last + LOOKS; t += LOOKS) {
       const now = is(Math.min(t, last)).out;
-      if (now !== was) flips.push({ k, crosses: Math.min(t - LOOKS / 2, last), now });
+      const crosses = Math.min(t - LOOKS / 2, last);
+      if (now !== was) flips.push({ k, since: crosses, crosses, now });
       was = now;
     }
   });
-  // Whoever turns around in the gate didn't go through it.
-  for (let i = 1; i < flips.length; ) {
-    if (flips[i]!.crosses - flips[i - 1]!.crosses < TURNS_BACK) flips.splice(i - 1, 2);
-    else i++;
-  }
+  const through = throughs(flips);
   film.strokes.forEach((s, k) => {
     const { next, contact, turns, bodies } = way(k);
     const done = all.at(-1)?.to ?? -Infinity;
-    for (const flip of flips) {
+    for (const flip of through) {
       if (flip.k === k) {
         const { crosses, now } = flip;
         const gate = is(crosses);
@@ -329,9 +344,11 @@ export function dashesOf(film: Film, seat: number, stands: (t: number) => P2, hi
         const hit = hits.find((h) => h > crosses) ?? Infinity;
         // Back to where this run began: before that they went another way.
         const first = Math.max(all.at(-1)?.to ?? -Infinity, had, crosses - before, now ? s.at : -Infinity);
-        let [from, far] = [crosses, 0];
-        for (let u = crosses; u >= first; u -= LOOKS) {
-          const d = between(is(u), gate);
+        const begun = flip.since > first ? flip.since : crosses;
+        const post = is(begun);
+        let [from, far] = [begun, 0];
+        for (let u = begun; u >= first; u -= LOOKS) {
+          const d = between(is(u), post);
           if (d < far - BACK) break;
           if (d >= far) [from, far] = [u, d];
         }

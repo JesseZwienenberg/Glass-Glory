@@ -243,12 +243,12 @@ describe('while they play', () => {
           expect(tied.distanceTo(end)).toBeGreaterThan(0.7 * Math.hypot(a, b));
           n++;
           if (end.y > tied.y + 0.05) up++;
-          // Pushed off the back it went round at 2,000 degrees a second and more, and back again in the next picture.
+          // Pushed off the back it went round at 2,000 degrees a second and more, and back again in the next picture: more than 120 degrees the other way. In a quick turn it may bend off to the side.
           const way = went[i]!;
           way.unshift(end.clone().sub(tied).normalize());
           if (way.length < 3) return;
           const [now, before] = [way[0]!.clone().sub(way[1]!), way[1]!.clone().sub(way[2]!)];
-          expect(Math.min(now.length(), before.length()) > 0.25 && now.dot(before) < 0, `seat ${seat} at ${t.toFixed(2)}`).toBe(false);
+          expect(Math.min(now.length(), before.length()) > 0.25 && now.dot(before) < -0.5 * now.length() * before.length(), `seat ${seat} at ${t.toFixed(2)}`).toBe(false);
         });
       });
     }

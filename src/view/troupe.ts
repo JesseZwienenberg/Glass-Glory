@@ -1146,7 +1146,7 @@ const guessed = new WeakMap<Film, { seat: number; kind: Swing['kind']; t: number
 /** Strokes of somebody who was steered to the ball. */
 const steered = new WeakSet<object>();
 /** Whoever sprints faster than `pace`, in metres per second, and more than `off` away from where the stroke turns the hips, can't get ready for it on the way: they run on until they are this `late`, in seconds before the hit. */
-const TURNS = { pace: 3.5, off: 1.9, late: 0.65 } as const;
+const TURNS = { pace: 3.5, off: 1.6, late: 0.5 } as const;
 /** Whether they do: for a ball deep beside the court. Otherwise they would run the last second of a sprint backwards. */
 function runsPast(film: Film, seat: number, left: boolean, s: Swing): boolean {
   if (s.take === undefined) return false;
