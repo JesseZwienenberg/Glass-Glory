@@ -252,8 +252,12 @@ const TUCKED = 0.018;
 const UNDER = [0.012, 0.05] as const;
 /** Over how many metres above a skirt a shirt that is tucked into it gets loose, how much wider the skirt is there, and how far in the shirt goes, over how many metres. */
 const BLOUSES = 0.16;
-const BAND = 0.005;
-const INTO = [0.035, 0.02] as const;
+const BAND = 0.003;
+/** Metres that the band of a skirt comes in at the most to lie against the shirt. */
+const SNUG = 0.015;
+const INTO = [0.035, 0.015] as const;
+/** So many metres of it lie against the skirt before that, or one could look in between them from above. */
+const LAPS = 0.01;
 /** How many metres under the edge of the skirt it ends. */
 const ENDS = 0.025;
 /** How far down a thigh that comes up the end of a shirt goes at the most, from the hip (0) to the knee (1): beside and under it, and on top of it. */
@@ -322,14 +326,15 @@ function tuckIn(pos: Float32Array, shirt: { from: number; to: number }, skirt: {
     if (y < band - 0.1) continue;
     const [turn, far] = at(i);
     let most = 0;
-    for (const [a, r, h] of all) if (Math.abs(h - Math.max(y, band - 0.01)) < 0.03 && Math.cos(a - turn) > 0.97) most = Math.max(most, r);
-    set(i, Math.max(far, far + (most + BAND - far) * smooth((y - band + 0.1) / 0.06)));
+    // As near beside it as there is something: somebody is wider than deep, and a few degrees further the shirt is centimetres further out.
+    for (const beside of [0.994, 0.97]) if (!most) for (const [a, r, h] of all) if (Math.abs(h - Math.max(y, band - 0.01)) < 0.03 && Math.cos(a - turn) > beside) most = Math.max(most, r);
+    set(i, far + (Math.max(most ? far - SNUG : far, most + BAND) - far) * smooth((y - band + 0.1) / 0.06));
   }
   // Further down it would be in the way of the legs when they are pulled up, and nobody sees it.
   const gone = new Set<number>();
   for (const i of end) {
     if (pos[3 * i + 1]! < band - ENDS) gone.add(i);
-    set(i, at(i)[1] - INTO[0] * smooth((band - pos[3 * i + 1]! - 0.002) / INTO[1]));
+    set(i, at(i)[1] - INTO[0] * smooth((band - pos[3 * i + 1]! - LAPS) / INTO[1]));
   }
   return gone;
 }
@@ -603,6 +608,8 @@ export function drapes(m: THREE.Material, { swing, twirl, thighs, skirt, ends: {
         }
         ${cloth ? /* glsl */ `if (uThighs[0].w > 0.0 && (free || first == ${HEM} && drape.y > drape.z + drape.w)) {
           // What lies on a thigh goes up with it. Of a shirt that is only what lies on top of it: the rest stays at the hips.
+          // And not at all where the shirt goes into the skirt: there both stay on the hips, or one could look in between them.
+          float band_ = ${own ? `free ? smoothstep(${FREE[0].toFixed(3)}, ${(FREE[0] + FREE[1]).toFixed(3)}, uCut.y - position.y) : smoothstep(0.0, ${BLOUSES}, position.y - uCut.y)` : '1.0'};
           vec3 above = mat3(bindMatrixInverse * getBoneMatrix(${B.pelvis}.0) * bindMatrix) * vec3(0.0, 1.0, 0.0);
           for (int i = 0; i < 2; i++) {
             vec4 hip = uThighs[2 * i];
@@ -615,8 +622,8 @@ export function drapes(m: THREE.Material, { swing, twirl, thighs, skirt, ends: {
             float up = free ? 0.0 : smoothstep(-0.7, -0.2, dot(thigh, above) / length(thigh));
             float lap = mix(1.0, smoothstep(-0.1, 0.35, dot(from_, above) / far), up);
             float near_ = ${own ? 'free ? smoothstep(0.1, 0.35, down) : smoothstep(-0.1, 0.1, down)' : 'smoothstep(0.1, 0.35, down)'};
-            swung += from_ * (lap * near_ * max(thick + (free ? ${OVER_SKIRT} : ${own ? OVER_SKIRT + OVER : OVER}) - far, 0.0) / far);
-            swung -= thigh * (up * step(far, 2.0 * thick) * max(down - mix(${LAP[0]}, ${LAP[1]}, lap), 0.0));
+            swung += from_ * (band_ * lap * near_ * max(thick + (free ? ${OVER_SKIRT} : ${own ? OVER_SKIRT + OVER : OVER}) - far, 0.0) / far);
+            swung -= thigh * (band_ * up * step(far, 2.0 * thick) * max(down - mix(${LAP[0]}, ${LAP[1]}, lap), 0.0));
           }
         }` : ''}`)
       .replace('#include <skinning_vertex>', /* glsl */ `#include <skinning_vertex>

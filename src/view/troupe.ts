@@ -1219,7 +1219,8 @@ function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P
     return { x: side * (spot.x - x), z: -dir * (spot.y - y) };
   };
   const luck = Math.abs(Math.sin(at.x * 12.9 + at.z * 78.2 + t * 37.7));
-  const take = both ? undefined : takeFor({ kind, y: at.y, net: Math.abs(at.z), from: by(-Math.min(EARLIER, since)), to: by(LATER), luck, was: was?.take, pace });
+  const ball = Math.abs(at.x) > HALF_WIDTH ? undefined : { x: side * (at.x - x), z: dir * (at.z + y) };
+  const take = both ? undefined : takeFor({ kind, y: at.y, net: Math.abs(at.z), from: by(-Math.min(EARLIER, since)), to: by(LATER), luck, was: was?.take, pace, ball });
   taken.set(of, take);
   if (of === film.pending) guessed.set(film, { seat, kind, t, take, steered: film.pending.steered ?? false });
   return take;

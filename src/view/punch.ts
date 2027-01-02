@@ -97,7 +97,7 @@ export function volleyOf(contact: Key, side: 1 | -1, to: P2, punch: number, chop
   const low = contact.low + 0.05 * chop;
   return {
     prep: [{
-      ...contact, u: mix(-0.16, -0.14, chop), r: back, d: [mix(-0.28, -0.2, chop) * side, mix(0.82, 0.95, chop), mix(-0.5, -0.24, chop)], l: free, hold: side > 0 ? 0 : 1,
+      ...contact, u: mix(-0.16, -0.14, chop), r: back, d: [mix(-0.28, -0.2, chop) * side, mix(0.82, 0.95, chop), mix(-0.5, -0.24, chop)], l: free, hold: side > 0 ? 0 : 1 - smooth((y - LETS.from) / LETS.over),
       twist: clamp(contact.twist + 0.75 * turn * full, -1.45, 1.45), hips: hips + 0.35 * turn * full, low: contact.low, pitch: contact.pitch * 0.6, flat: OPENS.before * chop,
     }],
     hit: { ...contact, l: lets, flat: OPENS.at * chop },
@@ -116,6 +116,8 @@ export function volleyOf(contact: Key, side: 1 | -1, to: P2, punch: number, chop
 /** Metres that the hand is above where it meets the ball before a chop, and how far it goes down after it: further for a high ball, or the racket ends in front of the face. */
 const RISES = 0.28;
 const FALLS = 0.32;
+/** How high the hand with the racket is when the other one lets go of it before a backhand, in metres, and over how many more: one that helps to hold it up there has to come down past the head at the hit. */
+const LETS = { from: 1.7, over: 0.25 } as const;
 /** Seconds after the ball at which a chop has ended. */
 export const CHOPPED = 0.3;
 /** How far the face of the racket opens up to the sky in a chop: 1 is flat. */
