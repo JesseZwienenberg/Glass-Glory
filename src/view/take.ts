@@ -344,7 +344,7 @@ const HARD: readonly SwingKind[] = ['vol', 'bhvol', 'fh', 'bh'];
 const FASTEST = 9;
 
 /** Takes that only fit a ball between these heights, for somebody of 1.8 m: with the elbow so far back, a higher ball pulls the arm behind the shoulder, and a lower one the hand into it. Or for a lower ball somebody who is deep in their knees already would sit down. */
-const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56, 1.85], 3017: [1.52, Infinity] };
+const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56, 1.85], 3017: [1.52, Infinity], 19004: [0.52, Infinity] };
 
 /** The take that fits a stroke best: a ball at that height, for somebody who comes from there. */
 export function takeFor(a: Asked): number | undefined {
