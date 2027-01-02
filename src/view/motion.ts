@@ -657,8 +657,8 @@ export class Puppet {
   kneesTo = 0;
   /** The way that knee pointed a moment ago, as the body sees it. */
   knelt: THREE.Vector3 | null = null;
-  /** The last full smash, and how high the leg goes that swings out after it. */
-  lands: { t: number; much: number; swings: boolean; foot: Flying | null; place: P2 | null } | null = null;
+  /** The last full smash, and how high the leg goes that swings out after it. `leaves`: from 0 to 1, how much that foot already goes to the next ball. */
+  lands: { t: number; much: number; swings: boolean; foot: Flying | null; place: P2 | null; leaves: number } | null = null;
   /** How much further than usual they bend down for a ball on the floor, in metres that their hand was too high without it. */
   further = 0;
   /** How far the racket goes around the body and the legs, and how fast that changes. */

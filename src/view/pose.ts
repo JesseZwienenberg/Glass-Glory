@@ -730,13 +730,15 @@ function landsWith(p: Puppet, s: Swing, { t, path }: Cue): number {
   const had = p.lands?.t === s.t ? p.lands.much : much < SEEN ? 0 : much;
   if (p.lands?.t === s.t && !p.lands.swings) return 0;
   const now = had + clamp(much - had, -PUTS_DOWN * p.dt, PUTS_DOWN * p.dt);
-  if (p.lands?.t !== s.t) p.lands = { t: s.t, much: now, swings: had > 0, foot: null, place: null };
+  if (p.lands?.t !== s.t) p.lands = { t: s.t, much: now, swings: had > 0, foot: null, place: null, leaves: 0 };
   else if (p.dt > 0) p.lands.much = now;
   return now;
 }
 /** How much of it goes away in a second then. */
 const PUTS_DOWN = 6;
 const SEEN = 0.3;
+/** In how many seconds a foot that comes down goes to its place for a long step to the next ball instead. */
+const LEAVES_FOR = 0.18;
 /** How high the hips are, in metres for somebody of 1.8 m, up to which nobody can throw a leg up, and over how many more it comes back: out of a squat that looks like tipping over. */
 const SQUATS = { none: 0.68, over: 0.09 } as const;
 
@@ -1984,7 +1986,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
         if (lands.foot && lands.place && goesDown(t - smashed!.t)) {
           const to = wayDown(lands.foot, { ...lands.place, y: heel.y }, t - smashed!.t);
           const [lx, lz] = toLocal(to.x - a.x, to.z - a.z);
-          j.ankle.lerp(tmp.a.set(lx, to.y, lz), out!.goes);
+          // Whoever already has to go far for the next ball puts it down for that.
+          if (far && p.dt > 0) lands.leaves = Math.min(1, lands.leaves + p.dt / LEAVES_FOR);
+          j.ankle.lerp(tmp.a.set(lx, to.y, lz), out!.goes * (1 - smooth(lands.leaves)));
         } else {
           tmp.a.set(...out!.way).multiplyScalar(leg).add(hip);
           const rises = mix(was, tmp.a.y, out!.lifts) + out!.over * D.s;
