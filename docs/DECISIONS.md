@@ -1447,6 +1447,11 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Two rackets turn over in two steps instead of one** (3082 just after the hit, 3084 in the backswing): at 25 pictures a second the camera saw only before and after, and that was faster than a wrist can go.
 - **Repairs from the test of the strokes before these** (18 strokes of 2:41 and 3:14): a foot that stood still in a recording and leaves again goes back to its own way bit by bit (`free` in `Swaying`, `pose.ts`), or the back foot of 3037 jumped half a metre in one picture. A backhand filmed low (3057) is only for a ball up to 1.5 m, a lob filmed at 42 cm (3072) not for one under 45 cm, and a lob off the shoelaces (3082) not for one above 50 cm (`FITS` in `take.ts`): whoever bent double for a ball at the hip got a push in the hips. Taken out: 3073, where a foot slid up to 67 cm after the landing, and 3074, where an arm went through a leg. Both were rare.
 
+## Strokes of the point at 5:15 (2 January 2027)
+- **The lob off the own back glass is a take of its own kind, `boast`**, and not one of the lobs: whoever plays an ordinary lob faces the net. The game already has that shot, about once in eight points between good players; a take is for the ones on the forehand that somebody gets to without a full stretch, with the ball between 25 cm and a metre high.
+- **Three of the 11 strokes are only in the clip**: a volley by somebody who stands beside the net post with the court next to them, a forehand lob by somebody who turns all the way around with the ball in the corner, and a backhand from outside the court. In a match their body would stand on the other side of the ball than the engine has it, and a ball from outside has strokes of its own (`Kind.Outside`).
+- **Balls for which these were filmed** (`FITS`): 3110 up to 50 cm, 3115 up to 75 cm, 3116 from 1.3 m, 3117 from 55 cm to 1.2 m.
+
 ## Strokes of the point at 4:37 (2 January 2027)
 - **All 12 strokes after the serve are in normal matches**: none of them was hit from outside the court.
 - **Two rackets point the other way in depth than they were read at first** (3104 and 3106): a picture doesn't say whether a racket comes towards the camera or goes away from it, and the first reading bent the wrist 176 degrees. Of the two ways that fit the picture, the one that a wrist can do is taken.
