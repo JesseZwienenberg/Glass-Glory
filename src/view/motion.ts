@@ -476,6 +476,8 @@ const OFFSET: Record<SwingKind, P2> = {
 };
 /** Played with the back to the net. */
 export const AWAY: ReadonlySet<SwingKind> = new Set<SwingKind>(['boast', 'bhboast', 'tweener']);
+/** Which way along the court is ahead for somebody in this stroke: to the net, or to their own back glass. */
+export const aheadIn = (seat: number, kind: SwingKind): number => looks(seat) * (AWAY.has(kind) ? -1 : 1);
 
 /** Where somebody with this much technique likes to meet a ball at this height. */
 export function meets(kind: SwingKind, y: number, skill: number, take?: number, both = false): P2 {
@@ -519,7 +521,7 @@ export function stanceFor(seat: number, left: boolean, s: Swing, skill: number):
     const [sin, cos] = [Math.sin(baseYaw(seat) + s.yaw), Math.cos(baseYaw(seat) + s.yaw)];
     return { x: s.at.x - x * cos - o.z * sin, z: s.at.z + x * sin - o.z * cos };
   }
-  const dir = looks(seat) * (AWAY.has(s.kind) ? -1 : 1);
+  const dir = aheadIn(seat, s.kind);
   return { x: s.at.x - dir * x, z: s.at.z - dir * o.z };
 }
 
