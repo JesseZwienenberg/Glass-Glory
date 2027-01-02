@@ -706,6 +706,10 @@ export class Puppet {
   holdsOn: { t: number; feet: Place[] } | null = null;
   /** To which side of that leg the knee goes that somebody is down on, 1 or -1, and 0 when they are not. */
   kneesTo = 0;
+  /** How much the knee at the back is on the floor in a low volley. */
+  kneeling = 0;
+  /** And how well the feet have stood for that since it began, from 0 to 1. */
+  kneelsSo = 0;
   /** The way that knee pointed a moment ago, as the body sees it. */
   knelt: THREE.Vector3 | null = null;
   /** The same for both knees of somebody who sits down, left and right. */
@@ -878,6 +882,7 @@ export class Puppet {
     this.further = 0;
     this.lands = null;
     this.kneesTo = 0;
+    this.kneeling = this.kneelsSo = 0;
     this.knelt = null;
     this.kneesWere = [null, null];
     this.holdsOn = null;

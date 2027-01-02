@@ -351,7 +351,7 @@ const SOFT = 4.5;
 const ASIDE = { most: 0.9, each: 0.15 } as const;
 
 /** Takes that only fit a ball between these heights, for somebody of 1.8 m: with the elbow so far back, a higher ball pulls the arm behind the shoulder, and a lower one the hand into it. Or for a lower ball somebody who is deep in their knees already would sit down, or put the racket through a shin, and for a higher one they would reach up out of a squat. */
-const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56, 1.85], 3017: [1.52, Infinity], 3057: [0, 1.5], 3072: [0.45, Infinity], 3082: [0, 0.5], 3094: [0.2, 1.1], 3102: [0, 0.5], 3104: [0, 0.8], 3110: [0, 0.5], 3113: [0.25, 1], 3115: [0, 0.75], 3116: [1.3, Infinity], 3117: [0.55, 1.2], 3122: [0, 0.85], 3124: [0.45, 1.05], 3127: [0, 0.8], 3128: [0.25, 0.9], 3133: [0, 0.85], 3134: [0, 0.8], 3136: [0.45, 1.05], 3138: [0, 0.75], 3141: [0.45, 1.1], 3142: [0.1, 0.7], 7007: [0, 1], 7009: [0, 1.4], 7019: [0.5, Infinity], 7025: [0, 1.85], 19004: [0.52, Infinity], 3144: [0, 0.75], 3146: [0, 0.55], 3148: [0, 0.55], 3150: [0, 0.55], 3152: [0, 0.6], 3154: [0, 0.7], 3156: [0.45, 1.05], 3161: [0.6, 1.2], 3164: [0, 0.6], 3166: [0, 0.5], 3170: [0.35, 0.95], 3175: [0.2, 0.75], 3181: [0, 0.45], 3184: [0.4, 1], 3187: [0.15, 0.75], 3189: [0.45, 1], 3191: [0, 0.65], 3193: [0, 0.7], 3201: [0, 0.75], 3202: [1.97, 2.35], 3203: [0.7, 1.7], 3205: [0, 0.7], 3207: [0.45, 1.2], 3211: [0.35, 1.05], 9014: [1.1, 1.75], 9022: [0.95, 1.8], 3215: [0, 0.85], 3217: [0, 1], 3219: [0, 0.8], 3221: [0.4, 1.15], 3223: [0, 0.75], 3224: [1.2, Infinity], 3225: [0, 0.6], 3230: [0, 1.1], 3231: [0, 1], 3232: [0.35, 1.05], 3233: [0, 0.8], 3236: [0.85, 1.6], 3237: [0.7, 1.5], 3238: [1.3, 1.95], 3239: [0.5, 1.35], 3241: [1.45, 2.05], 3234: [0.8, 1.8], 3243: [0, 0.85], 3246: [0.7, 1.6], 3247: [0.1, 1], 3248: [0, 0.6], 3249: [0.7, 1.6], 3250: [0, 0.6], 3251: [1.05, 1.95], 3252: [0.5, 1.45] };
+const FITS: Readonly<Record<number, readonly [number, number]>> = { 12029: [0, 0.5], 12129: [0, 0.5], 12229: [0, 0.5], 12329: [0, 0.5], 12007: [0, 2.1], 4015: [1.56, 1.85], 3017: [1.52, Infinity], 3057: [0, 1.5], 3072: [0.45, Infinity], 3082: [0, 0.5], 3094: [0.2, 1.1], 3102: [0, 0.5], 3104: [0, 0.8], 3110: [0, 0.5], 3113: [0.25, 1], 3115: [0, 0.75], 3116: [1.3, Infinity], 3117: [0.55, 1.2], 3122: [0, 0.85], 3124: [0.45, 1.05], 3127: [0, 0.8], 3128: [0.25, 0.9], 3133: [0, 0.85], 3134: [0, 0.8], 3136: [0.45, 1.05], 3138: [0, 0.75], 3141: [0.45, 1.1], 3142: [0.1, 0.7], 7007: [0, 1], 7009: [0, 1.4], 7019: [0.5, Infinity], 7025: [0, 1.85], 19004: [0.52, Infinity], 3144: [0, 0.75], 3146: [0, 0.55], 3148: [0, 0.55], 3150: [0, 0.55], 3152: [0, 0.6], 3154: [0, 0.7], 3156: [0.45, 1.05], 3161: [0.6, 1.2], 3164: [0, 0.6], 3166: [0, 0.5], 3170: [0.35, 0.95], 3175: [0.2, 0.75], 3181: [0, 0.45], 3184: [0.4, 1], 3187: [0.15, 0.75], 3189: [0.45, 1], 3191: [0, 0.65], 3193: [0, 0.7], 3201: [0, 0.75], 3202: [1.97, 2.35], 3203: [0.7, 1.7], 3205: [0, 0.7], 3207: [0.45, 1.2], 3211: [0.35, 1.05], 9014: [1.1, 1.75], 9022: [0.95, 1.8], 3215: [0, 0.85], 3217: [0, 1], 3219: [0, 0.8], 3221: [0.4, 1.15], 3223: [0, 0.75], 3224: [1.2, Infinity], 3225: [0, 0.6], 3230: [0, 1.1], 3231: [0, 1], 3232: [0.35, 1.05], 3233: [0, 0.8], 3236: [0.85, 1.6], 3237: [0.7, 1.5], 3238: [1.3, 1.95], 3239: [0.5, 1.35], 3241: [1.45, 2.05], 3234: [0.8, 1.8], 3243: [0, 0.85], 3246: [0.7, 1.6], 3247: [0.1, 1], 3248: [0, 0.6], 3249: [0.7, 1.6], 3250: [0, 0.6], 3251: [1.05, 1.95], 3252: [0.5, 1.45] };
 
 /**
  * Takes worth seeing that were filmed on a run that is rarely made here: a volley on top of the net, a smash with a leg thrown up, a lob with the back to the net.
@@ -382,11 +382,11 @@ export function takeFor(a: Asked): number | undefined {
   let least = Infinity;
   TAKES.forEach((take, i) => {
     const fits = FITS[take.n];
-    if (!kinds.includes(take.kind) || (fits && (a.y < fits[0] || a.y > fits[1]))) return;
+    if (!kinds.includes(take.kind) || (fits && (a.y < fits[0] || a.y > fits[1])) || (KNEES[take.n] && a.kind !== take.kind)) return;
     const { from, to } = endsOf(take);
     const chance = Math.sin((a.luck * 97 + i) * 12.9898) * 43758.5453;
     let cost = (smash ? reachesFor(take, a.y) : ((a.y - take.at[1]!) / 0.22) ** 2) + ((a.from.x - from.x) ** 2 + (a.from.z - from.z) ** 2) / 0.5 + ((a.to.x - to.x) ** 2 + (a.to.z - to.z) ** 2) / 1.2
-      + ((a.net - take.net) / 4) ** 2 + (smash ? 3 : 2.2) * (chance - Math.floor(chance));
+      + ((a.net - take.net) / 4) ** 2 + (smash ? 3 : 2.2) * (chance - Math.floor(chance)) + (KNEES[take.n] ?? 0);
     if (a.pace !== undefined && HARD.includes(take.kind)) {
       const more = clamp(paceOf(take), 0, FASTEST) - Math.min(FASTEST, a.pace);
       cost += (more / (more > 0 ? SOFT : 6.5)) ** 2;
@@ -408,7 +408,13 @@ export function takeFor(a: Asked): number | undefined {
 /** Seconds around the hit in which a body moves as in the take: when that begins, and how long it takes to begin. The same for when it ends. */
 const WHILE = { from: 0.95, in: 0.3, to: 0.38, out: 0.4 } as const;
 /** Takes that end with a hand on the floor: it takes so much longer to get up from there, in seconds. */
-const DOWN: Readonly<Record<number, number>> = { 3037: 0.2 };
+const DOWN: Readonly<Record<number, number>> = { 3037: 0.2, 12029: 0.16, 12129: 0.16, 12229: 0.16, 12329: 0.16 };
+/** Takes with the knee at the back on the floor, on the side of the free hand, and how much better such a one has to fit than another: nobody goes down for every low ball. */
+const KNEES: Readonly<Record<number, number>> = { 12029: 0.4, 12129: 1, 12229: 0.4, 12329: 1.4 };
+/** In how many seconds from the hit that knee begins to go down, is there, leaves, and is a knee like any other again. */
+const KNEELS = [-0.4, -0.1, 0.24, 0.5] as const;
+/** How much it is on the floor, `u` seconds from the hit. */
+export const kneelsIn = ({ n }: Take, u: number): number => (KNEES[n] ? smooth((u - KNEELS[0]) / (KNEELS[1] - KNEELS[0])) * (1 - smooth((u - KNEELS[2]) / (KNEELS[3] - KNEELS[2]))) : 0);
 /** When that begins, for a ball that comes `since` seconds from the other side: nobody can get ready for a ball that hasn't been hit yet. */
 export const startOf = (since: number): number => -Math.min(WHILE.from, Math.max(0.34, since));
 /** How much of the take is in the body, `u` seconds from the hit, when the ball comes `since` seconds from the other side. `calmly`: it takes longer to begin, for whoever has to turn far for it. */
