@@ -112,10 +112,10 @@ test('whoever plays a ball from outside the court has it in front of them and lo
   // Nobody sits down for a ball at the chest: it was 0.61. Whoever brakes hard for it bends a little: 0.68 once in 80 of these, and 0.74 to 0.8 in the next lowest.
   expect(lowest).toBeGreaterThan(0.65);
   expect(lowest).toBeLessThan(1);
-  // 92 to 98 in 100 pictures in 20 of these, counted 20 times.
-  expect(seen / n).toBeGreaterThan(0.9);
-  // Whoever sprints out there runs on as long as they can, and only then turns to the ball: 87 to 88 in 100 pictures in 60 of these, and anything from 80 to 97 in 20 of them.
-  expect(faced / n).toBeGreaterThan(0.85);
+  // Whoever sprints out there runs on forwards until half a second before the hit, and only then turns to the ball (`TURNS` in `troupe.ts`). Until then they look
+  // over their shoulder as far as a neck goes: 86 to 92 in 100 pictures in 20 of these, and 71 to 84 for the hips, counted 8 times.
+  expect(seen / n).toBeGreaterThan(0.82);
+  expect(faced / n).toBeGreaterThan(0.65);
   // Who is still sprinting more than that long before the hit does it forwards, also to a ball deep outside: 0 to 2 in 100 pictures in 20 of these.
   expect(runs).toBeGreaterThan(200);
   expect(backwards / runs).toBeLessThan(0.04);
