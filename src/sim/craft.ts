@@ -231,6 +231,8 @@ export const Rules = {
   Clear: 101,
   /** And out of the court nobody runs faster than people can: see `OUT_THERE.most` in `movement.ts`. */
   Human: 102,
+  /** A ball outside the court that is still above their head close to the gate is smashed down through it, out of a jump, by whoever gets there in time. See `SLAM` in `contact.ts`. */
+  Slams: 103,
   /** The best step in for an easy ball above the net sooner and tap it out, as they do on television: see `HANGS` in `contact.ts`. */
   Televised: 104,
 } as const;

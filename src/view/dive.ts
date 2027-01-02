@@ -101,6 +101,8 @@ export interface Plunging {
   r: P3; d: P3; face: P3; flat: number; l: P3; elbow: P3; bow: P3;
   /** The ankles, how far the heels are up, and how high the knees point: the one on the side of the free hand first. */
   feet: [Ankle, Ankle];
+  /** How much the leg on the side of the free hand does this, when that isn't as much as in `legs`. */
+  slower?: number;
   /** Where the middle of the racket is at the hit when nothing is off, and which way the racket points then, if it isn't `straight`. */
   ball?: P3; hit?: P3;
 }

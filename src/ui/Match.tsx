@@ -9,7 +9,7 @@ import { DIVE_NOTE, DROP_TEXT, HARD_OR_DROP, ONLY_LOB, POWER_TEXT, laterText, sh
 import { softSays, spinName, spinSays } from '../match/explain.ts';
 import type { Rise } from '../match/film.ts';
 import { FLAT, KICK, barOf, buttonOf, climbOf, homeOf, isSmash, mostBar, smashNote, smashSays, spunBy } from '../match/smash.ts';
-import { describeContact, dialsOn, diveOnly, fromFoot, onlyLob, powerAt, powerBar, powerOf, shotsAt, usualPower, usualSpin } from '../match/options.ts';
+import { describeContact, dialsOn, diveOnly, fromFoot, onlyLob, powerAt, powerBar, powerOf, shotsAt, slams, usualPower, usualSpin } from '../match/options.ts';
 import { watching, type Again } from '../app/again.ts';
 import { LOOKING, type Decision, type Held, type Hint, type Play } from '../app/play.ts';
 import { playedFor } from '../match/story.ts';
@@ -254,7 +254,7 @@ function Tell({ p, hint }: { p: Play; hint: Hint }) {
 
 /** What a shot is called for this ball, and what it is for. */
 const calledOf = (d: Decision, s: Shot): { name: string; note: string } => {
-  const { name, note } = shotText(s, d.choice.contact, fromFoot(d.ways, s));
+  const { name, note } = shotText(s, d.choice.contact, fromFoot(d.ways, s), slams(d.ways, s));
   if (diveOnly(d.ways)) return { name, note: SHOT_SPECS[s].apex > 0 ? DIVE_NOTE.lob : DIVE_NOTE.low };
   if (s === 'ground' && d.ways.some((w) => w.shots.includes(s) && dropsFrom(w.contact))) return { name, note: HARD_OR_DROP };
   return { name, note: onlyLob(d.ways, d.choice.contact) ? ONLY_LOB : note };

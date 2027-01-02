@@ -48,8 +48,8 @@ const FORE = { thick: 0.045, thin: 0.035, hand: 0.07 } as const;
 /** How much wider a trunk is than deep, and how much further out a shirt stands for every metre that it falls: hips get wider. */
 const TRUNK = 1.4;
 const WIDER = 0.3;
-/** A ponytail: how fast it falls into the shape that it was made in, how much the air holds it, how soon it hangs still on a head that is still, how thick it is, and how far it bends in the middle, in radians. */
-const TAIL = { stiff: 7, air: 0.12, calms: 4.5, thick: 0.035, folds: 1.1 };
+/** A ponytail: how fast it falls into the shape that it was made in, how much the air holds it, how soon it hangs still on a head that is still, how thick it is, how far it bends in the middle, in radians, and how quickly it loses its speed on a back. */
+const TAIL = { stiff: 7, air: 0.12, calms: 4.5, thick: 0.035, folds: 1.1, rubs: 20 };
 const FALLS = 9.8;
 /** Seconds at a time, and metres in one picture that nobody goes: then the camera has cut to another moment. */
 const STEP = 1 / 120;
@@ -160,10 +160,16 @@ export function loosen(pos: ArrayLike<number>, bone: ArrayLike<number>, weight: 
         tops.push(high);
         tips.push(low);
       }
-      // A bob or a head full of curls is wider than that.
-      const wide = Array.from({ length: to - from }, (_, i) => from + i).some((i) => fade(i) === LOOSE && out(i) > 1.4 && Math.abs(pos[3 * i]!) > 0.1 * k);
       const mean = (all: readonly number[]): THREE.Vector3 => all.reduce((sum, i) => sum.add(place(i)), V()).divideScalar(Math.max(1, all.length));
       const [tied, end] = [mean(tops), mean(tips)];
+      // A strand that hangs beside the face is no part of it, and stays where it is.
+      const beside = new Set<number>();
+      for (const all of strips.values()) {
+        const at_ = mean(all);
+        if (Math.abs(at_.x) > 0.045 * k && at_.z > tied.z + 0.025 * k && at_.y < tied.y && all.every((i) => Math.abs(pos[3 * i]!) > 0.03 * k)) for (const i of all) beside.add(i);
+      }
+      // A bob or a head full of curls is wider than that.
+      const wide = Array.from({ length: to - from }, (_, i) => from + i).some((i) => fade(i) === LOOSE && !(tops.length && beside.has(i)) && out(i) > 1.4 && Math.abs(pos[3 * i]!) > 0.1 * k);
       // What is tied in the neck lies on the back, and does not swing.
       if (tops.length && !wide && tied.y > middle.y - 0.05 * k) {
         const way = end.clone().sub(tied);
@@ -173,7 +179,7 @@ export function loosen(pos: ArrayLike<number>, bone: ArrayLike<number>, weight: 
         let back = -Infinity;
         for (let i = from; i < to; i++) {
           const o = out(i);
-          if (o < 1.05) continue;
+          if (o < 1.05 || beside.has(i)) continue;
           const w = clamp(place(i).sub(tied).dot(way) / long, 0, 1) * smooth((o - 1.05) / 0.2);
           put(i, HAIR, w * w, 2 * w * (1 - w));
           if (w > 0.4 && w < 0.6) mid.push(i);
@@ -495,10 +501,13 @@ export class Drape {
         push.subVectors(r.p, head).sub(late);
         const far = push.length();
         if (far < most) r.p.addScaledVector(push, (most - far) / Math.max(1e-4, far));
+        let lies = 0;
         for (let again = 0; again < 3; again++) {
           const inside = push.subVectors(r.p, flat).sub(late).dot(out);
           // The shoulders are round: over them it lies free, and further down it is behind the back all the way.
-          if (inside > 0) r.p.addScaledVector(out, -inside * clamp((flat.y + late.y + 0.1 - r.p.y) / 0.12, 0, 1));
+          const below = clamp((flat.y + late.y + 0.1 - r.p.y) / 0.12, 0, 1);
+          if (inside > 0) r.p.addScaledVector(out, -inside * below);
+          if (inside > 0) lies = Math.max(lies, below);
           tight();
           // Hair bends, but it doesn't fold.
           const near = i ? push.subVectors(r.p, goes).length() : least;
@@ -508,6 +517,8 @@ export class Drape {
         // The head and the back stop it. They never throw it away, or it would go round and round.
         r.v.subVectors(r.p, was).divideScalar(Math.max(h, 1e-4));
         r.v.multiplyScalar(Math.min(1, fast / Math.max(1e-4, r.v.length())));
+        // And on a back it loses its speed, against that back.
+        r.v.lerp(moves, lies * (1 - Math.exp(-TAIL.rubs * h)));
         above = r.p;
       }
     }
