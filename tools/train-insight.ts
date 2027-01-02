@@ -7,13 +7,13 @@
  *
  *   node tools/train-insight.ts [rounds] [minutes of rallies per round] [epochs]
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { contextOf } from '../src/sim/context.ts';
 import { LOOKS, filled, loadInsight, seen } from '../src/sim/insight.ts';
 import { INSIGHT } from '../src/sim/insightWeights.ts';
 import { makePlayer, mindOf } from '../src/sim/players.ts';
-import { decide, estimate, notice } from '../src/sim/policy.ts';
+import { SHARP, decide, estimate, notice } from '../src/sim/policy.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Rng, hash } from '../src/sim/rng.ts';
 import { listOptions, rollOnce } from '../src/sim/rollout.ts';
@@ -23,22 +23,21 @@ import { parallel, serve } from './pool.ts';
 
 const OPTIONS = 16;
 const ROLLOUTS = 2;
-/** How often somebody does something else than they would in the rallies that it learns from. */
-const STRANGE = 0.12;
 /** The weakest players that it is for. A level 0 has to look at other things than a level 5, so it sees them all. */
 const WEAKEST = 6.5;
 /** What counts of the plain level, apart from the differences between options. */
 const LEVEL = 0.1;
 
-interface Look { seed: number; seconds: number; net: typeof INSIGHT }
+interface Look { seed: number; seconds: number; net: typeof INSIGHT; deep: number }
 interface Looked { x: Float32Array; y: Float32Array; n: number }
 interface Fit { x: Float32Array; y: Float32Array; seed: number; sizes: number[]; epochs: number; rate: number }
 interface Fitted { net: typeof INSIGHT; known: number; unknown: number }
 type Job = { look: Look } | { fit: Fit };
 
-function look({ seed, seconds, net }: Look): Looked {
+function look({ seed, seconds, net, deep }: Look): Looked {
   Object.assign(INSIGHT, net);
   loadInsight();
+  SHARP.look = deep;
   const rng = new Rng(seed);
   const xs: number[] = [];
   const ys: number[] = [];
@@ -78,11 +77,6 @@ function look({ seed, seconds, net }: Look): Looked {
             ys.push(wins[k]!);
           });
           n += picked.length;
-        }
-        // Now and then something else that looks good: whoever plays against them does other things than they would.
-        if (rally.shots > 0 && rng.next() < STRANGE) {
-          const all = listOptions(rally).filter((o) => notice(rally, o)).map((o) => ({ o, v: estimate(rally, o) })).sort((a, b) => b.v - a.v);
-          if (all.length > 0) Object.assign(ch, all[Math.floor(rng.next() ** 2 * all.length)]!.o);
         }
         rally.play(ch);
       }
@@ -239,7 +233,8 @@ if (!serve((job: Job) => ('look' in job ? look(job.look) : fit(job.fit))) && pro
   let net = INSIGHT;
   const all: Looked[] = [];
   for (let round = 1; round <= rounds; round++) {
-    const jobs = Array.from({ length: 16 }, (_, i): Job => ({ look: { seed: hash(round, i, 5), seconds: (minutes * 60) / 4, net } }));
+    // The first time the players go by the old rule of thumb, which is quick, and after that by what they have learned.
+    const jobs = Array.from({ length: 16 }, (_, i): Job => ({ look: { seed: hash(round, i, 5), seconds: (minutes * 60) / 4, net, deep: round === 1 ? 0 : 1 } }));
     all.push(...(await parallel<Job, Looked>(file, jobs)));
     const n = all.reduce((s, p) => s + p.n, 0);
     const x = new Float32Array(n * LOOKS);
@@ -256,16 +251,12 @@ if (!serve((job: Job) => ('look' in job ? look(job.look) : fit(job.fit))) && pro
     net = best!.net;
   }
   const rows = net.layers.map((l) => `    [${l.join(',')}],`).join('\n');
-  const into = new URL('../src/sim/insightWeights.ts', import.meta.url);
-  // What came before is for points that were played then, so it stays.
-  const older = readFileSync(into, 'utf8').split('\n\n').slice(1).join('\n\n');
-  writeFileSync(into, `/** What \`insight.ts\` thinks with. Fitted on rollouts by \`npm run train:insight\`; do not edit by hand. */
+  writeFileSync(new URL('../src/sim/insightWeights.ts', import.meta.url), `/** What \`insight.ts\` thinks with. Fitted on rollouts by \`npm run train:insight\`; do not edit by hand. */
 export const INSIGHT: { sizes: number[]; layers: number[][] } = {
   sizes: [${net.sizes.join(', ')}],
   layers: [
 ${rows}
   ],
 };
-
-${older}`);
+`);
 }

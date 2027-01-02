@@ -8,8 +8,8 @@
  */
 import { Kind, jamOf, pinnedOf, pressedOf, type Contact, type ContactKind } from './contact.ts';
 import type { Seat } from './context.ts';
-import { CRAFT, Rules } from './craft.ts';
-import { INSIGHT, INSIGHT_BEFORE } from './insightWeights.ts';
+import { CRAFT } from './craft.ts';
+import { INSIGHT } from './insightWeights.ts';
 import type { Body, Spot } from './movement.ts';
 import type { Arc, reply as Reply } from './reply.ts';
 import { SHOT_SPECS, type Spread, type Stroke } from './shots.ts';
@@ -38,9 +38,8 @@ let dir = 1;
 let us: readonly [Seat, Seat];
 let them: readonly [Seat, Seat];
 
-/** The ball that somebody can hit, how much of a lob it is (`lobbed`), and where the partner is by then. Points from before `Rules.Televised` are judged as they were then. */
-export function lookAtBall(seats: readonly Seat[], who: number, facing: number, c: Contact, lobbed: number, mate: Spot, rules: Rules): void {
-  net = rules >= Rules.Televised ? now : before;
+/** The ball that somebody can hit, how much of a lob it is (`lobbed`), and where the partner is by then. `first` is the seat of the first of the opponents. */
+export function lookAtBall(seats: readonly Seat[], who: number, facing: number, c: Contact, lobbed: number, mate: Spot): void {
   ball = c;
   dir = facing;
   const first = who < 2 ? 2 : 0;
@@ -77,8 +76,8 @@ export function lookAtBall(seats: readonly Seat[], who: number, facing: number, 
   put(n++, us[0].green);
   put(n++, us[1].green);
   filled = n;
-  net.known.fill(0);
-  gather(seen, net.layers[0]!, 0, BALL, net.known);
+  known.fill(0);
+  gather(seen, layers[0]!, 0, BALL, known);
 }
 
 /** One way to play it, right after `judge` in `policy.ts` has looked at it: the features, what that makes of them, the swing, the target, how it gets there, and the best answer. */
@@ -143,14 +142,11 @@ export function lookAtOption(features: Float64Array, estimate: number, s: Stroke
 /** How many of them were filled in. */
 export let filled = 0;
 
-/** What is in `insightWeights.ts`, ready to count with. */
-interface Net {
-  /** A row of weights per input, one for every neuron after it. The last row is the bias. */
-  layers: Float64Array[];
-  states: Float64Array[];
-  /** What the ball itself adds to every neuron of the first layer, which is the same for every option. */
-  known: Float64Array;
-}
+/** A row of weights per input, one for every neuron after it. The last row is the bias. */
+let layers: Float64Array[] = [];
+let states: Float64Array[] = [];
+/** What the ball itself adds to every neuron of the first layer, which is the same for every option. */
+let known = new Float64Array(0);
 
 /** Adds what the inputs from `from` until `to` count for to the neurons in `out`. Four at a time, because that is a lot quicker. */
 function gather(input: Float64Array, w: Float64Array, from: number, to: number, out: Float64Array): void {
@@ -168,32 +164,25 @@ function gather(input: Float64Array, w: Float64Array, from: number, to: number, 
   }
 }
 
-function load({ sizes, layers }: typeof INSIGHT): Net {
-  // Every layer gets a multiple of four neurons, so `gather` can take four at a time. The ones that are not in the file stay zero.
-  const wide = sizes.map((n, k) => (k === 0 ? n : Math.ceil(n / 4) * 4));
-  return {
-    // In the file the weights stand per neuron, the bias first.
-    layers: layers.map((l, k) => {
-      const [m, n] = [sizes[k]!, wide[k + 1]!];
-      const w = new Float64Array((wide[k]! + 1) * n);
-      for (let j = 0; j < sizes[k + 1]!; j++) for (let i = 0; i <= m; i++) w[(i === 0 ? wide[k]! : i - 1) * n + j] = l[j * (m + 1) + i]!;
-      return w;
-    }),
-    states: wide.slice(1).map((n) => new Float64Array(n)),
-    known: new Float64Array(wide[1]!),
-  };
-}
-const before = load(INSIGHT_BEFORE);
-let now = load(INSIGHT);
-let net = now;
 /** Call this after changing `INSIGHT`. */
 export function loadInsight(): void {
-  net = now = load(INSIGHT);
+  const { sizes } = INSIGHT;
+  // Every layer gets a multiple of four neurons, so `gather` can take four at a time. The ones that are not in the file stay zero.
+  const wide = sizes.map((n, k) => (k === 0 ? n : Math.ceil(n / 4) * 4));
+  // In the file the weights stand per neuron, the bias first.
+  layers = INSIGHT.layers.map((l, k) => {
+    const [m, n] = [sizes[k]!, wide[k + 1]!];
+    const w = new Float64Array((wide[k]! + 1) * n);
+    for (let j = 0; j < sizes[k + 1]!; j++) for (let i = 0; i <= m; i++) w[(i === 0 ? wide[k]! : i - 1) * n + j] = l[j * (m + 1) + i]!;
+    return w;
+  });
+  states = wide.slice(1).map((n) => new Float64Array(n));
+  known = new Float64Array(wide[1]!);
 }
+loadInsight();
 
 /** What `seen` is worth: the chance to win the point, give or take what is the same for every option. */
 export function insight(): number {
-  const { layers, states, known } = net;
   const w = layers[0]!;
   let from = states[0]!;
   const bias = LOOKS * from.length;
