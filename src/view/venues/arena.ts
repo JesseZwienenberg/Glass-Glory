@@ -46,6 +46,8 @@ export interface Arena {
   posts: string;
   gates: string;
   glass: string;
+  /** Posts between the glass, see `Venue`. No court of the tour has them. */
+  framed?: boolean;
   line?: Venue['line'];
   /** Whatever else there is. */
   more?(k: { place: Place; lit: Props; glow: Props; far: Props }): void;
@@ -337,6 +339,7 @@ export function arena(a: Arena): Venue {
     steel: { color: '#101218', metalness: 0.6, roughness: 0.42 },
     wire: { color: '#39404e', opacity: 0.58, near: 0.12 },
     glass: a.glass,
+    framed: a.framed ?? false,
     tape: { emissive: '#b9c6de', glow: 0.28 },
     print,
     posts: a.posts,

@@ -28,6 +28,8 @@ export interface Venue {
   steel: { color: string; metalness: number; roughness: number };
   wire: { color: string; opacity: number; near: number };
   glass: string;
+  /** Steel posts between the panes of glass and at its corners, as older courts have. Without this the glass stands by itself. */
+  framed?: boolean;
   tape: { emissive: string; glow: number };
   /** What is printed on the net, seen from either side: the picture is 10 metres wide and as high as the net. Without it the net is plain. */
   print?: THREE.Texture;

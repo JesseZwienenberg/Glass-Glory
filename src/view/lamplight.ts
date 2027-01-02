@@ -105,6 +105,8 @@ export interface Lamplight {
   add(f: Figure, group: THREE.Object3D): () => void;
   /** Where the lamps are, four at most, and the colour of the floor without them. The sun is one lamp, very far away. */
   set(from: readonly Spot[], night: THREE.ColorRepresentation): void;
+  /** Whether there are posts between the panes of glass. Comes before `set`, which draws what stands still. */
+  framed(yes: boolean): void;
   /** How dark it is without them, from 0 to 1. */
   dark(much: number): void;
   /** Has to be done before every picture of the court. */
@@ -132,7 +134,9 @@ export function buildLamplight(renderer: THREE.WebGLRenderer, scene: THREE.Scene
     return mesh;
   };
   // Thin bars high up lose most of their shadow on the way down.
-  fixed.add(...[netTape(), netPosts()].map((g) => body(g, solid)), body(allSteel(), flat(0.45)), body(netSheet(), flat(0.3)));
+  const thin = flat(0.45);
+  const frames = [false, true].map((framed) => body(allSteel(framed), thin));
+  fixed.add(...[netTape(), netPosts()].map((g) => body(g, solid)), ...frames, body(netSheet(), flat(0.3)));
 
   // Softens in two steps, one along each side, on a picture with few points.
   const blur = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -225,6 +229,9 @@ export function buildLamplight(renderer: THREE.WebGLRenderer, scene: THREE.Scene
       for (const { mesh } of everybody) (mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = count;
       for (const m of fixed.children) ((m as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount = count;
       cleared(() => on(still, fixed));
+    },
+    framed(yes) {
+      frames.forEach((m, i) => { m.visible = yes === (i === 1); });
     },
     dark(much) {
       uniforms.uDark.value = much;
