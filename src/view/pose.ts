@@ -20,7 +20,7 @@ import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from
 import { TAPPED, giveAt } from './netting.ts';
 import { baseYaw, looks as looksTo, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { ALERT, BOTH, PRO, SERVER, dip } from './strokes.ts';
-import { LASTS, goingOf, momentOf, muchOf, paceOf, startOf, type Going, type Moment } from './take.ts';
+import { LASTS, TOES, goingOf, momentOf, muchOf, paceOf, raises, startOf, stretches, type Going, type Moment, type Raised } from './take.ts';
 import { TAKES } from './takes.ts';
 import { SWEET, TOES_OUT, between, goesBetween, type Between } from './tweener.ts';
 
@@ -449,6 +449,12 @@ function keyOf(m: Moment, { s, hipY, shoulderY, upper, fore, fist, rest }: Dims,
   };
 }
 
+const raising = Q();
+/** The way of a racket that goes up along with the arm. */
+function raisedBy(d: N3, { around, angle }: Raised, much: number): N3 {
+  return fk.d.set(...d).applyQuaternion(raising.setFromAxisAngle(fk.to.set(...around), angle * much)).toArray();
+}
+
 /** Metres per second from which the racket arm begins to swing along with a run, and in how many more it does so all the way. The free arm does so sooner. */
 const SWINGS_ALONG = { racket: [1.8, 2.4], free: [0.5, 1.1] } as const;
 /** How far the head of the racket points ahead in a run, at least, and to the side that is away from the body when the hand is behind it. And how far to its own side the elbow of an arm that hangs points at least. */
@@ -595,8 +601,9 @@ const skinOf = (r: number): number => r * (1 - smooth((Math.abs(r) - 2.3) / (Mat
 
 /** How much a free hand that is up points at the ball, from 0 to 1. The rest is how it was held in the take. */
 const POINTS = 0.8;
-/** How much higher a shoulder gets when the arm stretches up all the way, in metres. */
-const RISES = 0.16;
+/** How much higher a shoulder gets when the arm stretches up all the way, in metres. And how much higher it is for an overhead than somebody who stands there untwisted would have it. */
+const RISES = 0.07;
+const SHRUGS = 0.16;
 
 /**
  * A split step, as measured in 546 of them on film. In seconds from the hit of the other pair: when it starts, when they are off the floor the highest,
@@ -831,15 +838,21 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const over = heading === '' && !take && s.kind !== 'feed' && start === s.t + first ? 1 : smooth((t - start) / takes);
     const before = { key, hips: hipTwist, chest: chestTwist };
     const plain = (x: Swinging): Key => ({ ...x.hit, u: 0, r: ZERO });
-    const best = take ? keyOf(momentOf(take, 0), D, p.left) : null;
+    const moment = take ? momentOf(take, 0) : null;
+    const best = moment ? keyOf(moment, D, p.left) : null;
+    /** Where the shoulder of that arm is then. */
+    const real = best ? fk.sh.clone() : null;
+    const up = take ? raises(take, s.at.y / hs) : null;
     const hit = pro ? mixKey(plain(fun), plain(pro), skill) : best ? mixKey(plain(fun), { ...best, r: ZERO }, skill) : plain(fun);
     if (pro || s.both) hit.d = arc(hit.d, dip(hit.d, s.at.y / hs, s.both), s.both ? 1 : skill, ZERO);
     // The hand must put the sweet spot on the ball at contact.
     const off = lunge ? { x: aside * farTo(lunge, s.at.y), z: ahead * farTo(lunge, s.at.y) } : taps !== null ? tapAt(taps) : { ...meets(s.kind, s.at.y, take ? 0 : skill, undefined, s.both) };
     const d = tmp.c.set(...hit.d).normalize().clone();
-    if (best) {
-      off.x = mix(off.x, best.r[0] * D.s + d.x * D.sweet, skill);
-      off.z = mix(off.z, best.r[2] * D.s + d.z * D.sweet, skill);
+    if (best && up) {
+      off.x = mix(off.x, best.r[0] * D.s + d.x * D.sweet + up.x * D.s, skill);
+      off.z = mix(off.z, best.r[2] * D.s + d.z * D.sweet + up.z * D.s, skill);
+      hit.d = raisedBy(d.toArray(), up, skill);
+      d.set(...hit.d);
     }
     if (s.far) Object.assign(off, further(off, s.far));
     const armLen = (D.upper + D.fore) * 0.985 + D.fist * 0.7;
@@ -869,6 +882,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       }
       for (let i = 0; i < 3; i++) shoulder[i] = mix(shoulder[i]!, at.getComponent(i), skill);
     }
+    // An arm that goes up takes its shoulder along.
+    if (real) real.y += RISES * clamp((grip[1] - real.y) / armLen, 0, 1);
+    if (real) for (let i = 0; i < 3; i++) shoulder[i] = mix(shoulder[i]! + (above && i === 1 ? SHRUGS : 0), real.getComponent(i), skill);
     // For a trick the body twists and bends far enough to matter: down to a ball that is out of reach. And over the net to one behind it, or to the net itself for a tap in it.
     let { pitch } = hit;
     if (s.kind === s.trick || OVER.has(s.kind) || taps !== null) {
@@ -886,16 +902,19 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const flat = (grip[0] - shoulder[0]) ** 2 + (grip[2] - shoulder[2]) ** 2;
     const room = Math.sqrt(Math.max(0.0025, armLen * armLen - flat));
     /** How much higher this ball is than the one in the take. The body makes up for most of it, and the arm for the rest, as far as it can. */
-    const higher = best ? (grip[1] - best.r[1] * hs) * (grip[1] > best.r[1] * hs ? 0.3 : 0.8) : 0;
-    const short = Math.max(0, grip[1] - shoulder[1] - room - (above && best ? RISES : 0));
-    const lift = mix(short, Math.max(short, higher), best ? skill : 0);
+    const higher = best ? (grip[1] > best.r[1] * hs ? Math.max(0, s.at.y - hs * (take!.at[1]! + up!.by)) : (grip[1] - best.r[1] * hs) * 0.8) : 0;
+    const short = Math.max(0, grip[1] - shoulder[1] - room);
     const drop = Math.max(0, shoulder[1] - grip[1] - room);
-    // First on the toes. What is still missing is a jump, that takes as long as gravity makes it.
-    const toes = Math.min(lift, 0.09 * D.s);
+    const deep = smooth(1 - Math.abs(u) / 0.45) * over;
+    /** In a take the knees were bent: they stretch first, as far as the legs are long enough for where the feet are. */
+    const legs = moment ? Math.min(Math.max(short, higher), stretches(moment) * hs) * skill : 0;
+    extraLow -= (legs / D.s) * deep;
+    // Then on the toes. What is still missing is a jump, that takes as long as gravity makes it.
+    const lift = Math.max(0, mix(short, Math.max(short, Math.min(higher, legs + TOES * D.s)), best ? skill : 0) - legs);
+    const toes = Math.min(lift, TOES * D.s);
     tall += over * toes * smooth(1.6 - Math.abs(u) / 0.16);
     if (lift > toes) hop += over * (lift - toes) * Math.max(0, 1 - u ** 2 / Math.max(0.026, (lift - toes) / 4.9));
     if (above) tilt += over * 0.24 * smooth(1.5 - Math.abs(u + 0.02) / 0.2) * (1 - skill);
-    const deep = smooth(1 - Math.abs(u) / 0.45) * over;
     extraLow += (Math.min(drop, 0.36 * D.s) * (1 - skill) * (lunge?.ready ?? 1) + (knees * down + clamp(-higher, 0, 0.3) / D.s) * skill) * deep;
     bend += (clamp((drop - 0.3 * D.s) * 2, 0, 0.4) * (1 - skill) + STOOP * down * skill) * deep;
     const contact: Key = { ...hit, u: 0, pitch, r: [grip[0] / D.s, grip[1] / hs, grip[2] / D.s] };
@@ -917,6 +936,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const key = keyOf(momentOf(take!, when), D, p.left);
       const near = smooth(1 - Math.abs(when) / 0.24);
       for (let i = 0; i < 3; i++) key.r[i]! += (contact.r[i]! - best!.r[i]!) * near;
+      if (up!.angle > 0) key.d = raisedBy(key.d, up!, near);
       if (skill < 1) key.d = arc(key.d, contact.d, near, ZERO);
       // The hand that went up to the ball then goes to where this one is.
       if (above) key.aim = POINTS * smooth((key.l[1] - 1.15) / 0.45) * (1 - smooth((when + 0.32) / 0.2));

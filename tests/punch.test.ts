@@ -106,8 +106,8 @@ describe('how hard a ball is hit', () => {
     const cut = strokes.filter(({ s }) => ['vol', 'bhvol'].includes(swingOf(s.shot, s.contact, s.trick)) && s.top < -170 && Math.abs(s.contact.y) > 1.5);
     const high = cut.filter(({ s }) => s.contact.z > 1.75).slice(0, 20).map(({ f, s }) => hit(f, s, false));
     expect(high.length).toBeGreaterThan(5);
-    // It was 7 centimetres, and then a racket can only push.
-    expect(mean(high.map((h) => h.above))).toBeGreaterThan(0.18);
+    // It was 7 centimetres, and then a racket can only push. Nobody jumps for these any more: they stretch their legs towards the ball, and the racket rises with them.
+    expect(mean(high.map((h) => h.above))).toBeGreaterThan(0.15);
     expect(mean(high.map((h) => h.down))).toBeGreaterThan(4.5);
     // The same volleys as a reflex: the picture shows a block then. Whoever takes one at full stretch only reaches for it.
     const quick = cut.filter(({ s }) => s.contact.z > 1 && !s.contact.lunge).slice(0, 60).map(({ f, s }) => {
