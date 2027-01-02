@@ -146,6 +146,8 @@ export interface Physics {
   drives: boolean;
   /** A hard ball without topspin comes off the back glass faster the harder it goes in, see `LIVELY`. False for points from before that: then a harder one came off slower. */
   lively: boolean;
+  /** The first pane of the side glass is glass to the top, see `sideGlassHeight`. False for points from before that: then the last metre of it was wire. */
+  clear: boolean;
   windX: number;
   windY: number;
 }
@@ -203,6 +205,7 @@ export function physicsOf(c: Conditions): Physics {
     wears: true,
     drives: true,
     lively: true,
+    clear: true,
     settled: true,
     windX: c.indoor ? 0 : c.windX,
     windY: c.indoor ? 0 : c.windY,
@@ -936,7 +939,7 @@ function touch(out: Flight, ph: Physics, hit: number, dir: number, t: number, rn
   // A wall. Decide between glass, mesh and over the top.
   const side = hit === Hit.Side;
   const top = side ? sideFenceHeight(depth) : BACK_FENCE;
-  const glass = side ? sideGlassHeight(depth) : BACK_GLASS;
+  const glass = side ? sideGlassHeight(depth, ph.clear) : BACK_GLASS;
   if (side && stage > 0 && ph.outside && pastFence(depth, z)) {
     flags.outside = true;
     out.leftT = t;

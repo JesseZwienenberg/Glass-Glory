@@ -227,9 +227,11 @@ export const Rules = {
   Astride: 98,
   /** And a block that they could already make comes back as often as it did: only the ones of `LAST_BLOCK` need the time of `KEPT.calmly` in `weak.ts`. */
   Sturdy: 99,
+  /** The first pane of the side glass is glass to the top, as on the courts of today: see `sideGlassHeight` in `court.ts`. */
+  Clear: 101,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Sturdy;
+export const NOW: Rules = Rules.Clear;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

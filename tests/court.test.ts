@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { HALF_LENGTH, HALF_WIDTH, netHeight, pastFence, sideFenceHeight, sideGlassHeight } from '../src/sim/court.ts';
 import { End, Ev, Flight, NORMAL_CONDITIONS, freeFlight, losesPoint, physicsOf, simulate, type Launch, type Physics, type ServeBox } from '../src/sim/physics.ts';
 import { Rng } from '../src/sim/rng.ts';
+import { glassRects, meshRects, type Rect } from '../src/view/court.ts';
 
 const G = 9.81;
 const real = physicsOf(NORMAL_CONDITIONS);
@@ -32,9 +33,26 @@ describe('the court', () => {
     expect(netHeight(-5)).toBeCloseTo(0.92);
   });
 
-  test('has stepped side glass with mesh above and beside it', () => {
-    expect([9, 7, 5].map(sideGlassHeight)).toEqual([3, 2, 0]);
+  test('has side glass with mesh beside it, and above the last two metres', () => {
+    expect([9, 7, 5].map((d) => sideGlassHeight(d))).toEqual([3, 3, 0]);
+    expect([9, 7, 5].map((d) => sideGlassHeight(d, false))).toEqual([3, 2, 0]);
     expect([9, 7, 5].map(sideFenceHeight)).toEqual([4, 3, 3]);
+  });
+
+  test('has glass to the top on the first pane, and wire there in points from before that', () => {
+    // Into their own side wall, 7 m from the net.
+    const l = through([2, -7, 1], [HALF_WIDTH, -7, 2.5], 0.3);
+    const meets = (clear: boolean): number => simulate(new Flight(), { ...vacuum, clear }, 0, l, new Rng(1), null).evKind[0]!;
+    expect(meets(true)).toBe(Ev.Glass);
+    expect(meets(false)).toBe(Ev.Mesh);
+  });
+
+  test('is drawn as the ball meets it', () => {
+    for (const depth of [0.5, 2, 5.5, 6.5, 7.5, 8.5, 9.5]) for (const z of [-depth, depth]) for (const up of [0.5, 1.5, 2.5, 3.5]) {
+      const has = (rects: Rect[]): boolean => rects.some((r) => z > r.x0 && z < r.x1 && up > r.y0 && up < r.y1);
+      expect([has(glassRects('left')), has(meshRects('left'))], `${depth} m from the net, ${up} m high`)
+        .toEqual([up < sideGlassHeight(depth), up > sideGlassHeight(depth) && !pastFence(depth, up)]);
+    }
   });
 });
 

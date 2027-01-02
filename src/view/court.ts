@@ -11,18 +11,18 @@ export function glassRects(wall: Wall): Rect[] {
     return [-5, -3, -1, 1, 3].map((x) => ({ x0: x, x1: x + 2, y0: 0, y1: 3 }));
   }
   return [
-    { x0: -10, x1: -8, y0: 0, y1: 3 }, { x0: -8, x1: -6, y0: 0, y1: 2 },
-    { x0: 6, x1: 8, y0: 0, y1: 2 }, { x0: 8, x1: 10, y0: 0, y1: 3 },
+    { x0: -10, x1: -8, y0: 0, y1: 3 }, { x0: -8, x1: -6, y0: 0, y1: 3 },
+    { x0: 6, x1: 8, y0: 0, y1: 3 }, { x0: 8, x1: 10, y0: 0, y1: 3 },
   ];
 }
 
 export function meshRects(wall: Wall): Rect[] {
   if (wall === 'far' || wall === 'near') return [{ x0: -5, x1: 5, y0: 3, y1: 4 }];
   return [
-    { x0: -10, x1: -8, y0: 3, y1: 4 }, { x0: -8, x1: -6, y0: 2, y1: 3 },
+    { x0: -10, x1: -8, y0: 3, y1: 4 },
     { x0: -6, x1: -1, y0: 0, y1: 3 }, { x0: 1, x1: 6, y0: 0, y1: 3 },
     { x0: -1, x1: 1, y0: 2.1, y1: 3 },
-    { x0: 6, x1: 8, y0: 2, y1: 3 }, { x0: 8, x1: 10, y0: 3, y1: 4 },
+    { x0: 8, x1: 10, y0: 3, y1: 4 },
   ];
 }
 
@@ -80,7 +80,7 @@ export function steel(part: Steel, k = 0.07): THREE.BufferGeometry {
   const x = (part === 'left' || part === 'nearLeft' ? -1 : 1) * (5 + o);
   const s = part === 'nearLeft' || part === 'nearRight' ? 1 : -1;
   g.push(box(x, 2, s * 8, k, 4, k), box(x, 1.5, s * 6, k, 3, k));
-  g.push(box(x, 4, s * 9, k * 0.8, k * 0.8, 2), box(x, 3, s * 8, k * 0.8, k * 0.8, 4), box(x, 2, s * 7, k * 0.8, k * 0.8, 2));
+  g.push(box(x, 4, s * 9, k * 0.8, k * 0.8, 2), box(x, 3, s * 8, k * 0.8, k * 0.8, 4));
   if (s < 0) {
     for (const z of [-3.5, -1, 1, 3.5]) g.push(box(x, 1.5, z, k, 3, k));
     g.push(box(x, 3, 0, k * 0.8, k * 0.8, 12), box(x, 2.1, 0, k * 0.8, k * 0.8, 2));
