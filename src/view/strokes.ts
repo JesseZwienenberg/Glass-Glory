@@ -122,8 +122,7 @@ export const PRO: Partial<Record<SwingKind, Stroke>> = {
   },
   bhboast: {
     at: always(0.7, 0.5),
-    // A hand further back has the forearm in the belly.
-    prep: [{ u: -0.38, r: [0.43, 1.02, 0.04], d: [0.35, 0.5, -0.75], l: [0.47, 1.12, -0.06], twist: 1.1, pitch: 0.24, low: 0.2, hold: 1, side: 0.7 }],
+    prep: [{ u: -0.38, r: [0.52, 1.06, -0.04], d: [0.35, 0.5, -0.75], l: [0.54, 1.16, -0.16], twist: 1.1, pitch: 0.24, low: 0.2, hold: 1, side: 0.7 }],
     hit: { d: [0.82, -0.35, 0.45], l: [0.42, 1.06, -0.3], twist: 0.9, pitch: 0.34, low: 0.26, side: 0.6, wide: 0.08 },
     after: [
       { u: 0.2, r: [-0.2, 1.42, 0.64], d: [-0.05, 0.9, 0.4], l: [0.56, 1.08, -0.4], twist: 0.35, pitch: 0.2, low: 0.2, side: 0.5 },
