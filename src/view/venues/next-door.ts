@@ -91,7 +91,7 @@ function split(cage: THREE.BufferGeometry, free: (x: number, z: number) => boole
 }
 
 /** Puts these courts around ours. The result makes way for a camera, see `Venue.screens`. */
-export function nextDoor(place: Place, lit: Props, glow: Props, courts: readonly NextDoor[], look: { turf: string; steel: string; wire: string; glass: string }): Screen[] {
+export function nextDoor(place: Place, lit: Props, glow: Props, courts: readonly NextDoor[], look: { turf: string; steel: string; wire: string; glass: string; framed?: boolean }): Screen[] {
   const pane = paneTexture();
   const wire = wireTexture(0.08, 0.075);
   const glassMat = (): THREE.Material => world(new THREE.MeshBasicMaterial({ map: pane, color: look.glass, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
@@ -121,7 +121,7 @@ export function nextDoor(place: Place, lit: Props, glow: Props, courts: readonly
     const side = x < 0 ? -1 : 1;
     // No camera stands behind the glass of our own court there.
     const free = (px: number, pz: number): boolean => px * side < FREE && Math.abs(pz) < 10;
-    const [stay, go] = split(there(allSteel(0.08)), free);
+    const [stay, go] = split(there(allSteel(!!look.framed, 0.08)), free);
     if (stay) lit.whole(() => lit.add(stay, look.steel), part);
     if (go) keep('steel', String(side), go);
     for (const [kind, rects] of [['glass', glassRects], ['wire', meshRects]] as const) {

@@ -67,19 +67,23 @@ export const box = (x: number, y: number, z: number, w: number, h: number, d: nu
 /** Pieces of steel: the ends, the sides, and what stands beside our own corner, because an ordinary camera looks through that as well. */
 export type Steel = Wall | 'nearLeft' | 'nearRight';
 
-/** Steel posts and rails. The near end is separate, because the camera looks through it. */
-export function steel(part: Steel, k = 0.07): THREE.BufferGeometry {
+/**
+ * Steel posts and rails. The near end is separate, because the camera looks through it. Only a `framed` court has posts between its panes of glass: on
+ * others the glass stands by itself, up to the corners, and there are only short posts for the wire on top of it.
+ */
+export function steel(part: Steel, framed: boolean, k = 0.07): THREE.BufferGeometry {
   const g: THREE.BufferGeometry[] = [];
   const o = k / 2 + 0.012;
+  const post = (x: number, z: number): THREE.BufferGeometry => (framed ? box(x, 2, z, k, 4, k) : box(x, 3.5, z, k, 1, k));
   if (part === 'near' || part === 'far') {
     const z = (part === 'near' ? 1 : -1) * (10 + o);
-    for (const x of [-5, -3, -1, 1, 3, 5]) g.push(box(x + Math.sign(x) * (Math.abs(x) === 5 ? o : 0), 2, z, k, 4, k));
+    for (const x of [-5, -3, -1, 1, 3, 5]) g.push(post(x + Math.sign(x) * (Math.abs(x) === 5 ? o : 0), z));
     for (const y of [3, 4]) g.push(box(0, y, z, 10 + 2 * k, k * 0.8, k * 0.8));
     return mergeGeometries(g);
   }
   const x = (part === 'left' || part === 'nearLeft' ? -1 : 1) * (5 + o);
   const s = part === 'nearLeft' || part === 'nearRight' ? 1 : -1;
-  g.push(box(x, 2, s * 8, k, 4, k), box(x, 1.5, s * 6, k, 3, k));
+  g.push(post(x, s * 8), box(x, 1.5, s * 6, k, 3, k));
   g.push(box(x, 4, s * 9, k * 0.8, k * 0.8, 2), box(x, 3, s * 8, k * 0.8, k * 0.8, 4));
   if (s < 0) {
     for (const z of [-3.5, -1, 1, 3.5]) g.push(box(x, 1.5, z, k, 3, k));
@@ -96,8 +100,8 @@ export function gate(wall: 'left' | 'right', k = 0.1): THREE.BufferGeometry {
 }
 
 /** All of it in one piece. */
-export const allSteel = (k = 0.07): THREE.BufferGeometry =>
-  mergeGeometries((['far', 'left', 'right', 'near', 'nearLeft', 'nearRight'] as const).map((part) => steel(part, k)));
+export const allSteel = (framed: boolean, k = 0.07): THREE.BufferGeometry =>
+  mergeGeometries((['far', 'left', 'right', 'near', 'nearLeft', 'nearRight'] as const).map((part) => steel(part, framed, k)));
 
 /** Service lines and the centre line, as thin quads. */
 export function lines(width = 0.07, y = 0.006): THREE.BufferGeometry {

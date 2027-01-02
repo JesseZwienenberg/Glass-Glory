@@ -16,6 +16,10 @@ test('the list is complete, and every court has a place', () => {
   for (const c of COURTS) expect(c.color).toMatch(/^#[0-9a-f]{6}$/);
 });
 
+test('only the courts that have steel between their glass in real life have it here', () => {
+  expect(COURTS.filter((c) => VENUES[c.id]().framed).map((c) => c.id).sort()).toEqual(['floodlight', 'plaza', 'tch']);
+});
+
 describe.each(Object.entries(ARENAS))('%s', (id, build) => {
   const venue = build();
   const meshes: THREE.Mesh[] = [];

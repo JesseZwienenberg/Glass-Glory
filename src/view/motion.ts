@@ -701,6 +701,8 @@ export class Puppet {
   /** From 0 on the ball to 1 between two strokes: how much the hips can go where the feet want them. And how much higher they are for feet that are close together, in metres. */
   free = 1;
   raised = 0;
+  /** And how much that is going to be: it follows this, so that it never starts at full speed. */
+  raising = 0;
   /** Where the middle of their weight is, from the middle of the body. */
   readonly weight: P2 = { x: 0, z: 0 };
   /** How much lower the hips are because the feet stand far apart, in metres. */
