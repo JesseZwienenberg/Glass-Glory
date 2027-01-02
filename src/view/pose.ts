@@ -277,6 +277,9 @@ const STOOPS: Record<Technique, { low: number; pitch: number; lean: number; nod:
   tap: { low: 0.3, pitch: 0.9, lean: -0.1, nod: 0.45, sways: 0 },
   foot: { low: 0.16, pitch: 0.62, lean: -0.24, nod: 0.5, sways: 0.07 },
 };
+/** Down on the heels at the net, under a ball of the partner: the racket between the knees, the eyes on the other pair. How much lower the hips are, in metres, and how far the back bends and the head goes down with it, in radians. */
+const DUCKS = { low: 0.4, pitch: 0.42, nod: 0.12 } as const;
+const DUCKED: Pick<Key, 'r' | 'd' | 'l' | 'twist' | 'hold'> = { r: [-0.08, 0.86, 0.42], d: [0.3, 0.55, 0.78], l: [0.13, 0.88, 0.44], twist: 0, hold: 1 };
 /** For every metre that the hand is still too high: how much further the back bends, in radians, and the hips go down, in metres, how quickly they do, and how low hips get, as a part of how high they are. */
 const FURTHER_DOWN = { bows: 1.1, sinks: 0.6, quick: 30, lowest: 0.48 } as const;
 /** Seconds in which the arm goes on from there to the stroke with which they hit the ball to the server. */
@@ -1168,6 +1171,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     key.low += (clamp(0.42 - p.high * 0.3, 0.06, 0.34) - key.low) * grab;
     hop += clamp(p.high - 2.1, 0, 0.6) * 0.55 * grab * (1 - run);
   }
+  const ducks = (a.ducks ?? 0) * (1 - inSwing) * (1 - slump);
+  if (ducks > 0) key = mixKey(key, { ...key, ...DUCKED }, ducks, ducks, p.sidesOf('ducks'));
 
   const [lvx, lvz] = toLocal(a.vx, a.vz);
   /** From 1 to -1: they run forward, sideways or backwards. */
@@ -1216,7 +1221,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const wished = wish < 0.7 * sits ? wish : sits * (0.7 + 0.3 * Math.tanh((wish / sits - 0.7) / 0.3));
   /** Between two points people walk and stand with their legs nearly straight: how high the hips are only depends on their feet. */
   const strolls = smooth((carry - 0.3) / 0.7) * (1 - stroke);
-  let low = mix(wished, (STROLL.low + STROLL.tired * p.tired) * D.s, strolls) + stoops.low * stoop * D.s;
+  let low = mix(wished, (STROLL.low + STROLL.tired * p.tired) * D.s, strolls) + (stoops.low * stoop + DUCKS.low * ducks) * D.s;
   if (!asks && !tells && p.dt > 0) {
     // Knees bend as far as in the recording: where the feet are closer together than there, that leaves the hips higher. Or somebody would squat down before they step out to a low ball.
     const [l, r] = dance?.feet ?? [];
@@ -1253,7 +1258,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   // For a high five they stand up straight, or the hands don't meet.
   const leans = LEAN * (1 - 0.6 * inSwing) * (1 - clap);
   const lean = tilt + (key.tilt ?? 0) + stoops.lean * stoop + clamp(lvx * 0.012 * (1 - taken) + lpx * leans, -0.26, 0.26) + clamp(gx * 0.28, -0.4, 0.4) * grab;
-  const pitch = mix(key.pitch, g.chest[0]!, trunkOf * 0.8) + bend + stoops.pitch * stoop + D.stoop * (1 - inSwing) + clamp(lvz * 0.008 * (1 - taken) + lpz * leans * (1 - taken * (lpz < 0 ? HAS.stop : HAS.go)), -0.2, 0.26) + clamp(gz * 0.15, -0.1, 0.25) * grab + breathe * 0.008
+  const pitch = mix(key.pitch, g.chest[0]!, trunkOf * 0.8) + bend + stoops.pitch * stoop + DUCKS.pitch * ducks + D.stoop * (1 - inSwing) + clamp(lvz * 0.008 * (1 - taken) + lpz * leans * (1 - taken * (lpz < 0 ? HAS.stop : HAS.go)), -0.2, 0.26) + clamp(gz * 0.15, -0.1, 0.25) * grab + breathe * 0.008
     + idle[6]! * wait;
 
   rot.root.makeRotationY(yaw).setPosition(a.x, 0, a.z);
@@ -2296,7 +2301,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   }
   const { mien } = p;
   rot.head.makeRotationFromEuler(euler.set(
-    p.nod * (1 - slump) + CLAP.nods * slap.nod + PLEADS.nods * excuse.nod * sorry + stoops.nod * stoop + Math.max(slump * 0.5, HANGS_HEAD * p.tired * carry) + mien.sway.pitch + (act?.nod ?? 0) * passes, ly + mien.sway.yaw + (act?.look ?? 0) * passes, mien.sway.roll - (act?.tilt ?? 0) * passes, 'YXZ',
+    p.nod * (1 - slump) + CLAP.nods * slap.nod + PLEADS.nods * excuse.nod * sorry + stoops.nod * stoop + DUCKS.nod * ducks + Math.max(slump * 0.5, HANGS_HEAD * p.tired * carry) + mien.sway.pitch + (act?.nod ?? 0) * passes, ly + mien.sway.yaw + (act?.look ?? 0) * passes, mien.sway.roll - (act?.tilt ?? 0) * passes, 'YXZ',
   ));
   if (plunge && flies > 0) rot.head.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.head).slerp(tmp.r.setFromRotationMatrix(tmp.m.copy(lying).multiply(plunge.rolled ? leaning(plunge.rolled.head) : M().makeRotationX(plunge.nods))), flies));
   rot.neck.makeRotationFromQuaternion(tmp.q.setFromRotationMatrix(rot.chest).slerp(tmp.r.setFromRotationMatrix(rot.head), 0.5));

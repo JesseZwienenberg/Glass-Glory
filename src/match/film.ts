@@ -20,6 +20,7 @@ import { FALLEN, fallOf, type Fall } from './falls.ts';
 import { after } from './loose.ts';
 import { COMES, clearlyGone, clearlyLeft, clearlyOut } from './obvious.ts';
 import { realTrick, trickFor, type Trick } from './tricks.ts';
+import { duckFor, type Duck } from './ducks.ts';
 import { tryFor, type Try } from './tries.ts';
 
 export type Surface = 'turf' | 'glass' | 'mesh' | 'net';
@@ -1033,6 +1034,23 @@ export function place(film: Film, who: number, t: number, out: Spot): Spot {
 const ROLLS_ON = 0.9;
 const rolling: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 
+const ducksOf = new WeakMap<Stroke, { state: unknown[]; found: Duck | null }>();
+const inWay: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
+/** What the partner of whoever hits stroke `i` does when they stand at the net right in its way: see `ducks.ts`. */
+export function duckOf(film: Film, i: number): Duck | null {
+  const s = film.strokes[i];
+  if (!s || i === 0) return null;
+  const seat = s.hitter ^ 1;
+  const next = film.strokes[i + 1]?.at ?? Infinity;
+  const b = s.after[seat]!;
+  const state = [next, s.path, b.tx, b.ty, s.turns.length];
+  const had = ducksOf.get(s);
+  if (had?.state.every((v, k) => v === state[k])) return had.found;
+  const found = duckFor(s.at, (u) => ballOn(s.path, u), (u) => place(film, seat, s.at + u, inWay), next);
+  ducksOf.set(s, { state, found });
+  return found;
+}
+
 const triesOf = new WeakMap<Stroke, { state: unknown[]; found: Try | null }[]>();
 /** What this player does for the ball after stroke `i`, when that comes past them and they only just don't get it: see `tries.ts`. */
 export function tryOf(film: Film, i: number, seat: number): Try | null {
@@ -1042,6 +1060,8 @@ export function tryOf(film: Film, i: number, seat: number): Try | null {
   const over = next ? null : film.over;
   const p = next ? null : film.pending;
   if (next ? next.hitter === seat || next.shot === 'serve' : !over && (!p || p.hitter === seat || p.contact.kind === Kind.Serve)) return null;
+  // Whoever goes down for a ball of their partner doesn't reach for it before that.
+  if (next && teamOf(next.hitter) === teamOf(seat) && duckOf(film, i + 1)) return null;
   const b = s.after[seat]!;
   const q = s.turns.findLast((k) => k.seat === seat)?.body;
   const state = [next, over, p, p?.contact.t, s.turns.length, b.tx, b.ty, q, q?.tx, q?.ty, q?.since];
