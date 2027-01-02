@@ -80,7 +80,7 @@ export function volleyOf(contact: Key, side: 1 | -1, to: P2, punch: number, chop
   const hips = contact.hips ?? 0;
   /** A soft volley with slice is a shorter one. */
   const full = Math.max(punch, mix(0.55, 1, punch) * chop);
-  const above = clamp(y + RISES, 1.18, Math.max(side > 0 ? 1.62 : 1.58, y + 0.1));
+  const above = clamp(y + RISES, 1.18, Math.max(side > 0 ? 1.62 : 1.58, y + 0.1, Math.min(y + 0.3, 2.1)));
   const back: N3 = side > 0
     ? [Math.min(x * 0.55 - mix(0.2, 0.04, chop), -0.3) - 0.1 * way.x, mix(mix(y, 1.3, 0.35) + 0.1, above, chop), z - 0.46 * mix(1, 0.8, chop) * full]
     : [Math.max(x * 0.6 + 0.16, 0.24) - 0.1 * way.x, mix(mix(y, 1.24, 0.35) + 0.08, above, chop), z - 0.36 * mix(1, 0.85, chop) * full];

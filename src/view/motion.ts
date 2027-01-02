@@ -17,7 +17,7 @@ import { ACTS, BREATH, HANDS, KINDS, OFTEN, PAUSE, WAY, chanceOf, habitFor, look
 import { baseYaw, clamp, looks, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { BOTH, HIGH, LOW, PRO } from './strokes.ts';
 import { Mien } from './mien.ts';
-import { LASTS, muchOf, startOf, type Landing } from './take.ts';
+import { LASTS, muchOf, raises, startOf, type Landing } from './take.ts';
 import { TAKES } from './takes.ts';
 import type { Tumble } from './tumble.ts';
 import type { Flying } from './landing.ts';
@@ -449,7 +449,8 @@ export function meets(kind: SwingKind, y: number, skill: number, take?: number, 
   const fun = OFFSET[kind];
   if (take !== undefined) {
     const [x, , z] = TAKES[take]!.at;
-    return { x: mix(fun.x, x!, skill), z: mix(fun.z, z!, skill) };
+    const up = raises(TAKES[take]!, y);
+    return { x: mix(fun.x, x! + up.x, skill), z: mix(fun.z, z! + up.z, skill) };
   }
   const pro = PRO[kind];
   const up = upTo(kind, y);

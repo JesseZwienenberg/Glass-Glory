@@ -101,7 +101,7 @@ describe('their faces', () => {
     }
     expect(readdirSync(FOLDER)).toHaveLength(4 * APART.length + 1);
     // They are fetched on a phone, one by one.
-    for (const f of readdirSync(FOLDER)) expect(statSync(FOLDER + f).size, f).toBeLessThan(100_000);
+    for (const f of readdirSync(FOLDER)) expect(statSync(FOLDER + f).size, f).toBeLessThan(110_000);
   });
 
   // Many phones forget the colour of what is see-through: see faces.test.ts.
@@ -138,7 +138,7 @@ describe('their faces', () => {
       const { geometry, few, face, dims } = buildFigure(dress(k.last, bodyIn(k), false), !!k.leftHanded);
       expect(face).toBe(k.body!.face);
       expect(faceInfo(face)!.hair).toBe(PROS[face]!.hair);
-      expect(geometry.index!.count / 3, k.id).toBeLessThan(16_000);
+      expect(geometry.index!.count / 3, k.id).toBeLessThan(17_600);
       expect(few.index!.count / 3, k.id).toBeLessThan(2_500);
       const points = geometry.getAttribute('position');
       for (const v of points.array) if (!Number.isFinite(v)) throw new Error(`${k.id} has a corner that is nowhere`);

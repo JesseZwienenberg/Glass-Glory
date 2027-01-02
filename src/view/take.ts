@@ -146,6 +146,43 @@ export function goingOf(take: Take, u: number): Going {
   return { root: { x: (soon.x - was.x) / 0.02, z: (soon.z - was.z) / 0.02 }, feet: [foot(0), foot(1)] };
 }
 
+/** A leg that is stretched, the height of an ankle and how far a hip is from the middle, for somebody of 1.8 m. And how high somebody gets on their toes, and how steep an arm gets at the most, as a sine. */
+const STRETCHED = { leg: 0.93, ankle: 0.08, hip: 0.09, stands: 0.98 } as const;
+export const TOES = 0.06;
+const STEEP = 0.97;
+/** How much higher the hips can still get at this moment, in metres for somebody of 1.8 m, before a leg that stands on the floor is stretched. */
+export function stretches(m: Moment): number {
+  const lowest = Math.min(...m.feet.map((foot) => foot.up));
+  const room = m.feet.map((foot, i) => {
+    if (foot.up > lowest + 0.03) return Infinity;
+    const wide = (i ? -1 : 1) * STRETCHED.hip;
+    const far = Math.hypot(foot.x - wide * Math.cos(m.yaw), foot.z + wide * Math.sin(m.yaw));
+    return Math.sqrt(Math.max(0.05, STRETCHED.leg ** 2 - far * far)) + STRETCHED.ankle + foot.up - m.hip * STRETCHED.stands;
+  });
+  return clamp(Math.min(...room), 0, 0.3);
+}
+/** What a body does for a ball that is higher than the one in the take. */
+export interface Raised extends P2 {
+  /** How much of it the arm does, in metres for somebody of 1.8 m. It turns up around the shoulder, racket and all, so the ball is so much closer (`x`, `z`) to the body. */
+  by: number;
+  /** That turn: around which line, and how far. */
+  around: N3; angle: number;
+}
+const NOT: Raised = { x: 0, z: 0, by: 0, around: [1, 0, 0], angle: 0 };
+/** First the legs stretch. Then the arm goes up, as people do who stand or have jumped already, and only for what is still missing then they have to jump (higher). */
+export function raises(take: Take, y: number): Raised {
+  const more = y - take.at[1]!;
+  if (more <= 0) return NOT;
+  const m = momentOf(take, 0);
+  const [up, fore, racket] = [m.upR, m.foreR, m.racket];
+  const arm = [0, 1, 2].map((i) => 0.29 * up[i]! + 0.26 * fore[i]! + 0.38 * racket[i]!) as N3;
+  const [long, flat] = [Math.hypot(...arm), Math.hypot(arm[0], arm[2])];
+  const to = Math.min(arm[1] + Math.max(0, more - stretches(m)), STEEP * long);
+  if (to <= arm[1] || flat < 0.05) return NOT;
+  const k = Math.sqrt(long * long - to * to) / flat - 1;
+  return { x: arm[0] * k, z: arm[2] * k, by: to - arm[1], around: [-arm[2] / flat, 0, arm[0] / flat], angle: Math.asin(to / long) - Math.asin(arm[1] / long) };
+}
+
 /** Only how far the body is from where it is at the hit. */
 export function rootOf(take: Take, u: number): P2 {
   const r = rowAt(take, u);
