@@ -1,6 +1,6 @@
 import { facing, teamOf } from './court.ts';
 import { CRAFT, NOW, Rules, greenOf } from './craft.ts';
-import { HANGS } from './contact.ts';
+import { HANGS, ROLLS } from './contact.ts';
 import { PRACTICE, WONDER, leapOf, legsOf, type Legs } from './movement.ts';
 import { DOUBTS, HOLD, NORMAL_CONDITIONS, TAPE, physicsOf, type Conditions, type Physics } from './physics.ts';
 import { flairIn } from './players.ts';
@@ -200,6 +200,7 @@ const legsWith = (p: SimPlayer, fatigue: number, pressure: number, flair: Flair 
     legs.fronts = legs.showy;
     legs.astride = rules >= Rules.Astride;
     legs.dives = daresTo(legs, p, fatigue, pressure, m);
+    if (rules >= Rules.Rolls) legs.rolls = ROLLS.often;
   }
   return legs;
 };

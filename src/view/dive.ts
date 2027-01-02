@@ -5,6 +5,7 @@
  * Everything is seen from the floor under the hips, along the way of the dive: `x` to the side of the free hand, `y` up, `z` ahead, in metres for somebody of 1.8 m.
  */
 import type { Dancing } from './feet.ts';
+import { PAST, between, turned, turning, type Lean, type Limb } from './roll.ts';
 import { clamp, mix, smooth, type P2, type P3 } from './space.ts';
 
 export interface Dive {
@@ -14,6 +15,8 @@ export interface Dive {
   hand: 1 | -1;
   /** Metres from the ball to the glass, the fence or the net, along that way. */
   room: number;
+  /** They roll on over a shoulder: see `roll.ts`. */
+  rolls: boolean;
 }
 
 /** Metres from the hips to the ball: at the hit, when they lie still, and where they get up (`DIVES.gap` in contact.ts). And how far the ball is to the side of the racket at the hit. */
@@ -38,13 +41,14 @@ const highOf = (y: number): number => smooth((y - 0.2) / 0.65);
 export const landsAt = (y: number): number => mix(LANDS[0], LANDS[1], highOf(y));
 
 /** How far the hips are from the ball along the way of the dive, `u` seconds after the hit: less than 0 is before it. */
-export function slides(y: number, u: number): number {
+export function slides(y: number, u: number, rolls = false): number {
   const [lands, v] = [landsAt(y), mix(THROUGH[0], THROUGH[1], highOf(y))];
   if (u <= lands) return v * u - FAR.hits;
-  // The floor stops them.
-  const left = FAR.hits - FAR.lies - v * lands;
+  // The floor stops them, a lot later when they roll.
+  const left = FAR.hits - (rolls ? -PAST : FAR.lies) - v * lands;
   const time = (2 * left) / v;
   const k = clamp((u - lands) / time, 0, 1);
+  if (rolls) return PAST - left * (1 - k) ** 2;
   return -FAR.lies - left * (1 - k) ** 2 - (FAR.stands - FAR.lies) * smooth((u - BACK[0]) / (BACK[1] - BACK[0]));
 }
 
@@ -64,11 +68,11 @@ export function plunge(d: Dive, at: P3, hit: number, start: Going, from: number)
   const v = mix(THROUGH[0], THROUGH[1], highOf(at.y));
   const long = Math.max(0.05, hit - from);
   return {
-    from, to: hit + BACK[1],
+    from, to: hit + (d.rolls ? landsAt(at.y) + 2 * (FAR.hits + PAST - v * landsAt(at.y)) / v : BACK[1]),
     at: (t) => {
       const u = t - hit;
       if (u >= 0) {
-        const far = slides(at.y, u);
+        const far = slides(at.y, u, d.rolls);
         const b = beside(d, 1 - smooth((u - BACK[0]) / (BACK[1] - BACK[0])));
         return { x: at.x + d.to.x * far + b.x, z: at.z + d.to.z * far + b.z };
       }
@@ -103,6 +107,8 @@ export interface Plunging {
   feet: [Ankle, Ankle];
   /** How much the leg on the side of the free hand does this, when that isn't as much as in `legs`. */
   slower?: number;
+  /** When they roll: which way the hips, the chest and the head are turned, both legs as they are seen from the floor, whether they look back to where they came from by now, and how much hands and feet go where the body goes, 0 to 1. */
+  rolled?: { pelvis: Lean; chest: Lean; head: Lean; legs: [Limb, Limb]; back: boolean; free: number };
   /** Where the middle of the racket is at the hit when nothing is off, and which way the racket points then, if it isn't `straight`. */
   ball?: P3; hit?: P3;
 }
@@ -162,7 +168,7 @@ interface Body { s: number; arm: number; back: number }
 const TIP = 0.19;
 
 /** The body `u` seconds after the hit of a ball that was `y` metres high, or nothing when none of it is to be seen. `far` is how far the hips are from where that was, along the way of the dive. */
-export function plunging({ room }: Dive, y: number, u: number, far: number, { s, arm, back }: Body): Plunging | null {
+export function plunging({ room, rolls }: Dive, y: number, u: number, far: number, { s, arm, back }: Body): Plunging | null {
   if (u <= SEEN.from || u >= SEEN.to) return null;
   const f = framesFor(y / s);
   let i = 0;
@@ -182,23 +188,63 @@ export function plunging({ room }: Dive, y: number, u: number, far: number, { s,
   const pulls = over < -0.1 ? 0 : over > 0.1 ? over : (over + 0.1) ** 2 / 0.4;
   r.z -= pulls;
   r.x -= 0.5 * pulls;
-  return {
+  const body: Plunging = {
     much: smooth((u - SEEN.from) / (off - SEEN.from)) * (1 - smooth((u - 1.34) / (SEEN.to - 1.34))), legs: smooth((u - off + 0.12) / 0.21) * (1 - smooth((u - 1.24) / 0.2)),
-    hits: smooth(1.5 - Math.abs(u) / 0.05), straight: true, stays: 1 - smooth((u - 1.2) / 0.15), hips: v(1) * s, aside: 0, ahead, goes: slides(y, u) + FAR.hits, pelvis: v(2), chest: v(3), rolls: v(4), nods: v(5), turns: [0, 0], tilt: 0, r, d, face: { x: 0, y: 1, z: 0 }, flat: v(12), l: at(13), elbow: { x: -1, y: 0.35, z: -0.35 }, bow: { x: 1, y: 0.35, z: -0.35 }, feet: [foot(16), foot(21)],
+    hits: smooth(1.5 - Math.abs(u) / 0.05), straight: true, stays: 1 - smooth((u - 1.2) / 0.15), hips: v(1) * s, aside: 0, ahead, goes: slides(y, u, rolls) + FAR.hits, pelvis: v(2), chest: v(3), rolls: v(4), nods: v(5), turns: [0, 0], tilt: 0, r, d, face: { x: 0, y: 1, z: 0 }, flat: v(12), l: at(13), elbow: { x: -1, y: 0.35, z: -0.35 }, bow: { x: 1, y: 0.35, z: -0.35 }, feet: [foot(16), foot(21)],
   };
+  return rolls && u > landsAt(y / s) ? rollsOn(body, u, landsAt(y / s), far, s) : body;
 }
 
+/** Seconds after the hit from which whoever rolls looks back to where they came from. */
+export const LOOKS_BACK = 0.6;
+/** And a dive that goes on over a shoulder. They get up the way that anybody does, as `body` is then, but turned around and on the other side of the ball. */
+function rollsOn(body: Plunging, u: number, lands: number, far: number, s: number): Plunging {
+  const t = turning(u, lands, along);
+  /** How far the place where they get up is ahead of the hips. In the dive hands and feet stay where they are on the floor from `ON_FLOOR` on, and here they go along with the body. */
+  const ahead = PAST - far;
+  const moved = smooth((u - ON_FLOOR) / 0.05) * (far / s + FAR.lies) * s;
+  const from = (early: P3, mid: P3, late: P3): P3 => {
+    const back = turned({ ...late, z: late.z + moved + FAR.stands - FAR.lies });
+    const at = between(between(early, { x: mid.x * s, y: (mid.y + t.hips) * s, z: mid.z * s }, t.much), { ...back, z: back.z + ahead }, t.down);
+    return { ...at, y: Math.max(at.y, 0.05) };
+  };
+  const ways = (early: P3, mid: P3): P3 => between(between(early, mid, t.much), turned(early), t.down);
+  const legs = body.feet.map((foot, i): Limb => {
+    const [rs, rc] = [Math.sin(foot.roll), Math.cos(foot.roll)];
+    const mid = t.legs[i]!;
+    return {
+      at: from(foot, mid.at, foot), knee: ways({ x: (i ? -1 : 1) * foot.out, y: Math.sin(foot.knee), z: Math.cos(foot.knee) }, mid.knee),
+      toes: ways({ x: 0, y: -rs, z: rc }, mid.toes), top: ways({ x: 0, y: rc, z: rs }, mid.top), side: mid.side,
+    };
+  }) as [Limb, Limb];
+  const r = from(body.r, t.r, body.r);
+  const d = ways(body.d, t.d);
+  // No racket in the floor.
+  const low = 0.06 - r.y;
+  const long = Math.hypot(d.x, d.z);
+  d.y = Math.max(d.y, (low / ((SWEET + TIP) * s)) * Math.max(0.3, long));
+  /** Close to it the racket lies flat. */
+  const flat = 1 - smooth((r.y + (SWEET * s * d.y) / Math.hypot(d.x, d.y, d.z) - 0.08) / 0.14);
+  return {
+    ...body, hips: mix(body.hips, t.hips * s, t.much), ahead: body.ahead * (1 - t.much), r, d, flat: mix(body.flat, flat, t.much), l: from(body.l, t.l, body.l), elbow: ways(body.elbow, t.elbow), bow: ways(body.bow, t.bow),
+    feet: body.feet.map((foot, i) => ({ ...foot, ...legs[i]!.at })) as [Ankle, Ankle],
+    rolled: { pelvis: leansTo({ over: body.pelvis, tilt: 0, round: 0.4 * body.rolls }, t.pelvis, t.much), chest: leansTo({ over: body.chest, tilt: 0, round: body.rolls }, t.chest, t.much), head: leansTo({ over: body.nods, tilt: 0, round: 0 }, t.head, t.much), legs, back: u > LOOKS_BACK, free: t.much * (1 - t.down) },
+  };
+}
+const leansTo = (a: Lean, b: Lean, k: number): Lean => ({ over: mix(a.over, b.over, k), tilt: mix(a.tilt, b.tilt, k), round: mix(a.round, b.round, k) });
+
 /** Seconds from the hit from which both feet are on the floor again as in `framesFor`, and until when they stay there. */
-const STANDS = { from: 0.6, to: 1.34 } as const;
+const STANDS = { from: 0.6, rolls: 0.98, to: 1.34 } as const;
 /** Where the feet are then, for `feet.ts`: it takes over from there. */
 export function diveSteps(d: Dive, at: P3, u: number, s: number): [Dancing, Dancing] | null {
-  if (u < STANDS.from || u > STANDS.to) return null;
+  if (u < (d.rolls ? STANDS.rolls : STANDS.from) || u > STANDS.to) return null;
   const [near, last] = [framesFor(at.y / s), 1.06];
   const i = near.findIndex((f) => f[0] === last);
-  const yaw = Math.atan2(d.to.x, d.to.z);
+  const yaw = Math.atan2(d.to.x, d.to.z) + (d.rolls ? Math.PI : 0);
   const free = { x: d.to.z * d.hand, z: -d.to.x * d.hand };
   const foot = (n: number): Dancing => {
-    const [x, z] = [near[i]![n]! * s, near[i]![n + 2]! * s - FAR.lies];
+    const [x0, z0] = [near[i]![n]! * s, near[i]![n + 2]! * s - FAR.lies];
+    const [x, z] = d.rolls ? [-x0, PAST - FAR.stands - z0] : [x0, z0];
     const place = { x: at.x + d.to.x * z + free.x * x, z: at.z + d.to.z * z + free.z * x };
     return { ...place, yaw, up: 0, lift: near[i]![n + 3]!, k: -1, left: Infinity, down: () => place };
   };
