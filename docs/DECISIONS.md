@@ -1461,3 +1461,9 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **All 12 strokes after the serve are in normal matches**: none of them was hit from outside the court.
 - **Two rackets point the other way in depth than they were read at first** (3104 and 3106): a picture doesn't say whether a racket comes towards the camera or goes away from it, and the first reading bent the wrist 176 degrees. Of the two ways that fit the picture, the one that a wrist can do is taken.
 - **The ball between the feet (3102) is only for balls under 50 cm, the lob along the side glass (3104) for balls under 80 cm** (`FITS`): both were filmed bent double.
+## Strokes of the point at 6:06, and more different overheads (2 January 2027)
+- **Seven of the nine strokes are in normal matches**: the serve stays the game's own, and the jump that misses the ball is no stroke.
+- **The ball against the own side glass (3128) goes in as a `boast`**, turned around: the racket goes away from the net there, which a lob never does.
+- **What an overhead costs is how far the arm has to turn and how much has to be jumped, not the difference in height**: by height the takes filmed under 1.90 m never came up (1 in 258), now about 1 in 12, and matches show about a third more different overheads.
+- **Takes filmed above the ball cost more than those under it** (`REACHES.under`): an arm that is stretched up in the recording has to fold for a lower ball, and that looks worse than an arm that goes up.
+- **Arms set by hand in 3079, 3094, 3119 and 4017**: a lob from the back glass, one with the back to the net and a smash had the forearm the other way in depth, and after the other smash the racket hung in the thigh now that it comes up more often.

@@ -344,14 +344,25 @@ const HARD: readonly SwingKind[] = ['vol', 'bhvol', 'fh', 'bh'];
 const FASTEST = 9;
 
 /** Takes that only fit a ball between these heights, for somebody of 1.8 m: with the elbow so far back, a higher ball pulls the arm behind the shoulder, and a lower one the hand into it. Or for a lower ball somebody who is deep in their knees already would sit down, or put the racket through a shin, and for a higher one they would reach up out of a squat. */
-const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56, 1.85], 3017: [1.52, Infinity], 3057: [0, 1.5], 3072: [0.45, Infinity], 3082: [0, 0.5], 3102: [0, 0.5], 3104: [0, 0.8], 3110: [0, 0.5], 3113: [0.25, 1], 3115: [0, 0.75], 3116: [1.3, Infinity], 3117: [0.55, 1.2], 19004: [0.52, Infinity] };
+const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56, 1.85], 3017: [1.52, Infinity], 3057: [0, 1.5], 3072: [0.45, Infinity], 3082: [0, 0.5], 3102: [0, 0.5], 3104: [0, 0.8], 3110: [0, 0.5], 3113: [0.25, 1], 3115: [0, 0.75], 3116: [1.3, Infinity], 3117: [0.55, 1.2], 3122: [0, 0.85], 3124: [0.45, 1.05], 3127: [0, 0.8], 3128: [0.25, 0.9], 19004: [0.52, Infinity] };
+
+/**
+ * How far an overhead is from a ball at another height: how far the arm would turn up for it, in radians, what is still missing then and has to be jumped, and how far
+ * the ball is under it, in metres for somebody of 1.8 m. On television half of them are hit lower than here, with a bent arm. By height alone those never came up.
+ */
+const REACHES = { arm: 1.2, jump: 0.45, under: 0.28 } as const;
+function reachesFor(take: Take, y: number): number {
+  const more = y - take.at[1]!;
+  if (more <= 0) return (more / REACHES.under) ** 2;
+  const { angle, by } = raises(take, y);
+  return (angle / REACHES.arm) ** 2 + (Math.max(0, more - stretches(momentOf(take, 0)) - by) / REACHES.jump) ** 2;
+}
 
 /** The take that fits a stroke best: a ball at that height, for somebody who comes from there. */
 export function takeFor(a: Asked): number | undefined {
   const kinds = FOR[a.kind] ?? [a.kind];
-  // Smashes meet the ball a little higher here than on the film, so its height says less, and luck more.
+  // Smashes meet the ball higher here than on the film: what counts is how much has to change for that, and luck says more.
   const smash = a.y > 2.05 && (kinds.includes('bandeja') || kinds.includes('kick'));
-  const y = smash ? (a.y + 2.15) / 2 : a.y;
   const was = a.was === undefined ? null : TAKES[a.was]!;
   const on = was && rootOf(was, -LAST);
   let best: number | undefined;
@@ -361,7 +372,7 @@ export function takeFor(a: Asked): number | undefined {
     if (!kinds.includes(take.kind) || (fits && (a.y < fits[0] || a.y > fits[1]))) return;
     const { from, to } = endsOf(take);
     const chance = Math.sin((a.luck * 97 + i) * 12.9898) * 43758.5453;
-    let cost = ((y - take.at[1]!) / (smash ? 0.28 : 0.22)) ** 2 + ((a.from.x - from.x) ** 2 + (a.from.z - from.z) ** 2) / 0.5 + ((a.to.x - to.x) ** 2 + (a.to.z - to.z) ** 2) / 1.2
+    let cost = (smash ? reachesFor(take, a.y) : ((a.y - take.at[1]!) / 0.22) ** 2) + ((a.from.x - from.x) ** 2 + (a.from.z - from.z) ** 2) / 0.5 + ((a.to.x - to.x) ** 2 + (a.to.z - to.z) ** 2) / 1.2
       + ((a.net - take.net) / 4) ** 2 + (smash ? 3 : 2.2) * (chance - Math.floor(chance));
     if (a.pace !== undefined && HARD.includes(take.kind)) cost += ((Math.min(FASTEST, a.pace) - clamp(paceOf(take), 0, FASTEST)) / 6.5) ** 2;
     if (was && on) {

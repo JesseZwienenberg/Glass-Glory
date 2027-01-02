@@ -655,8 +655,8 @@ const SHRUGS = 0.16;
  * In the last `lands` seconds it goes to where it will stand.
  */
 const SWINGS_OUT = { from: 0.14, more: 0.14, by: 8, lets: 14, lands: 0.18 } as const;
-/** The same for a leg that stays behind: from how far away from the hips, in metres for somebody of 1.8 m. */
-const TRAILS = { from: 0.7, more: 0.15 } as const;
+/** The same for a leg that stays behind: from how far away from the hips, in metres for somebody of 1.8 m. Less when it is further than `near` from where the recording has it, and not at all `far` beyond that: then the two are not at the same step, and the foot would shoot there and back. */
+const TRAILS = { from: 0.7, more: 0.15, near: 0.45, far: 0.35 } as const;
 /** How much further than in the recording the shoulders would have to turn to wait for a ball, in radians, before somebody doesn't do that: from `more` further on not at all. */
 const OTHER_SIDE = { from: 0.7, more: 0.6 } as const;
 /** How much of their bent knees somebody stretches for a ball that is too high for the arm, before they jump for it. */
@@ -2025,14 +2025,16 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     /** How high the feet are in a jump. They leave the floor when the legs have stretched, and not while the hips are still low. */
     const jumps = Math.max(0, hop * 0.96 - Math.max(0, low - CROUCHED.low * D.s));
     const crouched = smooth((low / D.s - CROUCHED.low) / CROUCHED.more);
-    const around = goesAround(p, feet, { s: D.s, left: { x: ex, z: ez }, vx: a.vx, vz: a.vz });
     const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
+    // In a take the hips turn with all of it: the side of a leg is where that hip is.
+    const [hx, hz] = steps && p.dancing ? toWorld(Math.cos(facing), -Math.sin(facing)) : [ex, ez];
+    const around = goesAround(p, feet, { s: D.s, left: { x: hx, z: hz }, vx: a.vx, vz: a.vz });
     /** In a jump as in the recording both legs go the way they went there, so they scissor in the air. */
     const hangs = Number(steps !== null && dance?.hangs === true);
     feet.forEach((went, i) => {
       // A leg that swings out high goes the way it went in the recording, and not straight to where it comes down. Until another movement takes over.
       const along = steps && p.dancing && went.k >= 0 ? steps[i]! : null;
-      const drags = along ? smooth((Math.hypot(along.x - a.x, along.z - a.z) / D.s - TRAILS.from) / TRAILS.more) : 0;
+      const drags = along ? smooth((Math.hypot(along.x - a.x, along.z - a.z) / D.s - TRAILS.from) / TRAILS.more) * (1 - smooth((Math.hypot(along.x - went.x, along.z - went.z) / D.s - TRAILS.near) / TRAILS.far)) : 0;
       const wants = along && !reaches ? Math.max(hangs, drags, smooth((Math.min(went.up, along.up) / D.s - SWINGS_OUT.from) / SWINGS_OUT.more)) * smooth(((dance?.much ?? 0) - 0.5) / 0.3) : 0;
       const sways = p.swingsOut[i]!;
       sways.much = along ? sways.much + clamp(wants - sways.much, -SWINGS_OUT.by * p.dt, SWINGS_OUT.by * p.dt) : 0;
