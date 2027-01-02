@@ -242,6 +242,21 @@ export function past(at: P2, other: P2, i: number, { left, s }: Pick<Ground, 'le
   return least < further ? { x: left.x * own * least, z: left.z * own * least } : { x: -left.z * goes * further, z: left.x * goes * further };
 }
 
+/** Metres between the middle lines of two shoes that stand beside each other, and how much further the one has to be in front of the other before they can't touch. */
+const SHOES = { beside: 0.11, ahead: 0.27, lets: 0.08 } as const;
+/** How far a foot that is about to come down has to go aside for the shoe that stands there: two feet can be far enough from each other and still have the toes of the one in the other, when they point to the side. */
+export function clearOf(at: Place, other: Place, i: number, s: number): P2 {
+  const way = other.yaw + wrap(at.yaw - other.yaw) / 2;
+  const [sin, cos] = [Math.sin(way), Math.cos(way)];
+  const [dx, dz] = [at.x - other.x, at.z - other.z];
+  const own = i ? -1 : 1;
+  const side = (dx * cos - dz * sin) * own;
+  // Somebody who crosses their feet does so.
+  const to = side < -SHOES.beside * s * 0.5 ? -1 : 1;
+  const least = Math.max(0, SHOES.beside * s - side * to) * smooth((SHOES.ahead * s - Math.abs(dx * sin + dz * cos)) / (SHOES.lets * s)) * own * to;
+  return { x: cos * least, z: -sin * least };
+}
+
 /** A foot on its way goes around the other one, and not through it. Where it comes down stays the same. Says how far aside each of them is in this picture, and how high it has to be for that. */
 export function goesAround(p: Puppet, feet: readonly [Foot, Foot], g: Pick<Ground, 's' | 'left' | 'vx' | 'vz'>): [Around, Around] {
   const drops = dropsIn(g);
@@ -491,10 +506,13 @@ function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now
     const down = early?.down ?? to.down;
     const left = early ? early.left : flies ? to.left : (1 - f.k) * HASTE;
     // Next to the foot that stands, or the legs would go through each other.
-    const beside = feet[1 - i]!.k < 0 ? past(down(left), feet[1 - i]!, i, g) : NONE;
+    const other = feet[1 - i]!;
+    const beside = other.k < 0 ? past(down(left), other, i, g) : NONE;
+    const lands = down(left);
+    const shoes = other.k < 0 ? clearOf({ x: lands.x + beside.x, z: lands.z + beside.z, yaw: to.yaw }, other, i, g.s) : NONE;
     const on: Down = (u) => {
       const { x, z } = down(u);
-      return { x: x + beside.x, z: z + beside.z };
+      return { x: x + beside.x + shoes.x, z: z + beside.z + shoes.z };
     };
     if (goes(f, on, g.led ? Math.min(left, Math.max(0, LONGEST - f.flown)) : left, now, g.hips[i]!)) land(f);
   });
