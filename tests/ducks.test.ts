@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { bodyOf, dress } from '../src/data/cast.ts';
 import { duckFor, type Duck } from '../src/match/ducks.ts';
 import { ballAt, duckOf, newFilm, shoot, tryOf, type Film } from '../src/match/film.ts';
+import { Kind } from '../src/sim/contact.ts';
 import { contextOf, playBy } from '../src/sim/context.ts';
 import { NOW } from '../src/sim/craft.ts';
 import type { Spot } from '../src/sim/movement.ts';
@@ -86,4 +87,38 @@ describe('in matches', () => {
       expect(most).toBeLessThan(3);
     }
   });
+});
+
+/** How far the back leans, in degrees, at the hit of every overhead: whoever's partner hits it, and the two of the other pair. */
+test('whoever sees their partner go for an overhead stands up, and is down again for what comes back', () => {
+  const troupe = new Troupe();
+  troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, false, false, false], () => ({ group: new THREE.Group(), leave: () => {} }));
+  const leans: Record<'before' | 'then' | 'next', number[]> = { before: [], then: [], next: [] };
+  const leanOf = (seat: number): number => {
+    const { bones } = troupe.actors[seat]!.figure;
+    const [hip, neck] = [B.pelvis, B.neck].map((b) => new THREE.Vector3().setFromMatrixPosition(bones[b]!.matrixWorld)) as [THREE.Vector3, THREE.Vector3];
+    return (Math.atan2(Math.hypot(neck.x - hip.x, neck.z - hip.z), neck.y - hip.y) * 180) / Math.PI;
+  };
+  for (let k = 1; k <= 40 && leans.then.length < 24; k++) {
+    const film = point(k, 0);
+    film.strokes.forEach((s, i) => {
+      const next = film.strokes[i + 1];
+      const seat = s.hitter ^ 1;
+      if (i < 2 || s.contact.kind !== Kind.Overhead || !next || next.at - s.at < 1.1 || duckOf(film, i)) return;
+      let was = 0;
+      for (let t = s.at - 1.6; t < next.at; t += 1 / 60) {
+        const [, x, y, z] = ballAt(film, t);
+        troupe.update(film, t, 1 / 60, { x, y: z, z: -y });
+        const lean = leanOf(seat);
+        if (t > s.at - 1.55) expect(Math.abs(lean - was) * 60).toBeLessThan(260);
+        was = lean;
+        for (const [name, at] of [['before', s.at - 1.1], ['then', s.at], ['next', next.at - 0.05]] as const) if (t <= at && t + 1 / 60 > at) leans[name].push(lean);
+      }
+    });
+  }
+  const middle = (all: number[]): number => all.sort((a, b) => a - b)[all.length >> 1]!;
+  expect(leans.then.length).toBeGreaterThanOrEqual(20);
+  expect(middle(leans.then)).toBeLessThan(13);
+  expect(middle(leans.before)).toBeGreaterThan(17);
+  expect(middle(leans.next)).toBeGreaterThan(17);
 });
