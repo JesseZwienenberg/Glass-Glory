@@ -162,11 +162,11 @@ def fine_sheet(bases, dark, light, seed=4, curl=0.0, wave=70, tip=0.9, many=7):
     return np.dstack([screen(rgb), alpha * 255]).clip(0, 255).round().astype(np.uint8)
 
 
-def flow(where, comb, thick, one, seed=11, steps=7, tint=None):
+def flow(where, comb, thick, one, seed=11, steps=7, tint=None, eyes=(0, 0, 0)):
     """
     Locks that lie the way the hair of somebody was combed. `where` is the place of every dot of the picture of the head, `comb` the way the hair goes there (across and down the picture), `thick` how much loose
     hair there is (0 to 1). `one` says how many, how long, wide and high (`lift` in the middle, `end` at the point), how far they turn away (`mess`) and wind (`curl`, over `wave`), and where most of them are
-    (`top`: how much more on top than at the sides; `front`: at the front). Straight hair needs fewer `steps` than curls. Gives the same as `grow`.
+    (`top`: how much more on top than at the sides; `front`: at the front; `box`: only between these places, from `eyes`). Straight hair needs fewer `steps` than curls. Gives the same as `grow`.
     """
     steps = one.get('steps', 7 if one.get('curl', 0) > 0.25 else 5)
     from scipy.spatial import cKDTree
@@ -197,11 +197,15 @@ def flow(where, comb, thick, one, seed=11, steps=7, tint=None):
     # A place on the picture stands for more or less of the head.
     area = np.linalg.norm(np.cross(pu, pv), axis=-1)[pick[:, 0], pick[:, 1]]
     much = much * area
+    if 'box' in one:
+        # Only from here: between these places across, up and to the front, from the middle between the eyes.
+        for axis, (low_, high_) in enumerate(one['box']):
+            much = much * ((at[:, axis] - eyes[axis] > low_) & (at[:, axis] - eyes[axis] < high_))
     start = rng.choice(len(at), one['many'], p=much / much.sum())
     pos, uv, tri, light = [], [], [], []
     for i in start:
         r = lambda key: rng.uniform(*one[key])
-        long_, turn = r('long'), np.radians(rng.normal(0, one.get('mess', 16)))
+        long_, turn = r('long'), np.radians(rng.normal(one.get('turn', 0), one.get('mess', 16)))
         p, v = at[i].copy(), None
         line, outs_ = [p], [outs[i]]
         phase, wind = rng.uniform(0, 2 * np.pi), one.get('curl', 0) * rng.uniform(0.6, 1.3)
@@ -250,7 +254,7 @@ def flow(where, comb, thick, one, seed=11, steps=7, tint=None):
         cell = rng.integers(ACROSS * DOWN)
         if tint is not None:
             # The other colour where the hair has that one.
-            cell = cell % (ACROSS * DOWN // 2) + (rng.uniform() < tints[tree.query(p)[1]].mean()) * (ACROSS * DOWN // 2)
+            cell = cell % (ACROSS * DOWN // 2) + (rng.uniform() < one.get('tinted', tints[tree.query(p)[1]].mean())) * (ACROSS * DOWN // 2)
         cx, cy = cell % ACROSS / ACROSS, cell // ACROSS / DOWN
         flip = rng.choice([-1, 1])
         tone = rng.uniform(*one.get('light', (0.66, 1.0)))

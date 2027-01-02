@@ -361,7 +361,7 @@ def bite(part, eyes, wide=1.0, down=0.0):
     return whole, light, rows
 
 
-def grin(part, eyes, wide, out, up, down):
+def grin(part, eyes, wide, out, up, down, flat=0):
     """A smile as on the photos: how much further the corners of the mouth go out, the upper lip up and the lower lip down, for whoever is as happy as can be."""
     x, y, z = (part.pos - eyes).T
     col, row = (part.uv * [wide, 1]).T * HEAD
@@ -369,6 +369,22 @@ def grin(part, eyes, wide, out, up, down):
     middle_ = smooth01((0.3 - np.abs(x)) / 0.16)
     part.moods[:, 1] += skin * middle_ * np.where(row < SEAM, up * smooth01((row - 366) / 24), -down * smooth01((470 - row) / 32))
     part.moods[:, 0] += skin * np.sign(x) * out * np.exp(-(((np.abs(x) - 0.28) / 0.13) ** 2) - ((y + 0.74) / 0.17) ** 2)
+    if flat:
+        # No point in the middle of the upper lip: there its edge goes up towards the bow through the rest of it (`flat`: how far).
+        lip = np.nonzero(skin & (row < SEAM) & (row > SEAM - 9) & (np.abs(col - 512) < 51))[0]
+        at, high = x[lip] + part.moods[lip, 0], y[lip] + part.moods[lip, 1]
+        low = np.array([h == high[np.abs(at - a) < 0.03].min() for a, h in zip(at, high)])
+        bow = np.polyfit(at[low & (np.abs(at) > 0.15)], high[low & (np.abs(at) > 0.15)], 2)
+        order = np.argsort(x[lip[low]])
+        more = np.maximum(0, np.polyval(bow, at[low]) - 0.01 - high[low])[order]
+        part.moods[:, 1] += skin * (row < SEAM) * flat * np.interp(x, x[lip[low]][order], more) * smooth01((row - 372) / 30)
+        # The lining of the mouth hangs on the edges of the lips and goes along with them.
+        _, first, same = np.unique(part.pos[np.r_[np.nonzero(skin)[0], np.nonzero(~skin)[0]]].round(3), axis=0, return_index=True, return_inverse=True)
+        order, same = np.r_[np.nonzero(skin)[0], np.nonzero(~skin)[0]], same.ravel()
+        near = np.abs(row - SEAM) < 9
+        twin = np.empty(len(order), int)
+        twin[order] = order[first][same]
+        part.moods = np.where((~skin & skin[twin] & near[twin] & (part.fade == MOUTH))[:, None], part.moods[twin], part.moods)
 
 
 def closed(new, tri, uv, past):
@@ -899,7 +915,7 @@ def main(library, folder, names):
             if 'flow' in how:
                 bare_ = Part(part.stuff, part.pos, part.uv * [wide, 1], part.w, skin_)
                 surface = bake.paint(bare_, (512, 512), part.pos, over=1)
-                grown = [locks.flow(surface, m['comb'], m['thick'], f, seed=11 + i, tint=m['tint'] if 'tint' in m.files and np.ndim(how['colour']) > 1 else None) for i, f in enumerate(how['flow'])]
+                grown = [locks.flow(surface, m['comb'], m['thick'], f, seed=11 + i, tint=m['tint'] if 'tint' in m.files and np.ndim(how['colour']) > 1 else None, eyes=eyes) for i, f in enumerate(how['flow'])]
                 grown += [locks.knot(eyes + np.array(k['at']), k, seed=5 + i) for i, k in enumerate(how.get('knots', []))]
                 if 'knots' in how or 'tails' in how:
                     grown += [lid(loop, eyes, ((36 / HEAD - 1) / 0.5, 12 / HEAD)) for loop in open_]
