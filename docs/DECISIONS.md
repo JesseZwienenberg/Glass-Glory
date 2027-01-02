@@ -1479,7 +1479,6 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **A knee turns around its leg at 6 m/s at most** (`KNEE_GOES` in `pose.ts`): a folded leg whose foot goes past right under the hip has its knee on the other side in one picture, and that is a kick nobody makes.
 - **The limit that keeps a heel out of the hip is a spring that looks 0.06 s ahead** (`DIPS`): as a hard limit it pushed the foot of a thrown leg down and let it up again, twice in a quarter of a second.
 - **A foot that goes past the other one only keeps to the way it went if it was really going that way** (`past()` in `feet.ts`): when the hips turned during a step, the foot of a long lunge went the long way round and shot forward just before the hit.
-- **4017 has its free arm beside the body after the hit**, moved out by hand from the numbers of the trunk: television doesn't show how deep that arm is.
 
 ## Strokes of the point at 6:06, and more different overheads (2 January 2027)
 - **Seven of the nine strokes are in normal matches**: the serve stays the game's own, and the jump that misses the ball is no stroke.
