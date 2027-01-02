@@ -47,6 +47,11 @@ body {
 #app { position: absolute; inset: 0; pointer-events: none; }
 .failed { padding: 40vh 24px; text-align: center; }
 
+/* It lies along the side that is up, so whoever holds the phone on its side can read it. */
+.turn-offer { z-index: 9; position: absolute; top: 50%; display: flex; align-items: center; gap: 8px; width: 190px; min-height: 52px; padding: 0 18px; justify-content: center; background: var(--target); color: #1a1500; font-size: 22px; font-weight: 800; white-space: nowrap; animation: fades 0.3s; }
+.turn-offer.right { right: 10px; transform: translate(50%, -50%) rotate(90deg) translateY(26px); }
+.turn-offer.left { left: 10px; transform: translate(-50%, -50%) rotate(-90deg) translateY(26px); }
+
 button {
   min-height: 48px;
   padding: 0 14px;

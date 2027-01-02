@@ -45,7 +45,4 @@ export function watchShape(): void {
   };
   look();
   addEventListener('resize', look);
-  // Whoever installed the game when it was locked to upright keeps that until their phone looks for changes. In a tab nothing is locked, and there this is refused.
-  const { orientation } = window.screen as { orientation?: { lock?: (to: string) => Promise<void> } };
-  void orientation?.lock?.('any').catch(() => {});
 }

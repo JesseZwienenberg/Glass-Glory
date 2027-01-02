@@ -10,6 +10,7 @@ import { unsaved } from '../app/store.ts';
 import { offlineReady } from '../app/update.ts';
 import { leaveMatch } from './Match.tsx';
 import { LAYER } from '../app/back.ts';
+import { canTurn, turn, turnBack, turned } from '../app/turn.ts';
 import { useBack } from './back.ts';
 import { Saves } from './Saves.tsx';
 import { Close } from './icons.tsx';
@@ -226,6 +227,7 @@ export function Settings() {
           {screen.value === 'match' && file.value?.kit && <p class="note">In this match you wear the kit of your team.</p>}
         </div>
         {screen.value === 'home' && <Groups />}
+        {canTurn() && <Switch on={turned.value} set={(on) => (on ? void turn() : turnBack())}>Landscape<small>Also when the phone doesn't turn by itself</small></Switch>}
         <Switch on={s.sound} set={(sound) => change({ sound })}>Sound</Switch>
         <Switch on={s.crowd} set={(crowd) => change({ crowd })}>Crowd</Switch>
         <Switch on={s.umpire} set={(umpire) => change({ umpire })}>Score call</Switch>
