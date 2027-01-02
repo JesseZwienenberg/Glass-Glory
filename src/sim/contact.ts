@@ -150,6 +150,12 @@ export const LAST_DITCH = { enough: 0.15, boast: 0.02, high: 2.05, speed: 1.6, w
  */
 export const DIVES = { low: 0.15, high: 1, back: 0.3, sees: 0.15, speed: 3.8, runs: 5.4, net: 1, side: 0.3, glass: 0.7, gap: 1.05, worth: 0.05, less: 0.5 };
 /**
+ * And whoever comes at it fast along the net or the glass doesn't always stay down where they land (`often` of the time, `Legs.rolls`, `Rules.Rolls`): they roll on over a shoulder, and stand up again `past` metres beyond the place of the ball, as soon as
+ * anybody else. At least `speed` metres per second on average until they lie there (`flightOf`), no more than `across` of the way towards the net or away from it, because they come up with their back to where they were going, and `room`
+ * metres beyond the ball to the net, the glass and the fence. And not when their partner is within `mate` metres of where they would come up.
+ */
+export const ROLLS = { often: 0.7, past: 0.7, speed: 3.2, across: 0.5, room: 1.5, mate: 2.6 };
+/**
  * A ball that has passed somebody, between the legs: with the back to the net they run until they are over it, and hit it straight on over the
  * net. Only for whoever likes to show off (`Legs.showy`), and only when a boast is all that is left otherwise.
  */
@@ -361,6 +367,8 @@ export class Contact {
   lunge = 0;
   /** They throw themselves at it, and how much of what they can add that way they need, 0 to 1: see `DIVES`. Then `lunge` is 1. */
   dive = 0;
+  /** And they roll on over a shoulder after it, see `ROLLS`. */
+  rolls = false;
   /** Walls touched since the bounce. */
   walls = 0;
   /** It has bounced on their own side by then. */
@@ -504,6 +512,7 @@ export class Contact {
     this.barely = o.barely;
     this.lunge = o.lunge;
     this.dive = o.dive;
+    this.rolls = o.rolls;
     this.walls = o.walls;
     this.bounced = o.bounced;
     this.aside = o.aside;
@@ -1087,6 +1096,7 @@ export function findContacts(
     c.halfVolley = stage > 0 ? half(f, i) : 0;
     c.slack = bestSlack[k]!;
     c.dive = thrown.score > 0 && k === thrown.kind ? thrown.much : 0;
+    c.rolls = c.dive > 0 && f.dare < legs.rolls * legs.dives && rollsOn(body, c.x, c.y, c.t - read);
     c.lunge = c.dive > 0 ? 1 : farScore[k]! > 0 ? farthest[k]! : stopScore[k]! > 0 ? stopLunge[k]! : 0;
     c.comfort = score;
     c.time = c.t - read;
@@ -1149,6 +1159,15 @@ function flightOf(b: Body, x: number, y: number): number {
   const k = Math.max(0, 1 - DIVES.gap / Math.hypot(dx, dy));
   const ran = TURNS * b.delay;
   return Math.max(k * Math.hypot(dx, dy), Math.hypot(k * dx - b.vx * ran, k * dy - b.vy * ran));
+}
+
+/** Whether somebody who dives for a ball at this spot, `time` seconds after they read it, has the speed and the room to roll on: see `ROLLS`. */
+function rollsOn(b: Body, x: number, y: number, time: number): boolean {
+  const [dx, dy] = [x - b.x, y - b.y];
+  const far = Math.hypot(dx, dy);
+  if (Math.abs(dy) > ROLLS.across * far || flightOf(b, x, y) < ROLLS.speed * time) return false;
+  const [endX, endY] = [x + (dx / far) * ROLLS.room, y + (dy / far) * ROLLS.room];
+  return Math.abs(endX) < HALF_WIDTH && Math.abs(endY) < HALF_LENGTH && endY * b.y > 0;
 }
 
 /** Remembers the best ball to throw themselves at, `short` metres out of reach of a stroke: see `DIVES`. */
@@ -1296,6 +1315,19 @@ export function standAt(body: Body, legs: Legs, c: Contact): void {
   // The ball may go over the net, but nobody runs into it.
   body.y = own * Math.max(SHORT_OF_NET, body.y * own);
   body.vy = 0;
+}
+/** After the hit whoever rolls on ends up on the other side of the ball than where `standAt` had them. */
+export function rollOn(body: Body, c: Contact): void {
+  const [dx, dy] = [c.x - body.x, c.y - body.y];
+  const k = ROLLS.past / Math.max(0.01, Math.hypot(dx, dy));
+  body.x = c.x + dx * k;
+  body.y = c.y + dy * k;
+}
+/** Whether their partner, as they stand at the hit, leaves them the room for that. */
+export function roomToRoll(body: Body, c: Contact, mate: Body): boolean {
+  const ends = { ...body };
+  rollOn(ends, c);
+  return Math.hypot(mate.x - ends.x, mate.y - ends.y) > ROLLS.mate;
 }
 /** Metres from the net to the middle of somebody who reaches over it. */
 export const SHORT_OF_NET = 0.45;

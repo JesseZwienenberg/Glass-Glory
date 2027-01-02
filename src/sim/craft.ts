@@ -235,9 +235,11 @@ export const Rules = {
   Slams: 103,
   /** The best step in for an easy ball above the net sooner and tap it out, as they do on television: see `HANGS` in `contact.ts`. */
   Televised: 104,
+  /** Whoever comes fast at a ball that they dive for rolls on over a shoulder now and then, and gets up on the other side of it: see `ROLLS` in `contact.ts`. */
+  Rolls: 105,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Televised;
+export const NOW: Rules = Rules.Rolls;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

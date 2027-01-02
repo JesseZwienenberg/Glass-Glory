@@ -24,6 +24,8 @@ const MUCH = { sits: [0.03, 0.26, 1.32, 1.72], hand: [0.04, 0.3, 1.18, 1.6] } as
 const LEGS = { from: 0.05, all: 0.27, other: 0.46, lands: 0.87, to: 0.99 } as const;
 /** Until when both feet stay where they are after that. */
 const HOLDS = { sits: 1.34, hand: 1.04 } as const;
+/** Metres that the foot of the knee on the floor is behind the hips at the least. */
+const BEHIND = 0.25;
 /** Seconds from which to which they turn back along with the body, and the hips go to where the engine has them. */
 const BACK = { sits: [1.15, 1.6], hand: [0.95, 1.5] } as const;
 /** How far behind the hips at the hit they sit down. */
@@ -89,12 +91,18 @@ export function tumbling({ how, net }: Tumble, u: number, off: P2, s: number): (
 }
 
 /** Where the feet are meanwhile, for `feet.ts`: they stay where they stand, until they are free to step again. */
-export function tumbleSteps({ how }: Tumble, u: number, feet: readonly Place[] | null): [Dancing, Dancing] | null {
+export function tumbleSteps({ how, way, from }: Tumble, u: number, feet: readonly Place[] | null): [Dancing, Dancing] | null {
   if (!feet || u < 0.06 || u > HOLDS[how]) return null;
   const hold = (f: Place, lift: number): Dancing => ({ ...f, up: 0, lift, k: -1, left: Infinity, lifts: HOLDS[how] - u, down: () => f });
+  /** The foot at the back was still on its way, and would come down under somebody who kneels: it stays further behind them. */
+  const behind = (f: Place): Place => {
+    const at = { x: f.x - from.x, z: f.z - from.z };
+    const short = Math.max(0, BEHIND + at.x * way.x + at.z * way.z);
+    return { ...f, x: f.x - way.x * short, z: f.z - way.z * short };
+  };
   // On their toes: the one at the back with the knee on the floor, and both of somebody who comes up from a seat.
   const rises = how === 'sits' ? 0.35 * smooth((u - 0.95) / 0.15) * (1 - smooth((u - 1.16) / 0.2)) : 0;
-  return [hold(feet[0]!, how === 'hand' ? mix(0.75, 1.05, smooth(u / 0.25)) : rises), hold(feet[1]!, rises)];
+  return [hold(how === 'hand' ? behind(feet[0]!) : feet[0]!, how === 'hand' ? mix(0.75, 1.05, smooth(u / 0.25)) : rises), hold(feet[1]!, rises)];
 }
 /** Seconds after the hit at which they can be heard on the floor. */
 export const tumblesAt = (how: Fall): number => (how === 'sits' ? 0.23 : 0.27);

@@ -1397,3 +1397,13 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Whoever fell jumps for nothing in the first 2.2 seconds** (1.84 after a dive): an arm that shoots up while the legs still stretch looked like a jerk.
 - **Nobody falls after a ball that dies on their own side**: the engine has them run on at once then.
 - **A ponytail loses its speed on a back** (`TAIL.rubs` in `drape.ts`): somebody who bends down deep has a back that is nearly level, and it bounced off that within one picture. Once in 71,536 moments of five matches, now never, and it swings as much as before.
+
+## Rolling on over a shoulder after a dive (2 January)
+
+- **Only out of a dive with real speed, and two in three matches**: in 45 minutes of the best points of a year it happens once, and somebody who rolls after a dive on the spot looks like a show.
+- **The engine moves the body after the hit and not before it**: the ball is hit from the same place as in any other dive, so nobody reaches more or less with it, and a pair wins the same after it (10 to 20 points in 100 with and without, 40,000 points each at levels 0, 1, 3 and 6).
+- **They stand as soon as after any other dive**: a roll is quicker on the feet in the video, but then it would be worth something, and nobody can choose it.
+- **The partner doesn't move over to the middle then**: now and then they would run into each other.
+- **Not trained again**: it is there in 1 of 200 points and worth the same, so what the computer players learned still holds.
+- **Nobody slides into the glass** (37:34 in the video): a dive pulls in before a wall, and a crash is nothing to show after a good ball.
+- **A replay stays with somebody who falls and lets the ball go**: everybody has just seen where that went, and the fall was out of the picture before it had begun.

@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
-import { ballAt, type Film, type Stroke } from '../match/film.ts';
+import { ballAt, downAfter, type Film, type Stroke } from '../match/film.ts';
 import type { Moment } from '../match/replay.ts';
 import type { Trick } from '../match/tricks.ts';
 import type { Shot } from './camera.ts';
@@ -69,6 +69,11 @@ interface Act { before: number; after: number; across: readonly [number, number]
 const USUAL: Act = { before: 0.95, after: 0.85, across: [3, 2.4], look: [1, 1] };
 /** In a dive they are long and low, and it is only over when they begin to get up. */
 const LONG: Act = { before: 0.95, after: 1.3, across: [3.9, 3.1], look: [0.9, 0.5] };
+/** Somebody who goes down after a low ball: until they come up again. That is not done on purpose, but it is what there is to see, more than where the ball goes. And from where that is best seen, as in `ANGLES`. */
+const DOWN_THEY_GO: Act = { before: 0.95, after: 1.25, across: [4.2, 3.4], look: [1, 0.55] };
+const FROM_AHEAD = 40;
+/** And how many seconds after the hit the ball is no part of it any more. */
+const LETS_GO = 0.15;
 
 /**
  * From where a trick is best seen, in degrees around the player: 0 is from the net, 180 from behind, and more is towards the side of
@@ -146,13 +151,14 @@ const AISLES: readonly P3[] = [-1, 1].flatMap((side) => AISLE.flatMap((x) => Arr
 
 /**
  * A camera that stands still, watches them come and follows the ball when it has been hit. It stands beside the court, at the side (Jesse,
- * 1 January: "next to the court at the side"), and only for the ball that decided a point (`plain`) on the court. After a trick they count for more than the ball.
+ * 1 January: "next to the court at the side"), and only for the ball that decided a point (`plain`) on the court. After a trick or when they fall they count for more than the ball.
  */
 function follow(film: Film, s: Stroke, aspect: number, { outside, plain }: Moment, still: boolean): Omit<Scene, 'moment'> {
   const { hitter, at, contact: c, trick } = s;
   const side = outside ? (Math.sign(c.x) as 1 | -1) : 0;
   const beside = !outside && !plain;
-  const act = !beside || !trick ? null : trick === 'dive' ? LONG : USUAL;
+  const falls = outside ? null : downAfter(film, s);
+  const act = falls ? DOWN_THEY_GO : !beside || !trick ? null : trick === 'dive' ? LONG : USUAL;
   const i = film.strokes.indexOf(s);
   const next = (film.strokes[i + 1]?.at ?? Infinity) - at;
   const down = s.path.marks.find((m) => m.on !== 'mesh' || m.held)?.t ?? s.path.dead;
@@ -198,7 +204,7 @@ function follow(film: Film, s: Stroke, aspect: number, { outside, plain }: Momen
     if (act) {
       const from = deg(unwound(Math.atan2(p.x - middle.x, p.z - middle.z) - turned, 0)) * (film.left[hitter] ? -1 : 1);
       const miss = (to: number): number => Math.abs(from - to - Math.round((from - to) / 360) * 360);
-      bad += (dive ? Math.min(miss(ANGLES.dive), miss(-ANGLES.dive)) : miss(ANGLES[trick!])) / 50;
+      bad += (dive ? Math.min(miss(ANGLES.dive), miss(-ANGLES.dive)) : miss(falls ? FROM_AHEAD : ANGLES[trick!])) / 50;
     } else {
       // Right after the hit both of them have to be in the picture, and rather a face than a back.
       const [me, ball] = [aimAt(p, { ...middle, y: 1.2 }), aimAt(p, off)];
@@ -224,7 +230,7 @@ function follow(film: Film, s: Stroke, aspect: number, { outside, plain }: Momen
   const seen = steps.map(({ t, body, ball }) => {
     let fov = still ? wide : mix(wide, tight, smooth((t - start) / (end - start)));
     if (t < turns) {
-      if (t > at - 0.5) hold(look, ball);
+      if (t > at - 0.5 && !(falls && t > at + LETS_GO)) hold(look, ball);
       hold(look, body, room * (t < at ? 0.6 : act ? 0.9 : 1.2));
     } else {
       // A ball that goes up, over the fence: from beside the court it can have a wider picture, with whoever hit it still at the bottom of it.
