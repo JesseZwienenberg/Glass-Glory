@@ -8,7 +8,7 @@ import { Kind } from '../src/sim/contact.ts';
 import { teamOf } from '../src/sim/court.ts';
 import { B } from '../src/view/figure.ts';
 import { toScene, type P3 } from '../src/view/space.ts';
-import { EARLIER, LASTS, LATER, momentOf, muchOf, rootOf, startOf, takeFor, type Asked } from '../src/view/take.ts';
+import { EARLIER, LASTS, LATER, momentOf, muchOf, raises, rootOf, startOf, stretches, takeFor, type Asked } from '../src/view/take.ts';
 import { TAKES } from '../src/view/takes.ts';
 import { Troupe, standsAt } from '../src/view/troupe.ts';
 import { setupFor, stepOn } from './helpers.ts';
@@ -31,7 +31,8 @@ describe('a take', () => {
         // Nothing turns or runs faster than people do: the racket of the hardest smash turns at some 75 radians a second for a moment, others at 30.
         expect(angle(now.racket, last.racket), `${take.n} at ${u}`).toBeLessThan(take.kind === 'kick' ? 0.8 : 0.62);
         expect(angle(now.upR, last.upR), `${take.n} at ${u}`).toBeLessThan(0.2);
-        expect(Math.hypot(now.root.x - last.root.x, now.root.z - last.root.z), `${take.n} at ${u}`).toBeLessThan(0.065);
+        // The fastest is a sprint to a drop shot, 6.7 metres a second.
+        expect(Math.hypot(now.root.x - last.root.x, now.root.z - last.root.z), `${take.n} at ${u}`).toBeLessThan(0.07);
         last = now;
       }
     }
@@ -73,6 +74,25 @@ describe('a take', () => {
     const forward = [0.1, 0.3, 0.5, 0.7, 0.9].map((luck) => rootOf(TAKES[takeFor(asked('bandeja', 2.4, { from: { x: 0, z: -0.6 }, luck }))!]!, -EARLIER).z);
     expect(Math.min(...back)).toBeGreaterThan(Math.max(...forward));
     expect(LATER).toBeGreaterThan(0);
+  });
+
+  test('reaches a higher ball with the legs first and then with the arm', () => {
+    for (const take of TAKES) {
+      const room = stretches(momentOf(take, 0));
+      expect(room, `${take.n}`).toBeLessThanOrEqual(0.3);
+      expect(raises(take, take.at[1]!).by, `${take.n}`).toBe(0);
+      expect(raises(take, take.at[1]! + room * 0.9).by, `${take.n}`).toBe(0);
+      let last = 0;
+      for (const more of [0.1, 0.2, 0.3, 0.5, 0.8]) {
+        const { x, z, by, angle } = raises(take, take.at[1]! + more);
+        // Never more than it takes, and the ball comes closer to the body by as much as the arm goes up.
+        expect(by, `${take.n}`).toBeLessThanOrEqual(Math.max(0, more - room) + 1e-9);
+        expect(by, `${take.n}`).toBeGreaterThanOrEqual(last);
+        expect(angle, `${take.n}`).toBeLessThan(Math.PI * 0.9);
+        expect(Math.hypot(x, z), `${take.n}`).toBeLessThan(0.95);
+        last = by;
+      }
+    }
   });
 
   test('starts when the ball is on its way, and is whole at the hit', () => {
@@ -161,8 +181,8 @@ describe('a good player', () => {
     expect(wider[Math.floor(wider.length / 2)]).toBeGreaterThan(0.02);
   });
 
-  test('is where a camera was told it would be at the hit', () => {
-    let seen = 0;
+  test('is where a camera was told it would be at the hit, and volleys from the floor', () => {
+    let [seen, volleys] = [0, 0];
     for (const f of films.slice(0, 12)) {
       let from = f.strokes[0]!.at - 0.5;
       for (const s of f.strokes) {
@@ -179,9 +199,14 @@ describe('a good player', () => {
         const ball = toScene(s.contact.x, s.contact.y, s.contact.z);
         expect(new THREE.Vector3(0, dims.sweet, 0).applyMatrix4(bones[B.racket]!.matrixWorld).distanceTo(new THREE.Vector3(ball.x, ball.y, ball.z))).toBeLessThan(0.03);
         seen++;
+        // 22 in 100 of them hopped more than 12 centimetres, because the ball was higher than in the take (Jesse, 1 January: "jumping a bit unnaturally high").
+        if (s.contact.kind !== Kind.Volley || ball.y > 1.6) continue;
+        expect(Math.min(...[B.footL, B.footR].map((b) => bone(s.hitter, b).y)) - dims.rest['ankleL']!.y, `a ball at ${ball.y.toFixed(2)} m`).toBeLessThan(0.12);
+        volleys++;
       }
     }
     expect(seen).toBeGreaterThan(40);
+    expect(volleys).toBeGreaterThan(10);
   });
 
   test('has feet that stand on the floor or make a real step, also when a stroke begins or ends', () => {
