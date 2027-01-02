@@ -10,7 +10,7 @@ import { End } from '../sim/physics.ts';
 import { intoNet, netSpot } from '../sim/shots.ts';
 import type { Shout } from '../sim/formation.ts';
 import { inPlay } from '../match/loose.ts';
-import { ballAt, ballOn, strokeAt, touchesOf, type Film, type Mark, type Path, type Stroke } from '../match/film.ts';
+import { downAfter, ballAt, ballOn, strokeAt, touchesOf, type Film, type Mark, type Path, type Stroke } from '../match/film.ts';
 import type { Moment, Rerun } from '../match/replay.ts';
 import { Restraint, TRICK_TEXT } from '../match/tricks.ts';
 import { Chaser, FAR, eyesAt, headAt, inSight, lobAt, lookAside, lookRound, lookUp, pairAt, makeRoom, rigFor, roomFor, swing, swingTo, waiting, type Rig, type Room, type Shot } from './camera.ts';
@@ -18,6 +18,7 @@ import { closes, outOf, pauseAfter, pauseTo } from './between.ts';
 import { knocks, shifted } from './bring.ts';
 import { SLOW, paceOf, partAfter, rerun, scenesOf, widened, type Plain, type Scene } from './cinema.ts';
 import { landsAt } from './dive.ts';
+import { tumblesAt } from './tumble.ts';
 import { LONG, doesFinger, overNet, pointed, swiped, tapped, type Spot, type Track } from './finger.ts';
 import { fiveOf } from './five.ts';
 import type { Look } from './figure.ts';
@@ -85,7 +86,7 @@ export interface Events {
   next?: (seat: number) => void;
   /** A running foot lands, with the speed of its owner. */
   step?: (x: number, y: number, speed: number, slow: boolean) => void;
-  /** Somebody who dived lands on the floor, in court coordinates. */
+  /** Somebody who dived or fell lands on the floor, in court coordinates. */
   fall?: (x: number, y: number, slow: boolean) => void;
   /** The hands of two partners meet, in court coordinates. */
   clap?: (x: number, y: number) => void;
@@ -1210,7 +1211,8 @@ export class Director {
         if (s.trick && this.play.drama) this.on.trick?.(s);
         this.on.next?.(f.strokes[i + 1]?.hitter ?? f.pending?.hitter ?? -1);
       }
-      const lands = s.contact.dive > 0 ? s.at + landsAt(s.contact.z) : Infinity;
+      const falls = downAfter(f, s);
+      const lands = s.contact.dive > 0 ? s.at + landsAt(s.contact.z) : falls ? s.at + tumblesAt(falls) : Infinity;
       if (a < lands && b >= lands) {
         const { x, z } = this.troupe.at(s.hitter);
         this.on.fall?.(x, -z, slow);

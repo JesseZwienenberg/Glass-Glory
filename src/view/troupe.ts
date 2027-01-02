@@ -4,7 +4,8 @@ import { Kind, type Contact, type ContactKind } from '../sim/contact.ts';
 import { HALF_LENGTH, HALF_WIDTH, teamOf } from '../sim/court.ts';
 import { isOutside, type Spot } from '../sim/movement.ts';
 import type { Shot } from '../sim/types.ts';
-import { REGROUP, ballAt, ballOn, overFor, place, shuffles, standsAgain, strokeAt, tryOf, type Film, type Path, type Stroke } from '../match/film.ts';
+import { facesFor } from '../match/falls.ts';
+import { REGROUP, ballAt, ballOn, downAfter, overFor, place, shuffles, standsAgain, strokeAt, tryOf, type Film, type Path, type Stroke } from '../match/film.ts';
 import { dice, type Try } from '../match/tries.ts';
 import { B, buildFigure, type Figure, type Look } from './figure.ts';
 import type { Entry } from './hall.ts';
@@ -18,12 +19,14 @@ import { TAPS_FROM, dash, dashesOf, type Dash } from './dash.ts';
 import { asideAt, asidesFor, standsFor, type Aside, type Stands } from './dodge.ts';
 import { Course, rounds, settle } from './heft.ts';
 import { DIVE_LASTS, divesFrom, plunge, type Dive, type Going } from './dive.ts';
-import { lungeYaw, type Lunge } from './lunge.ts';
+import { swingsOut } from './landing.ts';
+import { lungeYaw, lungesFrom, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
 import { ABOVE, AWAY, Puppet, TAP_LASTS, stanceFor, swingOf, waitsFor, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
 import { cutFor, paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
+import { TUMBLE_LASTS, type Tumble } from './tumble.ts';
 import { BOTH } from './strokes.ts';
 import { EARLIER, LATER, momentOf, rootOf, takeFor } from './take.ts';
 import { TAKES } from './takes.ts';
@@ -764,7 +767,7 @@ export function passing(film: Film, seat: number, t: number, me: P2): { at: P3; 
   const taker = takerOf(film, i);
   const age = t - s.at;
   // Nobody goes for it while they get up from the floor.
-  const stands = smooth((t - standsAgain(film, seat, t)) / 0.3);
+  const stands = smooth((t - standsAgain(film, seat, t, true)) / 0.3);
   // A ball that everybody can see is going out goes past them, and that is all.
   if (taker === seat || stands <= 0 || age < SEEN || t > overFor(film, seat) || tryOf(film, i, seat)) return null;
   const end = taker < 0 ? s.path.dead : next ? next.at - s.at : film.pending!.contact.t;
@@ -1207,6 +1210,15 @@ function steeredFrom(s: Stroke): number | undefined {
   return first && s.at + first.body.since;
 }
 
+/** How high the leg on the side of the racket goes after a smash. Not next to the glass or the fence on that side, where there is no room for it. */
+function swingFor(film: Film, s: Stroke, at: P3): number {
+  if ((s.shot !== 'smash' && s.shot !== 'kick') || s.contact.lunge > 0 || Math.abs(at.x) > HALF_WIDTH) return 0;
+  const side = -looks(s.hitter) * (film.left[s.hitter] ? -1 : 1);
+  return swingsOut(s.speed, skillIn(film, s.hitter), chance(s.at * 23.7 + at.x * 31.1 + s.hitter)) * smooth((HALF_WIDTH - at.x * side - LEG_ROOM) / 0.4);
+}
+/** Metres from the ball to the side of the court that the leg needs at the least. */
+const LEG_ROOM = 0.95;
+
 /** The last long step that somebody needs to get to a ball, from where the engine has them. */
 function lungeOf(film: Film, c: Contact, seat: number, at: P3, t: number): Lunge | undefined {
   if (!(c.lunge > 0) || c.dive > 0) return undefined;
@@ -1214,6 +1226,15 @@ function lungeOf(film: Film, c: Contact, seat: number, at: P3, t: number): Lunge
   const [x, z] = [at.x - spot.x, at.z + spot.y];
   const far = Math.max(0.01, Math.hypot(x, z));
   return { much: c.lunge, to: { x: x / far, z: z / far } };
+}
+/** How they go down after it, if they do. */
+function tumbleOf(film: Film, s: Stroke, lunge: Lunge, at: P3): Tumble | undefined {
+  const how = downAfter(film, s);
+  if (!how) return undefined;
+  const base = baseYaw(s.hitter);
+  const aside = wrap(Math.atan2(lunge.to.x, lunge.to.z) - base);
+  const yaw = base + (how === 'sits' ? facesFor(aside) : aside);
+  return { how, way: { x: Math.sin(yaw), z: Math.cos(yaw) }, from: lungesFrom(lunge, at), net: aside * (film.left[s.hitter] ? 1 : -1) };
 }
 /** And which way they throw themselves at it, when even that is not enough. */
 export function diveOf(film: Film, c: Contact, seat: number, at: P3, t: number): Dive | undefined {
@@ -1245,7 +1266,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
   const i = strokeAt(film, t);
   for (let k = Math.max(0, i - 2); k < film.strokes.length && film.strokes[k]!.at < t + AHEAD; k++) {
     const s = film.strokes[k]!;
-    if (t - s.at > (s.contact.dive > 0 ? DIVE_LASTS : 1.2) || (seat >= 0 && s.hitter !== seat)) continue;
+    if (t - s.at > (s.contact.dive > 0 ? DIVE_LASTS : downAfter(film, s) ? TUMBLE_LASTS : 1.2) || (seat >= 0 && s.hitter !== seat)) continue;
     const c = s.contact;
     const down = s.path.marks[0];
     const kind = swingOf(s.shot, c, s.trick, film.left[s.hitter], s.path.keys[5]! - s.path.keys[1]!);
@@ -1257,7 +1278,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
       trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : dive ? facing(dive.to, s.hitter) : yawFor(s.shot, s.hitter, at), since, lunge, dive, take: lunge || dive ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, both, paceFor(s)), both,
-      pace: paceFor(s), cut: s.shot === 'block' ? 0 : cutFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s),
+      pace: paceFor(s), cut: s.shot === 'block' ? 0 : cutFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s), swings: swingFor(film, s, at), falls: lunge && tumbleOf(film, s, lunge, at),
     });
     const near = out.at(-1)!;
     if (k > 0 && comesBack(c, near)) Object.assign(near, standsAside(film, s, near, film.strokes[k - 1]!.path, since));
