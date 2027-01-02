@@ -34,7 +34,7 @@ function strokes(shot: 'tweener' | 'front' | 'under', most: number): { film: Fil
   return out.slice(0, most);
 }
 
-interface Seen { u: number; size: number; racket: THREE.Vector3; dir: THREE.Vector3; hips: THREE.Vector3; head: THREE.Vector3; sweet: THREE.Vector3; ball: THREE.Vector3; feet: [THREE.Vector3, THREE.Vector3]; gap: number; ahead: number; yaw: number;
+interface Seen { u: number; size: number; racket: THREE.Vector3; dir: THREE.Vector3; hips: THREE.Vector3; head: THREE.Vector3; sweet: THREE.Vector3; ball: THREE.Vector3; feet: [THREE.Vector3, THREE.Vector3]; toes: [THREE.Vector3, THREE.Vector3]; gap: number; ahead: number; yaw: number;
   /** If the ball or the racket goes through a skirt, and how far that hangs down, as a part of how long it is. */
   ball_: boolean; racket_: boolean; long: number }
 /** If a straight line from here to there goes through this cloth. */
@@ -74,7 +74,7 @@ function watch({ film, i }: { film: Film; i: number }, away: boolean, skirt = fa
     const through = { ball_: !!cloth && !!out.length && cuts(cloth, out.at(-1)!.ball, ball), racket_: !!cloth && cuts(cloth, racket.clone().addScaledVector(dir, 0.05), racket.clone().addScaledVector(dir, 0.39 * size)) };
     const long = cloth ? Math.max(...Array.from({ length: COLS }, (_, c) => cloth[c]!.y - cloth[ROWS * COLS + c]!.y)) / (f.drape.skirt!.cut.top - f.drape.skirt!.cut.hem) : 0;
     const sweet = racket.clone().addScaledVector(dir, f.dims.sweet);
-    out.push({ u: k / 60, size, racket, dir, hips: at(B.pelvis), head: at(B.head), sweet, ball, ...through, long, feet: [at(B.footL), at(B.footR)], gap, ahead: (sweet.z - at(B.pelvis).z) * faces, yaw: Math.atan2(...([8, 10].map((n) => f.bones[B.pelvis]!.matrixWorld.elements[n]!) as [number, number])) });
+    out.push({ u: k / 60, size, racket, dir, hips: at(B.pelvis), head: at(B.head), sweet, ball, ...through, long, feet: [at(B.footL), at(B.footR)], toes: [at(B.toeL), at(B.toeR)], gap, ahead: (sweet.z - at(B.pelvis).z) * faces, yaw: Math.atan2(...([8, 10].map((n) => f.bones[B.pelvis]!.matrixWorld.elements[n]!) as [number, number])) });
   }
   return out;
 }
@@ -149,6 +149,21 @@ describe.each([['with the back to the net', 'tweener'], ['with the face to the n
     for (const s of seen.flat()) {
       for (const h of [0.15, 0.39]) expect(s.racket.y + s.dir.y * h * s.size).toBeGreaterThan(0.01);
     }
+  });
+
+  test('and no foot glides over the floor: they hop over the ball, or stand', () => {
+    const glides = seen.flatMap((film) => [0, 1].map((i) => {
+      let [most, far] = [0, 0];
+      film.forEach((s, n) => {
+        const was = film[n - 1];
+        const by = was ? Math.min(...([[s.feet, was.feet], [s.toes, was.toes]] as const).map(([a, b]) => Math.hypot(a[i]!.x - b[i]!.x, a[i]!.z - b[i]!.z))) : 0;
+        far = s.toes[i]!.y < 0.035 && by > 0.005 ? far + by : 0;
+        most = Math.max(most, far);
+      });
+      return most;
+    }));
+    // With the back to the net it was over 30 cm for 48 of 64 feet, and up to 1.2 m.
+    expect(Math.max(...glides)).toBeLessThan(0.09);
   });
 
   test('for a low ball the hips come down in one go, and afterwards nobody spins around', () => {

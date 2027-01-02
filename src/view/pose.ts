@@ -20,7 +20,7 @@ import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from
 import { TAPPED, giveAt } from './netting.ts';
 import { baseYaw, looks as looksTo, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { ALERT, BOTH, PRO, SERVER, dip } from './strokes.ts';
-import { LASTS, goingOf, momentOf, muchOf, paceOf, startOf, type Going, type Moment } from './take.ts';
+import { LASTS, TOES, goingOf, momentOf, muchOf, paceOf, raises, startOf, stretches, type Going, type Moment, type Raised } from './take.ts';
 import { TAKES } from './takes.ts';
 import { SWEET, TOES_OUT, between, goesBetween, type Between } from './tweener.ts';
 
@@ -210,6 +210,8 @@ const NET_ROOM = 0.11;
 const OUT_OF_NET = 0.5;
 const IN_FRONT = 0.065;
 const TIP_IN_FRONT = 0.035;
+/** Metres from the net and the walls from which a racket that goes around a leg doesn't come any closer to them. */
+const DETOUR_ROOM = 0.05;
 /**
  * The free hand on the racket: how far from the other one its palm is, in metres, with the fingers across and with the fingers up (`further`), how far up they point, in
  * radians from across, how far the hand leans to the face, half of how thick a racket and a hand are together, and how far the tips are from the palm. From how far to
@@ -283,7 +285,7 @@ const UNDER = 0.22;
 /** How much closer a heel has to bring a leg that is too short to the floor to come up for it, in metres for every radian. */
 const HELPS = 0.05;
 /** How much higher the hips stay at the most for feet that are closer together than in the recording, in metres, and how quickly that changes. */
-const RAISED_BY = { most: 0.25, quick: 16 } as const;
+const RAISED_BY = { most: 0.25, quick: 20 } as const;
 /** How far somebody leans into speeding up and braking, in radians for every metre per second per second. */
 const LEAN = 0.03;
 /** From how many metres before the glass a hand slows down, and how far from it a hand stays: a little more than an arm needs by itself (`LIMB` in gate.ts). */
@@ -447,6 +449,12 @@ function keyOf(m: Moment, { s, hipY, shoulderY, upper, fore, fist, rest }: Dims,
   };
 }
 
+const raising = Q();
+/** The way of a racket that goes up along with the arm. */
+function raisedBy(d: N3, { around, angle }: Raised, much: number): N3 {
+  return fk.d.set(...d).applyQuaternion(raising.setFromAxisAngle(fk.to.set(...around), angle * much)).toArray();
+}
+
 /** Metres per second from which the racket arm begins to swing along with a run, and in how many more it does so all the way. The free arm does so sooner. */
 const SWINGS_ALONG = { racket: [1.8, 2.4], free: [0.5, 1.1] } as const;
 /** How far the head of the racket points ahead in a run, at least, and to the side that is away from the body when the hand is behind it. And how far to its own side the elbow of an arm that hangs points at least. */
@@ -593,8 +601,9 @@ const skinOf = (r: number): number => r * (1 - smooth((Math.abs(r) - 2.3) / (Mat
 
 /** How much a free hand that is up points at the ball, from 0 to 1. The rest is how it was held in the take. */
 const POINTS = 0.8;
-/** How much higher a shoulder gets when the arm stretches up all the way, in metres. */
-const RISES = 0.16;
+/** How much higher a shoulder gets when the arm stretches up all the way, in metres. And how much higher it is for an overhead than somebody who stands there untwisted would have it. */
+const RISES = 0.07;
+const SHRUGS = 0.16;
 
 /**
  * From how high a foot follows the whole way that it went in a recording, in metres: below that it is a step, and only where it comes down counts. Only in a stroke: in a run
@@ -834,15 +843,21 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const over = heading === '' && !take && s.kind !== 'feed' && start === s.t + first ? 1 : smooth((t - start) / takes);
     const before = { key, hips: hipTwist, chest: chestTwist };
     const plain = (x: Swinging): Key => ({ ...x.hit, u: 0, r: ZERO });
-    const best = take ? keyOf(momentOf(take, 0), D, p.left) : null;
+    const moment = take ? momentOf(take, 0) : null;
+    const best = moment ? keyOf(moment, D, p.left) : null;
+    /** Where the shoulder of that arm is then. */
+    const real = best ? fk.sh.clone() : null;
+    const up = take ? raises(take, s.at.y / hs) : null;
     const hit = pro ? mixKey(plain(fun), plain(pro), skill) : best ? mixKey(plain(fun), { ...best, r: ZERO }, skill) : plain(fun);
     if (pro || s.both) hit.d = arc(hit.d, dip(hit.d, s.at.y / hs, s.both), s.both ? 1 : skill, ZERO);
     // The hand must put the sweet spot on the ball at contact.
     const off = lunge ? { x: aside * farTo(lunge, s.at.y), z: ahead * farTo(lunge, s.at.y) } : taps !== null ? tapAt(taps) : { ...meets(s.kind, s.at.y, take ? 0 : skill, undefined, s.both) };
     const d = tmp.c.set(...hit.d).normalize().clone();
-    if (best) {
-      off.x = mix(off.x, best.r[0] * D.s + d.x * D.sweet, skill);
-      off.z = mix(off.z, best.r[2] * D.s + d.z * D.sweet, skill);
+    if (best && up) {
+      off.x = mix(off.x, best.r[0] * D.s + d.x * D.sweet + up.x * D.s, skill);
+      off.z = mix(off.z, best.r[2] * D.s + d.z * D.sweet + up.z * D.s, skill);
+      hit.d = raisedBy(d.toArray(), up, skill);
+      d.set(...hit.d);
     }
     if (s.far) Object.assign(off, further(off, s.far));
     const armLen = (D.upper + D.fore) * 0.985 + D.fist * 0.7;
@@ -872,6 +887,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       }
       for (let i = 0; i < 3; i++) shoulder[i] = mix(shoulder[i]!, at.getComponent(i), skill);
     }
+    // An arm that goes up takes its shoulder along.
+    if (real) real.y += RISES * clamp((grip[1] - real.y) / armLen, 0, 1);
+    if (real) for (let i = 0; i < 3; i++) shoulder[i] = mix(shoulder[i]! + (above && i === 1 ? SHRUGS : 0), real.getComponent(i), skill);
     // For a trick the body twists and bends far enough to matter: down to a ball that is out of reach. And over the net to one behind it, or to the net itself for a tap in it.
     let { pitch } = hit;
     if (s.kind === s.trick || OVER.has(s.kind) || taps !== null) {
@@ -889,16 +907,19 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const flat = (grip[0] - shoulder[0]) ** 2 + (grip[2] - shoulder[2]) ** 2;
     const room = Math.sqrt(Math.max(0.0025, armLen * armLen - flat));
     /** How much higher this ball is than the one in the take. The body makes up for most of it, and the arm for the rest, as far as it can. */
-    const higher = best ? (grip[1] - best.r[1] * hs) * (grip[1] > best.r[1] * hs ? 0.3 : 0.8) : 0;
-    const short = Math.max(0, grip[1] - shoulder[1] - room - (above && best ? RISES : 0));
-    const lift = mix(short, Math.max(short, higher), best ? skill : 0);
+    const higher = best ? (grip[1] > best.r[1] * hs ? Math.max(0, s.at.y - hs * (take!.at[1]! + up!.by)) : (grip[1] - best.r[1] * hs) * 0.8) : 0;
+    const short = Math.max(0, grip[1] - shoulder[1] - room);
     const drop = Math.max(0, shoulder[1] - grip[1] - room);
-    // First on the toes. What is still missing is a jump, that takes as long as gravity makes it.
-    const toes = Math.min(lift, 0.09 * D.s);
+    const deep = smooth(1 - Math.abs(u) / 0.45) * over;
+    /** In a take the knees were bent: they stretch first, as far as the legs are long enough for where the feet are. */
+    const legs = moment ? Math.min(Math.max(short, higher), stretches(moment) * hs) * skill : 0;
+    extraLow -= (legs / D.s) * deep;
+    // Then on the toes. What is still missing is a jump, that takes as long as gravity makes it.
+    const lift = Math.max(0, mix(short, Math.max(short, Math.min(higher, legs + TOES * D.s)), best ? skill : 0) - legs);
+    const toes = Math.min(lift, TOES * D.s);
     tall += over * toes * smooth(1.6 - Math.abs(u) / 0.16);
     if (lift > toes) hop += over * (lift - toes) * Math.max(0, 1 - u ** 2 / Math.max(0.026, (lift - toes) / 4.9));
     if (above) tilt += over * 0.24 * smooth(1.5 - Math.abs(u + 0.02) / 0.2) * (1 - skill);
-    const deep = smooth(1 - Math.abs(u) / 0.45) * over;
     extraLow += (Math.min(drop, 0.36 * D.s) * (1 - skill) * (lunge?.ready ?? 1) + (knees * down + clamp(-higher, 0, 0.3) / D.s) * skill) * deep;
     bend += (clamp((drop - 0.3 * D.s) * 2, 0, 0.4) * (1 - skill) + STOOP * down * skill) * deep;
     const contact: Key = { ...hit, u: 0, pitch, r: [grip[0] / D.s, grip[1] / hs, grip[2] / D.s] };
@@ -920,6 +941,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const key = keyOf(momentOf(take!, when), D, p.left);
       const near = smooth(1 - Math.abs(when) / 0.24);
       for (let i = 0; i < 3; i++) key.r[i]! += (contact.r[i]! - best!.r[i]!) * near;
+      if (up!.angle > 0) key.d = raisedBy(key.d, up!, near);
       if (skill < 1) key.d = arc(key.d, contact.d, near, ZERO);
       // The hand that went up to the ball then goes to where this one is.
       if (above) key.aim = POINTS * smooth((key.l[1] - 1.15) / 0.45) * (1 - smooth((when + 0.32) / 0.2));
@@ -1136,7 +1158,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const [l, r] = dance?.feet ?? [];
     const [h, wide, own] = [D.hipY - low, l && r ? Math.hypot(l.x - r.x, l.z - r.z) * (D.hipY / LEG) : 0, p.feet ? Math.hypot(p.feet[0].x - p.feet[1].x, p.feet[0].z - p.feet[1].z) : 9];
     const more = wide > own ? Math.min(RAISED_BY.most * D.s, low, Math.sqrt(h * h + (wide ** 2 - own ** 2) / 4) - h) : 0;
-    p.raised += (more - p.raised) * (1 - Math.exp(-RAISED_BY.quick * p.dt));
+    const soon = 1 - Math.exp(-RAISED_BY.quick * p.dt);
+    p.raising += (more - p.raising) * soon;
+    p.raised += (p.raising - p.raised) * soon;
   }
   low -= Math.min(Math.max(0, low), p.raised * p.free);
   // Hips come down for feet that stand far away, as far as the legs need.
@@ -1834,9 +1858,11 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const trails = plunge?.legs ?? 0;
       const shows = V();
       if (leg && trails > 0) {
-        j.ankle.lerp(tmp.a.set(leg.x, leg.y, leg.z).applyMatrix4(onFloor), trails);
-        // A foot on its way there is off the floor.
-        if (through && t < through.t) j.ankle.y += 4 * trails * (1 - trails) * STEPS_UP * D.s;
+        const there = tmp.a.set(leg.x, leg.y, leg.z).applyMatrix4(onFloor);
+        const apart = Math.hypot(there.x - j.ankle.x, there.z - j.ankle.z);
+        j.ankle.lerp(there, trails);
+        // A foot on its way there is off the floor, and on its way back too when it has somewhere else to go.
+        if (through) j.ankle.y += 4 * trails * (1 - trails) * (t < through.t ? STEPS_UP * D.s : Math.min(STEPS_UP * D.s, apart));
         shows.set(side * leg.out, Math.sin(leg.knee), Math.cos(leg.knee)).normalize().applyMatrix4(onFloor);
         j.pole.normalize().lerp(shows, trails).normalize();
         roll = mix(roll, leg.roll, trails);
@@ -2006,6 +2032,14 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   };
   const [meant, points] = [wanted.clone(), j.dir.clone()];
   wields();
+  /** How many metres three places on the racket are from the glass at the back, that or the fence at their side, and the net, for whoever is on the court. */
+  const besides = (): number[] => [0, 1, TIP].flatMap((far) => {
+    const q = tmp.a.copy(j.fist).addScaledVector(j.dir, D.sweet * far);
+    const [x, z] = toWorld(q.x, q.z);
+    const end = Math.sign(a.z);
+    const over = Math.max(0, q.y - netHeight(x + a.x));
+    return [HALF_LENGTH - end * (z + a.z), Math.abs(z + a.z) > GATE ? HALF_WIDTH - Math.sign(a.x) * (x + a.x) : DETOUR_ROOM, end * (z + a.z) + over];
+  });
   if (!tells) {
     // Now that it is known where arm, racket and legs are: off those legs. Between or behind them it has to go for some tricks, and in front of them is the net for whoever taps that.
     const free = (1 - flies) * (1 - scoops) * a.swings.reduce((least, s) => (s.trick || s.kind === 'tap' ? Math.min(least, smooth(Math.abs(t - s.t) - 0.5)) : least), giving);
@@ -2013,10 +2047,18 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     steady(p.holds[2]!, face, j.dir, most, true);
     const off = p.detour.step({ at: j.fist, dir: j.dir, face }, standing, V(0, 0, 1).applyMatrix4(rot.pelvis).setY(0).normalize(), { size: D.s, girth: f.look.girth, skirt: f.look.skirt === true }, free, p.dt, V());
     if (off.lengthSq() > 1e-8) {
-      j.handR.add(off);
-      wanted.copy(meant);
-      j.dir.copy(points);
-      wields();
+      const walls = Math.abs(a.x) < HALF_WIDTH ? besides() : [];
+      // But not into the glass, the fence or the net, for whoever picks up a ball right beside one of those. The wrist turns the racket too, so that shows only afterwards.
+      for (let n = 0; n < 3 && off.lengthSq() > 1e-8; n++) {
+        j.handR.add(off);
+        wanted.copy(meant);
+        j.dir.copy(points);
+        wields();
+        const now = walls.length ? besides() : [];
+        const [back, side, net] = [0, 1, 2].map((k) => now.reduce((most, room, i) => (i % 3 === k ? Math.max(most, Math.min(DETOUR_ROOM, walls[i]!) - room) : most), 0)) as N3;
+        const [x, z] = toLocal(-Math.sign(a.x) * side, Math.sign(a.z) * (net - back));
+        off.set(x, 0, z);
+      }
     }
   }
   const handle = orient(M(), j.handR, wanted, j.dir);

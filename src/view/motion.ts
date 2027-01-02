@@ -17,7 +17,7 @@ import { ACTS, BREATH, HANDS, KINDS, OFTEN, PAUSE, WAY, chanceOf, habitFor, look
 import { baseYaw, clamp, looks, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { BOTH, HIGH, LOW, PRO } from './strokes.ts';
 import { Mien } from './mien.ts';
-import { LASTS, muchOf, startOf, type Landing } from './take.ts';
+import { LASTS, muchOf, raises, startOf, type Landing } from './take.ts';
 import { TAKES } from './takes.ts';
 import { MEETS, TURNS_BACK, type Between } from './tweener.ts';
 
@@ -443,7 +443,8 @@ export function meets(kind: SwingKind, y: number, skill: number, take?: number, 
   const fun = OFFSET[kind];
   if (take !== undefined) {
     const [x, , z] = TAKES[take]!.at;
-    return { x: mix(fun.x, x!, skill), z: mix(fun.z, z!, skill) };
+    const up = raises(TAKES[take]!, y);
+    return { x: mix(fun.x, x! + up.x, skill), z: mix(fun.z, z! + up.z, skill) };
   }
   const pro = PRO[kind];
   const up = upTo(kind, y);
@@ -689,6 +690,8 @@ export class Puppet {
   /** From 0 on the ball to 1 between two strokes: how much the hips can go where the feet want them. And how much higher they are for feet that are close together, in metres. */
   free = 1;
   raised = 0;
+  /** And how much that is going to be: it follows this, so that it never starts at full speed. */
+  raising = 0;
   /** Where the middle of their weight is, from the middle of the body. */
   readonly weight: P2 = { x: 0, z: 0 };
   /** How much lower the hips are because the feet stand far apart, in metres. */

@@ -302,7 +302,7 @@ function headwear(b: Builder, head: Head, color: string, cap: boolean, eyeY: num
   const c = new THREE.Color(color);
   const m = head.middle;
   const n = 32;
-  const base = eyeY - m.y + (cap ? 0.052 : 0.05);
+  const base = eyeY - m.y + (cap ? 0.052 : 0.06);
   const plane = (d: THREE.Vector3): number => (cap ? base - 0.004 + 0.24 * (d.z - 0.09) : base + TILT * (d.z - 0.09));
   const at = (a: number, up: number, more: number): THREE.Vector3 => {
     // From the middle of the head to a place `up` above the plane.
@@ -316,14 +316,15 @@ function headwear(b: Builder, head: Head, color: string, cap: boolean, eyeY: num
   if (!cap) {
     const w = 0.021;
     b.skin([ring(-w, 0.0005), ring(-w * 0.85, 0.008), ring(0, 0.0105), ring(w * 0.85, 0.008), ring(w, 0.0005)]);
-    // Flat under the band, and thicker again the further it is from it.
-    return (p) => {
+    // Flat under the band, and thicker again the further it is from it. What hangs free of the head, such as a ponytail, hangs over it.
+    return (p, loose) => {
       const d = p.clone().sub(m);
       const off = Math.abs(d.y - plane(d)) - w * 0.8;
       if (off > 0.05) return;
       const far = d.length();
       const most = head.far(d.clone().normalize()) + 0.0045 + Math.max(0, off) * 0.8;
-      if (far > most) p.copy(m).addScaledVector(d, most / far);
+      const free = loose && d.z < 0 ? THREE.MathUtils.smoothstep(far - most, 0.014, 0.03) : 0;
+      if (far > most) p.copy(m).addScaledVector(d, THREE.MathUtils.lerp(most, Math.max(far, most + 0.008), free) / far);
     };
   }
   return backwards(b, head, c, at, plane);

@@ -67,7 +67,7 @@ export function plaza(): Venue {
   const black = world(new THREE.MeshStandardMaterial({ color: BLACK, roughness: 0.88 }));
   for (const [s, z] of CORNERS) lamps.push(lamp(s * 5.06, z, -s, (g, arm, ...at) => place.head(...at, [g, light], [arm, black])));
   const around = [[-17, -3], [17, -3], [-13.4, -25], [-1.6, -26], [10.4, -26]] as const;
-  const screens = nextDoor(place, lit, glow, around.map(([x, z]) => ({ x, z, strength: 0.82 })), { turf: BLUE, steel: '#0e1013', wire: '#3f444d', glass: '#b9cbdc' });
+  const screens = nextDoor(place, lit, glow, around.map(([x, z]) => ({ x, z, strength: 0.82 })), { turf: BLUE, steel: '#0e1013', wire: '#3f444d', glass: '#b9cbdc', framed: true });
   for (const [x, z] of around) {
     for (const [s, dz] of [[-1, -7.5], [1, 7.5]] as const) others.push(lamp(x + s * 5.06, z + dz, -s, (g, arm, ...at) => {
       // The ones on our side of the courts next door can stand in front of a camera, just like our own.
@@ -189,6 +189,7 @@ export function plaza(): Venue {
     steel: { color: '#0c0d10', metalness: 0.55, roughness: 0.45 },
     wire: { color: '#3b4048', opacity: 0.6, near: 0.13 },
     glass: '#c3d4ee',
+    framed: true,
     tape: { emissive: '#aeb9d0', glow: 0.25 },
     background: '#08090c',
     fog: '#0c0e13',
