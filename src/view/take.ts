@@ -219,6 +219,12 @@ export function momentOf(take: Take, u: number): Moment {
   };
 }
 
+/** For how many seconds both feet have to be off the floor in a recording, before that is a jump with legs of its own and not just two steps of a run. */
+const SCISSORS = 0.38;
+/** Whether they hang in the air in such a jump at this moment. */
+export const hangsIn = (take: Take, u: number): boolean =>
+  take.up[0]!.some(([a, b]) => take.up[1]!.some(([c, d]) => u >= Math.max(a!, c!) && u < Math.min(b!, d!) && Math.min(b!, d!) - Math.max(a!, c!) > SCISSORS));
+
 /** How everything goes on from this moment. */
 export function goingOf(take: Take, u: number): Going {
   const [was, now, soon] = [rootOf(take, u - 0.01), rootOf(take, u), rootOf(take, u + 0.01)];

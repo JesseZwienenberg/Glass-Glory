@@ -1427,3 +1427,12 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Not trained again**: it is there in 1 of 200 points and worth the same, so what the computer players learned still holds.
 - **Nobody slides into the glass** (37:34 in the video): a dive pulls in before a wall, and a crash is nothing to show after a good ball.
 - **A replay stays with somebody who falls and lets the ball go**: everybody has just seen where that went, and the fall was out of the picture before it had begun.
+
+## Strokes of the points at 2:41 and 3:14 (2 January 2027)
+- **The forehand from outside the court (point at 2:41) is only in the clip**: in a match a ball out there is hit by the rules of `Kind.Outside`, which turn the body to where the ball comes from, and one recording would not fit those.
+- **Legs in the air go as they were filmed** (`hangs` in `pose.ts`): they used to go the short way to where they land, and a scissor jump looked like a hop with the knees together. Only in a jump of more than 0.38 s (`SCISSORS`): for every moment with both feet up, also between two steps, the feet slid in 298 of 1,150 strokes instead of 38. Now 17, because they land where they will stand.
+- **Nobody waits for a ball with the shoulders turned to the other side than they were filmed** (`OTHER_SIDE` in `pose.ts`): the waiting pose turned the chest 40 degrees in one picture when a recording began from that other side.
+- **A kick may have a foot off the floor for a second in `tests/takes.test.ts`** (0.86 before): the smash at 3:23 is hit out of a jump, and that leg is behind them all the way.
+- **Take 3045 is gone**: a low backhand lob that hardly anybody used, with a hand that went from the floor to above the head in a tenth of a second. 3042 is the calm one of that kind.
+- **Arms of 2, 281 and 3027 go around the shoulder instead of through it**: the camera saw a hand pass right in front of it, and with arms of another length it jumped 20 to 30 cm in one picture. Made again as a swing from the place before to the place after.
+- **Takes 3063 and 19010 are not used in a match**: a lob and a backhand volley whose racket goes 4 to 6 cm through the thigh in the tenth of a second before or after the hit (`tests/detour.test.ts`). The racket may go through nothing there, and moving it aside that close to the ball would change the hit.

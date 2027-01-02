@@ -24,7 +24,7 @@ import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from
 import { TAPPED, giveAt } from './netting.ts';
 import { baseYaw, looks as looksTo, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { ALERT, BOTH, PRO, SERVER, dip } from './strokes.ts';
-import { LASTS, TOES, goingOf, momentOf, muchOf, paceOf, raises, startOf, stretches, swingsLeg, type Going, type Moment, type Raised } from './take.ts';
+import { LASTS, TOES, goingOf, hangsIn, momentOf, muchOf, paceOf, raises, startOf, stretches, swingsLeg, type Going, type Moment, type Raised } from './take.ts';
 import { TAKES } from './takes.ts';
 import { SWEET, TOES_OUT, between, goesBetween, type Between } from './tweener.ts';
 
@@ -643,10 +643,13 @@ const SHRUGS = 0.16;
 /**
  * From how high a foot follows the whole way that it went in a recording, in metres: below that it is a step, and only where it comes down counts. Only in a stroke: in a run
  * the legs come up as high. `by` is how much of that can come or go in a second, and `lets` how fast a leg that is still out comes back when the stroke is over.
+ * In the last `lands` seconds it goes to where it will stand.
  */
-const SWINGS_OUT = { from: 0.14, more: 0.14, by: 8, lets: 14 } as const;
+const SWINGS_OUT = { from: 0.14, more: 0.14, by: 8, lets: 14, lands: 0.18 } as const;
 /** The same for a leg that stays behind: from how far away from the hips, in metres for somebody of 1.8 m. */
 const TRAILS = { from: 0.7, more: 0.15 } as const;
+/** How much further than in the recording the shoulders would have to turn to wait for a ball, in radians, before somebody doesn't do that: from `more` further on not at all. */
+const OTHER_SIDE = { from: 0.7, more: 0.6 } as const;
 /** How much of their bent knees somebody stretches for a ball that is too high for the arm, before they jump for it. */
 const STRETCHES = 0.7;
 /**
@@ -851,7 +854,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   /** How much of a professional is in this swing. */
   let trained = 0;
   /** Where the feet are in the take that goes with it, or in the recording between two strokes. */
-  let dance: (Moment & { going: Going; faces: number; lands?: (left: number) => number; much?: number }) | null = p.flow && flowing > 0.5 ? { ...p.flow.moment, going: p.flow.going, faces: yaw } : null;
+  let dance: (Moment & { going: Going; faces: number; lands?: (left: number) => number; much?: number; hangs?: boolean }) | null = p.flow && flowing > 0.5 ? { ...p.flow.moment, going: p.flow.going, faces: yaw } : null;
   let near = 0;
   let heading = '';
   /** The stroke of a moment ago is still in this one. */
@@ -989,10 +992,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const own = waitsFor(s.kind);
     const waited = own ? sets[WAITS.indexOf(own)]! : 0;
     const waiting = (key: Key, when: number): Key => {
-      const much = own ? waited * (1 - smooth((when - GOES_OFF[own].from) / GOES_OFF[own].time)) : 0;
-      if (!own || much <= 0) return key;
-      const [set, coil] = [setFor(own), (key.hips ?? 0) + COILED[own]];
-      const twist = coil < 0 ? Math.min(key.twist, coil) : Math.max(key.twist, coil);
+      if (!own) return key;
+      const [set, coil, way] = [setFor(own), (key.hips ?? 0) + COILED[own], Math.sign(COILED[own])];
+      // But not for a stroke that was filmed with the shoulders still turned to the other side.
+      const much = waited * (1 - smooth((when - GOES_OFF[own].from) / GOES_OFF[own].time)) * (1 - smooth((way * (coil - key.twist) - OTHER_SIDE.from) / OTHER_SIDE.more));
+      if (much <= 0) return key;
+      const twist = way < 0 ? Math.min(key.twist, coil) : Math.max(key.twist, coil);
       const to: Key = own === 'high' ? key : { ...key, twist };
       return mixKey(key, { ...to, ...armsOf(set, chestOf(set, D, p.left), chestOf(to, D, p.left), D), hold: set.hold ?? 0, grips: 0, aim: set.aim ?? 0 }, much, much, p.sidesOf(`waits ${name}`));
     };
@@ -1040,7 +1045,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       // Whoever is turned further after a ball that has gone past makes the same steps, turned as far as the body is, and will be when the foot comes down.
       if (skill > DANCES && much > 0.5) {
         const front = baseYaw(p.seat) + (s.yaw ?? 0);
-        dance = { ...momentOf(take, u), going: goingOf(take, u), faces: front + p.after, lands: (left) => front + p.turnedAt(t + left, s.t), much };
+        dance = { ...momentOf(take, u), hangs: hangsIn(take, u), going: goingOf(take, u), faces: front + p.after, lands: (left) => front + p.turnedAt(t + left, s.t), much };
       }
     }
     if (punch > 0 || chop > 0) {
@@ -1918,15 +1923,21 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const crouched = smooth((low / D.s - CROUCHED.low) / CROUCHED.more);
     const around = goesAround(p, feet, { s: D.s, left: { x: ex, z: ez }, vx: a.vx, vz: a.vz });
     const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
+    /** In a jump as in the recording both legs go the way they went there, so they scissor in the air. */
+    const hangs = Number(steps !== null && dance?.hangs === true);
     feet.forEach((went, i) => {
       // A leg that swings out high goes the way it went in the recording, and not straight to where it comes down. Until another movement takes over.
       const along = steps && p.dancing && went.k >= 0 ? steps[i]! : null;
       const drags = along ? smooth((Math.hypot(along.x - a.x, along.z - a.z) / D.s - TRAILS.from) / TRAILS.more) : 0;
-      const wants = along && !reaches ? Math.max(drags, smooth((Math.min(went.up, along.up) / D.s - SWINGS_OUT.from) / SWINGS_OUT.more)) * smooth(((dance?.much ?? 0) - 0.5) / 0.3) : 0;
+      const wants = along && !reaches ? Math.max(hangs, drags, smooth((Math.min(went.up, along.up) / D.s - SWINGS_OUT.from) / SWINGS_OUT.more)) * smooth(((dance?.much ?? 0) - 0.5) / 0.3) : 0;
       const sways = p.swingsOut[i]!;
       sways.much = along ? sways.much + clamp(wants - sways.much, -SWINGS_OUT.by * p.dt, SWINGS_OUT.by * p.dt) : 0;
       // And when that movement is over while the leg is still out, it comes back bit by bit.
-      if (along) [sways.x, sways.z] = [(along.x - went.x) * sways.much, (along.z - went.z) * sways.much];
+      if (along) {
+        // It comes down where it is going to stand, or it would slide there.
+        const still = sways.much * smooth(along.left / SWINGS_OUT.lands);
+        [sways.x, sways.z] = [(along.x - went.x) * still, (along.z - went.z) * still];
+      }
       else [sways.x, sways.z] = [sways.x * Math.exp(-SWINGS_OUT.lets * p.dt), sways.z * Math.exp(-SWINGS_OUT.lets * p.dt)];
       const stands = { ...went, x: went.x + around[i]!.x + sways.x, z: went.z + around[i]!.z + sways.z, up: Math.max(around[i]!.up, Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched)), along ? along.up * sways.much * (1 - crouched) : 0) };
       // The one on the side of the racket goes up with a ball between the two, and then back to where it stood.
