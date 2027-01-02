@@ -25,7 +25,7 @@ import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from
 import { TAPPED, giveAt } from './netting.ts';
 import { baseYaw, looks as looksTo, mix, smooth, wrap, type P2, type P3 } from './space.ts';
 import { ALERT, BOTH, PRO, SERVER, dip } from './strokes.ts';
-import { LASTS, TOES, goingOf, hangsIn, momentOf, muchOf, paceOf, raises, startOf, stretches, swingsLeg, type Going, type Moment, type Raised } from './take.ts';
+import { LASTS, TOES, goingOf, hangsIn, kneelsIn, momentOf, muchOf, paceOf, raises, startOf, stretches, swingsLeg, type Going, type Moment, type Raised } from './take.ts';
 import { TAKES } from './takes.ts';
 import { SWEET, TOES_OUT, between, goesBetween, type Between } from './tweener.ts';
 
@@ -338,6 +338,8 @@ const AROUND_HIPS = 0.34;
 const LEVEL = 0.6;
 /** How high a knee and an elbow are that are on the floor, in metres for somebody of 1.8 m. */
 const KNEELS = 0.055;
+/** Metres that the foot is behind the hips of somebody who goes down on that knee, and the other one ahead of them: from there on they can, and over how many more. And how many seconds that takes at least. */
+const TO_KNEEL = { from: 0.1, ahead: 0.05, over: 0.22, lasts: 0.16 } as const;
 /** And an ankle of a foot that has just left it. */
 const IN_AIR = 0.115;
 const LEANS = 0.04;
@@ -950,6 +952,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   let reaching = 0;
   /** How much of a professional is in this swing. */
   let trained = 0;
+  /** How much the knee at the back is on the floor in a low volley. */
+  let onKnee = 0;
   /** Where the feet are in the take that goes with it, or in the recording between two strokes. */
   let dance: (Moment & { going: Going; faces: number; lands?: (left: number) => number; much?: number; hangs?: boolean }) | null = p.flow && flowing > 0.5 ? { ...p.flow.moment, going: p.flow.going, faces: yaw } : null;
   let near = 0;
@@ -1143,6 +1147,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       hipTwist = key.twist + hipTwist * (1 - skill);
       chestTwist = key.twist + chestTwist * (1 - skill);
       busier = mix(calm, much, skill);
+      onKnee = Math.max(onKnee, skill * much * over * kneelsIn(take, u));
       // Whoever is turned further after a ball that has gone past makes the same steps, turned as far as the body is, and will be when the foot comes down.
       if (skill > DANCES && much > 0.5) {
         const front = baseYaw(p.seat) + (AWAY.has(s.kind) ? Math.PI : s.yaw ?? 0);
@@ -1156,7 +1161,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const hits = (when: number): Key => during(spec, spec.hit as Key, own, when, PUNCHING);
       hipTwist += much * (hits(u + 0.05).twist - key.twist);
       chestTwist += much * (hits(u + 0.02).twist - key.twist);
-      key = mixKey(key, hits(u), much, much, p.sidesOf(`punch ${name}`));
+      const hit = hits(u);
+      // In a take the free hand does what it did there: on its way from here to there and back it would only come by for the ball.
+      if (take) hit.l = arc(hit.l, turnedKey(own, hit.twist - own.twist).l, spec.prep[0]!.hold ? smooth((u + 0.06) / 0.12) : 1, HEART, AROUND[1]);
+      key = mixKey(key, hit, much, much, p.sidesOf(`punch ${name}`));
       whip.set(...key.r).sub(tmp.a.set(...own.r));
       busier = Math.max(busier, much * smooth((0.75 - u) / 0.3));
     }
@@ -1335,6 +1343,17 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     p.raised += (p.raising - p.raised) * soon;
   }
   low -= Math.min(Math.max(0, low), p.raised * p.free);
+  if ((onKnee > 0 || p.kneeling > 0) && p.feet) {
+    // Only with that foot behind them and the other one ahead: with one under the hips its knee would not know which way to go. Then low enough for it, and no lower.
+    const [back, front] = p.feet.map((foot) => toLocal(foot.x - a.x, foot.z - a.z).map((v) => v / D.s)) as [[number, number], [number, number]];
+    const fits = smooth((Math.abs(back[0]) / 2 - back[1] - TO_KNEEL.from) / TO_KNEEL.over) * smooth((front[1] - TO_KNEEL.ahead) / TO_KNEEL.over);
+    // Once they are on their way down they go on: a knee that comes halfway up again swings out to the side.
+    p.kneelsSo = onKnee > 0 ? Math.max(fits, p.kneelsSo) : 0;
+    const [wants, most] = [onKnee * p.kneelsSo, p.dt > 0 ? p.dt / TO_KNEEL.lasts : 1];
+    onKnee = clamp(wants, p.kneeling - most, p.kneeling + most);
+    low = mix(low, D.hipY - D.thigh - KNEELS * D.s, onKnee);
+  }
+  if (p.dt > 0) p.kneeling = onKnee;
   // Hips come down for feet that stand far away, as far as the legs need.
   const long = (D.thigh + D.shin) * mix(0.985, STROLL.long, strolls);
   const sinkable = clamp(deepest - low, 0, mix(SINKS, STROLL.sinks, strolls) * D.s);
@@ -2015,7 +2034,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const place = { x: a.x + x, z: a.z + z, yaw: yaw + hand * (lies + (i ? -1 : 1) * leg.out * TOES_OUT) };
       return { ...stand(place), k: leg.y > IN_AIR * D.s || (fell && slidesAlong(fell.how, t - whole!.t)) ? 0.5 : -1 };
     }) as [Foot, Foot];
-    if (!fell) [p.kneesTo, p.knelt, p.kneesWere] = [0, null, [null, null]];
+    if (!fell && onKnee <= 0) [p.kneesTo, p.knelt, p.kneesWere] = [0, null, [null, null]];
     if (fell && p.feet && (p.holdsOn?.t !== whole!.t || ledBy)) p.holdsOn = { t: whole!.t, feet: p.feet.map((q) => { const { x, z } = ledBy || q.k < 0 ? q : q.to; return { x, z, yaw: q.yaw }; }) };
     const reaches = falls ?? (fell ? tumbleSteps(fell, t - whole!.t, p.holdsOn && p.holdsOn.feet) : null) ?? (far ? lungeSteps(far.lunge!, far.at, t - far.t, D.s, yaw, { x: ex, z: ez })
       : a.astride ? straddles(a.astride.legs, a.astride.u, D.s, yaw, { x: ex, z: ez })
@@ -2118,7 +2137,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       [dips.x, dips.y, dips.z, dips.up, dips.seen] = [ax, j.ankle.y, az, foot.up, takes];
       // And no heel comes up as high as the hip behind somebody who sinks down out of a sprint: that knee would not know whether to go over or under it.
       const flung = throwsLeg ? 1 : smooth((aside / (D.thigh + D.shin) - SWUNG.from) / (SWUNG.to - SWUNG.from));
-      j.ankle.y = Math.min(j.ankle.y, hip.y - (UNDER * (1 - (side > 0 ? (tumbles?.kneels ?? 0) : 0)) * (1 - flung) - (throwsLeg ? THROWN.over : SWUNG.over) * flung) * (D.thigh + D.shin));
+      j.ankle.y = Math.min(j.ankle.y, hip.y - (UNDER * (1 - (side > 0 ? Math.max(tumbles?.kneels ?? 0, onKnee) : 0)) * (1 - flung) - (throwsLeg ? THROWN.over : SWUNG.over) * flung) * (D.thigh + D.shin));
       // A knee goes the way of the toes, but not further from the way of the hips than it can.
       const knee = facing + clamp(wrap(way - facing), -0.9, 0.9) * 0.6;
       /** That leg of somebody who rolls: it can go any way, also over their head. */
@@ -2135,8 +2154,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const leg = plunge?.feet[i];
       const trails = (side > 0 ? plunge?.slower : undefined) ?? plunge?.legs ?? 0;
       const shows = V();
-      /** The knee at the back of somebody who goes down on a hand. */
-      const kneels = side > 0 ? (tumbles?.kneels ?? 0) : 0;
+      /** The knee at the back of somebody who goes down on a hand, or on that knee. */
+      const kneels = side > 0 ? Math.max(tumbles?.kneels ?? 0, onKnee) : 0;
       if (kneels > 0) {
         shows.set(0.1, -1, 0.25).normalize().applyMatrix4(onFloor);
         turnsTo(j.pole, shows, tmp.a.subVectors(j.ankle, hip).normalize(), kneels, side);

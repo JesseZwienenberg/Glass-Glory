@@ -1457,6 +1457,14 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **The racket of 10056 goes forward and down after the hit, and the arm of 10022 stays in front of the chest**: the program lost both for a moment in the blur.
 - **9008 goes out again**: after the hit the racket fell behind the back and came out through the body.
 
+## Strokes of the point at 8:38 in Jesse's video (2 January 2027)
+
+- **39 of the 41 strokes go into matches** (numbers from 12001). The dive (12027) was done by the game's own dive in the clip, and the volley from both knees after it (12029) is in matches as something else, see the next line.
+- **A low volley with the knee at the back on the floor** (12029, 12129, 12229 and 12329 in `KNEES`, `take.ts`). In the video somebody volleys from the floor right after a dive. In 19,400 points of our matches that could have happened twice, so nobody would ever see it. What players often do is go down on one knee for a low volley, and we had none of that. The legs are made by hand, the arms are measured: 12029 has the arm of that volley at 9:16, the others those of 3166, 3041 and 7022.
+- **About one in four volleys below 40 cm is played that way**, and only when the other foot is in front and the one of that knee behind (`TO_KNEEL` in `pose.ts`): with a foot right under the hips a knee doesn't know which way to go and jumps.
+- **The free hand does what it did on the film when a volley is punched or chopped**: it came by for the ball and went back in a tenth of a second.
+- **10038, 10056, 10023, 10007 and 10048 are repaired by hand** after the test: a racket through the shoulder, a leg that came down in 0.1 s, and elbows that were folded shut and then flipped to the other side.
+
 ## Rolling on over a shoulder after a dive (2 January)
 
 - **Only out of a dive with real speed, and two in three matches**: in 45 minutes of the best points of a year it happens once, and somebody who rolls after a dive on the spot looks like a show.
