@@ -22,7 +22,7 @@ import { DIVE_LASTS, LOOKS_BACK, divesFrom, plunge, type Dive, type Going } from
 import { swingsOut } from './landing.ts';
 import { lungeYaw, lungesFrom, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
-import { ABOVE, AWAY, Puppet, TAP_LASTS, stanceFor, swingOf, waitsFor, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
+import { ABOVE, AWAY, Puppet, TAP_LASTS, aheadIn, stanceFor, swingOf, waitsFor, yawFor, type Cue, type Incoming, type Swing } from './motion.ts';
 import { LEG, poseFigure } from './pose.ts';
 import { cutFor, paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
@@ -898,7 +898,7 @@ function led(film: Film, seat: number, left: boolean, swings: readonly Near[], t
     const on = off < t ? wanted(film, seat, left, swings, off) : is;
     const root = rootOf(TAKES[s.take]!, u);
     const at = wanted(film, seat, left, swings, s.t);
-    const dir = looks(seat) * STEPS;
+    const dir = aheadIn(seat, s.kind) * STEPS;
     const x = dir * (left ? -1 : 1) * root.x - (on.x - at.x);
     const z = dir * root.z - (on.z - at.z);
     const far = Math.hypot(x, z);
@@ -1196,7 +1196,7 @@ function runsPast(film: Film, seat: number, left: boolean, s: Swing): boolean {
   if (s.take === undefined) return false;
   const [a, b] = [standing(film, seat, left, s.t - TURNS.late - 0.15), standing(film, seat, left, s.t - TURNS.late)];
   const [x, z] = [b.x - a.x, b.z - a.z];
-  const hips = (left ? -1 : 1) * momentOf(TAKES[s.take]!, -TURNS.late).yaw;
+  const hips = (left ? -1 : 1) * momentOf(TAKES[s.take]!, -TURNS.late).yaw + (AWAY.has(s.kind) ? Math.PI : 0);
   return Math.abs(standing(film, seat, left, s.t).x) > HALF_WIDTH && Math.hypot(x, z) > TURNS.pace * 0.15 && Math.abs(wrap(Math.atan2(x, z) - baseYaw(seat) - (s.yaw ?? 0) - hips)) > TURNS.off;
 }
 
@@ -1210,7 +1210,7 @@ function takeOf(film: Film, of: object, seat: number, kind: Swing['kind'], at: P
     taken.set(of, was.take);
     return was.take;
   }
-  const dir = looks(seat);
+  const dir = aheadIn(seat, kind);
   const side = dir * (film.left[seat] ? -1 : 1);
   place(film, seat, t, spot);
   const { x, y } = spot;
