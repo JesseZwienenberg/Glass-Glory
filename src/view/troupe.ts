@@ -28,7 +28,7 @@ import { cutFor, paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
 import { TUMBLE_LASTS, type Tumble } from './tumble.ts';
 import { BOTH } from './strokes.ts';
-import { EARLIER, LATER, momentOf, rootOf, takeFor } from './take.ts';
+import { EARLIER, LATER, momentOf, rootOf, swingsLeg, takeFor } from './take.ts';
 import { TAKES } from './takes.ts';
 import { baseYaw, clamp, looks, mix, smooth, toScene, wrap, type P2, type P3 } from './space.ts';
 
@@ -1290,6 +1290,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
       pace: paceFor(s), cut: s.shot === 'block' ? 0 : cutFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s), swings: swingFor(film, s, at), falls: lunge && tumbleOf(film, s, lunge, at),
     });
     const near = out.at(-1)!;
+    if (near.take !== undefined && swingsLeg(TAKES[near.take]!)) near.swings = 0;
     if (c.slam && s.shot === 'ground') Object.assign(near, { flies: clamp(FLIES_OUT.low + at.y - FLIES_OUT.from, FLIES_OUT.low, FLIES_OUT.most), far: FLIES_OUT.far });
     if (k > 0 && comesBack(c, near)) Object.assign(near, standsAside(film, s, near, film.strokes[k - 1]!.path, since));
   }

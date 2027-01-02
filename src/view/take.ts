@@ -274,6 +274,18 @@ export function rootOf(take: Take, u: number): P2 {
   return { x: r[0]!, z: r[1]! };
 }
 
+const swinging = new Map<Take, boolean>();
+/** How many metres one foot is up after the hit in a take that has a leg of its own swinging up to the hips: then the one of `landing.ts` isn't needed, and two at a time is a leg that jerks. */
+const OWN_LEG = 0.8;
+export function swingsLeg(take: Take): boolean {
+  let does = swinging.get(take);
+  if (does === undefined) {
+    does = GRID.some((u) => u > 0.05 && u < 0.45 && momentOf(take, u).feet.some((f) => f.up > OWN_LEG));
+    swinging.set(take, does);
+  }
+  return does;
+}
+
 /** Which takes go with a stroke. */
 const FOR: Partial<Record<SwingKind, readonly SwingKind[]>> = {
   dig: ['fh', 'lob', 'vol'], bhdig: ['bh', 'bhlob', 'bhvol'], overhead: ['bandeja', 'kick'], vibora: ['bandeja'], rulo: ['kick'],
