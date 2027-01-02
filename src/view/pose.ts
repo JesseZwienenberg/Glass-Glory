@@ -595,6 +595,8 @@ const POINTS = 0.8;
 /** How much higher a shoulder gets when the arm stretches up all the way, in metres. */
 const RISES = 0.16;
 
+/** From how high a foot follows the whole way that it went in a recording, in metres: below that it is a step, and only where it comes down counts. */
+const SWINGS_OUT = { from: 0.14, more: 0.14 } as const;
 /**
  * A split step, as measured in 546 of them on film. In seconds from the hit of the other pair: when it starts, when they are off the floor the highest,
  * when they are lowest after they came down, and when it is over. Then how high the feet get, how much further apart each of them comes down, and how
@@ -2032,7 +2034,10 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const around = goesAround(p, feet, { s: D.s, left: { x: ex, z: ez }, vx: a.vx, vz: a.vz });
   const facing = Math.atan2(rot.pelvis.elements[8]!, rot.pelvis.elements[10]!);
   feet.forEach((went, i) => {
-    const stands = { ...went, x: went.x + around[i]!.x, z: went.z + around[i]!.z, up: Math.max(around[i]!.up, Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched))) };
+    // A leg that swings out high goes the way it went in the recording, and not straight to where it comes down.
+    const swings = steps && !reaches && p.dancing && went.k >= 0 ? steps[i]! : null;
+    const out = swings ? smooth((Math.min(went.up, swings.up) / D.s - SWINGS_OUT.from) / SWINGS_OUT.more) : 0;
+    const stands = { ...went, x: went.x + around[i]!.x + (swings ? (swings.x - went.x) * out : 0), z: went.z + around[i]!.z + (swings ? (swings.z - went.z) * out : 0), up: Math.max(around[i]!.up, Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched))) };
     // The one on the side of the racket goes up with a ball between the two, and then back to where it stood.
     const by = i ? a.does?.foot : null;
     const foot = by ? {
