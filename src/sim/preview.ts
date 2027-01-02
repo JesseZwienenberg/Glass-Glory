@@ -1,4 +1,4 @@
-import { standAt } from './contact.ts';
+import { rollOn, roomToRoll, standAt } from './contact.ts';
 import { sideOf } from './context.ts';
 import { HALF_WIDTH, SERVICE_LINE, facing, partnerOf, teamOf } from './court.ts';
 import { Rules } from './craft.ts';
@@ -313,7 +313,10 @@ export function bodiesAfter(r: Rally, ch: Choice): Body[] {
   });
   const surprise = ch.shot === 'serve' ? 1 : readyFor(r, bodies)[sideOf(team, ch.tx)]!;
   bodies.forEach((b, i) => {
-    if (i === h) b.delay = recoverDelay(stroke, c);
+    if (i === h) {
+      if (c.rolls && roomToRoll(b, c, bodies[partnerOf(h)]!)) rollOn(b, c);
+      b.delay = recoverDelay(stroke, c);
+    }
     else if (i === partnerOf(h)) b.delay = followDelay(b, chemistry[team], r.ctx.seats[i]!.sense);
     else b.delay = readDelay(r.ctx, i, b, h, awaited(r.ctx, c, b, read), surprise) * waitFor(r.ctx, i, isLob(SHOT_SPECS[ch.shot]));
     if (teamOf(i) !== team && r.ctx.rules >= Rules.Brake) brake(b);

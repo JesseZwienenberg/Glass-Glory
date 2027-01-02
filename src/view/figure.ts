@@ -618,7 +618,9 @@ export function buildFigure(look: Look, left = false): Figure {
   const lens = glass.idx.map((i) => total + framed + i);
   const nor = normals(pos, [...index, ...lens], welds);
   const parts = names.map((name) => { const [a, b] = range(name); return { name, stuff: from.parts[name]!.stuff, from: a, to: b }; });
-  tuck(pos, parts, rest);
+  const gone = tuck(pos, parts, rest);
+  // A shirt that is tucked in stays with the hips, and doesn't go up with a thigh.
+  if (look.skirt) for (let [i, b] = range('shirt'); i < b; i++) for (let q = 4 * i; q < 4 * i + 4; q++) if (si[q] === B.thighL || si[q] === B.thighR) si[q] = B.pelvis;
   {
     // Loose hair looks away from the middle of the head, like the rest of the hair, and never down: long hair hangs.
     const [a, b] = range(head);
@@ -724,10 +726,12 @@ export function buildFigure(look: Look, left = false): Figure {
   g.setAttribute('drape', new THREE.BufferAttribute(loose.at, 4, true));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
   g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
-  g.setIndex([...index, ...lens]);
-  g.addGroup(0, solid, 0);
-  g.addGroup(solid, index.length - solid, 1);
-  if (lens.length) g.addGroup(index.length, lens.length, 2);
+  const seen = (tris: readonly number[]): number[] => tris.filter((_, t) => { const a = t - (t % 3); return !gone.has(tris[a]!) && !gone.has(tris[a + 1]!) && !gone.has(tris[a + 2]!); });
+  const body = seen(index.slice(0, solid));
+  g.setIndex([...body, ...index.slice(solid), ...lens]);
+  g.addGroup(0, body.length, 0);
+  g.addGroup(body.length, index.length - solid, 1);
+  if (lens.length) g.addGroup(body.length + index.length - solid, lens.length, 2);
   const few = new THREE.BufferGeometry();
   for (const name of ['position', 'normal', 'color', 'skinIndex', 'skinWeight']) few.setAttribute(name, g.getAttribute(name));
   few.setIndex(small);

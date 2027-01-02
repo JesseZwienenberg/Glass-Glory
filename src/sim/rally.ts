@@ -1,5 +1,5 @@
 import { sideOf, zoneOf, type PointContext, type Seat } from './context.ts';
-import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, scrambled, standAt, type ContactKind } from './contact.ts';
+import { EAGER, FOLLOWS, FRESH, Contact, FLIES, KINDS, Kind, followTo, awaits, findContacts, placeFor, rollOn, roomToRoll, scrambled, standAt, type ContactKind } from './contact.ts';
 import { HALF_WIDTH, facing, partnerOf, teamOf, type Team } from './court.ts';
 import { CRAFT, Rules } from './craft.ts';
 import { AS_USUAL, BACK, COVER, DASH, GAINS, HOLDS, RUSH, SOONER, dashedAt, rushedAt, HUNTS, LOOKOUT, MID, MID_DEPTH, NET, SHORT_LOB, STAYS, TOGETHER, VENTURE, coverSpot, goesFor, hasCalled, heldLine, homeOf, hunterOf, lineAfter, lineDepth, spotX, waitFor, type Called, type Line, type Shout } from './formation.ts';
@@ -181,7 +181,7 @@ export function awaited(ctx: PointContext, c: Contact, b: Pick<Body, 'x' | 'y'>,
 const CALLED = 0.12;
 /** How much closer to the middle somebody stands who stays at the back when their partner goes to the net, as a share. */
 const ALONE = 0.55;
-/** The share of that which is left for the partner of somebody who lies on the floor: they have the whole court to themselves for a moment. */
+/** The share of that which is left for the partner of somebody who lies on the floor: they have the whole court to themselves for a moment. Whoever rolls on comes up in the middle themselves. */
 const DOWN = 0.4;
 /** How much less of a ball is theirs for somebody who hardly moves, when it is `to` metres away or more and their partner can get there too. */
 const LAZY = { from: 1, to: 3.5, less: 0.5 };
@@ -700,6 +700,7 @@ export class Rally {
       b.flows = false;
       this.run[i] = this.run[i]! + Math.hypot(b.x - ox, b.y - oy);
     }
+    if (c.rolls) c.rolls = roomToRoll(bodies[h]!, c, bodies[partnerOf(h)]!);
     this.time += c.t;
 
     // 2. The stroke, with the error this player makes on this ball.
@@ -775,6 +776,7 @@ export class Rally {
     }
     this.lastZone[team] = losesPoint(flight.end) || serving ? -1 : zoneOf(team, sent.tx, isLob(SHOT_SPECS[sent.shot]));
     // Whoever lies on the floor gets up first, also when the ball never leaves their side.
+    if (c.rolls) rollOn(bodies[h]!, c);
     if (c.dive > 0) bodies[h]!.delay = recoverDelay(stroke, c);
     if (flight.end === End.Net || flight.end === End.OwnFloor) {
       // Until it touches the tape they go for it as for any other.
@@ -1440,7 +1442,7 @@ export class Rally {
       const at = i === this.front ? NET : called === null ? this.ownLine(i, sent, lob && landDepth < SHORT_LOB) : line;
       const still = ctx.seats[i]!.manner?.still === true;
       // Alone at the back somebody has to be able to get to both corners.
-      const alone = i === mate && c.dive > 0 ? DOWN : at === BACK && sent !== BACK ? ALONE : 1;
+      const alone = i === mate && c.dive > 0 && !c.rolls ? DOWN : at === BACK && sent !== BACK ? ALONE : 1;
       b.tx = Math.max(-4.2, Math.min(4.2, spotX(ctx, i, at, landX, crossed) * alone + (still ? 0 : wobble * (0.25 + lost * 2 + offOf(sense)))));
       b.ty = -dir * lineDepth(ctx, i, at, landX, crossed);
       this.stands[i] = at;

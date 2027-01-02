@@ -291,8 +291,8 @@ export const DOWN: Partial<Record<SwingKind, Swinging>> = {
 /** From 0 to 1: how much of that a block of a ball at this height is. */
 export const downTo = (kind: SwingKind, y: number): number => (DOWN[kind] ? 1 - smooth((y - 0.5) / 0.5) : 0);
 
-/** What a body does at a hit because the arm doesn't reach the ball: the way the hips go, and the back around an axis as long as the angle. */
-export interface Reaching { t: number; for: string; hips: P3; back: P3; to: { hips: P3; back: P3 } }
+/** What a body does at a hit because the arm doesn't reach the ball: the way the hips go, and the back around an axis as long as the angle. `high` is how high the hips are then, in metres for somebody of 1.8 m. */
+export interface Reaching { t: number; for: string; hips: P3; back: P3; to: { hips: P3; back: P3; high: number } }
 
 export interface Swing {
   /** Film time of contact. */
@@ -665,8 +665,12 @@ export class Puppet {
   holdsOn: { t: number; feet: Place[] } | null = null;
   /** To which side of that leg the knee goes that somebody is down on, 1 or -1, and 0 when they are not. */
   kneesTo = 0;
-  /** The last full smash, and how high the leg goes that swings out after it. */
-  lands: { t: number; much: number; swings: boolean; foot: Flying | null; place: P2 | null } | null = null;
+  /** The way that knee pointed a moment ago, as the body sees it. */
+  knelt: THREE.Vector3 | null = null;
+  /** The same for both knees of somebody who sits down, left and right. */
+  kneesWere: [THREE.Vector3 | null, THREE.Vector3 | null] = [null, null];
+  /** The last full smash, and how high the leg goes that swings out after it. `leaves`: from 0 to 1, how much that foot already goes to the next ball. */
+  lands: { t: number; much: number; swings: boolean; foot: Flying | null; place: P2 | null; leaves: number } | null = null;
   /** How much further than usual they bend down for a ball on the floor, in metres that their hand was too high without it. */
   further = 0;
   /** How far the racket goes around the body and the legs, and how fast that changes. */
@@ -828,6 +832,8 @@ export class Puppet {
     this.further = 0;
     this.lands = null;
     this.kneesTo = 0;
+    this.knelt = null;
+    this.kneesWere = [null, null];
     this.holdsOn = null;
     this.want = 0;
     this.stretch = 0;
