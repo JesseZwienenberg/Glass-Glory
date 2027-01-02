@@ -132,6 +132,17 @@ describe('their faces', () => {
     expect(early in bodies().faces).toBe(true);
   });
 
+  test('have a ponytail that hangs on their back, without the strands beside their face', () => {
+    const hanging = women.filter((k) => {
+      const { tail } = buildFigure(dress(k.last, bodyIn(k), false)).drape.ends;
+      // With a strand in front in it, it was kept 8 centimetres off the back.
+      if (tail) expect(tail.back - tail.from.z, k.id).toBeLessThan(0.06);
+      return tail;
+    });
+    // The other four have a bun.
+    expect(hanging).toHaveLength(16);
+  });
+
   test('make whole bodies, with either hand, that are light enough for a phone', () => {
     const low = new Map<string, number>();
     for (const k of PROFESSIONALS) {
