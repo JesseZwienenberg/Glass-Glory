@@ -34,11 +34,11 @@ const good = all(points(1, 420));
 const fallen = good.filter(({ film, s }) => downAfter(film, s));
 
 describe('going down after a low ball at full stretch', () => {
-  test('good players do it now and then, both ways, and amateurs never', () => {
+  test('good players do it now and then, each in their own way, and amateurs never', () => {
     // In a match of about 150 points that is two to five times.
     expect(fallen.length).toBeGreaterThan(3);
     expect(fallen.length).toBeLessThan(good.length / 60);
-    expect(new Set(fallen.map(({ film, s }) => downAfter(film, s))).size).toBe(2);
+    expect(new Set(fallen.map(({ film, s }) => downAfter(film, s))).size).toBe(3);
     expect(fallen.every(({ s }) => s.contact.lunge > 0.3 && s.contact.z < 0.62 && s.contact.dive === 0)).toBe(true);
     expect(all(points(6.5, 120)).filter(({ film, s }) => downAfter(film, s)).length).toBe(0);
   });
@@ -94,7 +94,7 @@ describe('in the picture', () => {
     }
   }
 
-  test('they go down, with their feet in the air or on a knee and a hand, and stand again in time', () => {
+  test('they go down, with their feet in the air, on a knee and a hand or on their hip, and stand again in time', () => {
     for (const played of fallen.slice(0, 24)) {
       const how = downAfter(played.film, played.s);
       const left = played.film.left[played.s.hitter] ? 1 : 0;
@@ -112,12 +112,12 @@ describe('in the picture', () => {
         if (how === 'hand' && u > 0.4 && u < 0.95) moved = Math.max(moved, now[FOOT + 1 - left]!.distanceTo(was[FOOT + 1 - left]!));
         if (u > FALLEN && u < 1.75) stood = Math.max(stood, now[PELVIS]!.y);
       });
-      expect(low).toBeLessThan(how === 'sits' ? 0.25 : 0.5);
+      expect(low).toBeLessThan(how === 'hand' ? 0.5 : 0.25);
       // The hand is on the floor, next to them or behind them.
       expect(held).toBeLessThan(0.19);
       if (how === 'sits') expect(feet).toBeGreaterThan(0.3);
-      else {
-        expect(down).toBeLessThan(0.12);
+      else expect(down).toBeLessThan(0.12);
+      if (how === 'hand') {
         // The foot that they lean on stays where it is.
         expect(moved).toBeLessThan(0.01);
       }

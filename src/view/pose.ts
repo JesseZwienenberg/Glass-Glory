@@ -15,7 +15,7 @@ import { clearsOf, swivel, turnsOut, type Trunk } from './trunk.ts';
 import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } from './figure.ts';
 import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
-import { TUMBLE_LASTS, tumbleSteps, tumbling } from './tumble.ts';
+import { slidesAlong, TUMBLE_LASTS, tumbleSteps, tumbling } from './tumble.ts';
 import { goesDown, LANDED, landSteps, legOut, staysFor, wayDown } from './landing.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
@@ -1989,7 +1989,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const at = tmp.a.set(leg.x, leg.y, leg.z).applyMatrix4(onFloor);
       const [x, z] = toWorld(at.x, at.z);
       const place = { x: a.x + x, z: a.z + z, yaw: yaw + hand * (lies + (i ? -1 : 1) * leg.out * TOES_OUT) };
-      return { ...stand(place), k: leg.y > IN_AIR * D.s ? 0.5 : -1 };
+      return { ...stand(place), k: leg.y > IN_AIR * D.s || (fell && slidesAlong(fell.how, t - whole!.t)) ? 0.5 : -1 };
     }) as [Foot, Foot];
     if (!fell) [p.kneesTo, p.knelt, p.kneesWere] = [0, null, [null, null]];
     if (fell && p.feet && (p.holdsOn?.t !== whole!.t || ledBy)) p.holdsOn = { t: whole!.t, feet: p.feet.map((q) => { const { x, z } = ledBy || q.k < 0 ? q : q.to; return { x, z, yaw: q.yaw }; }) };
@@ -2168,7 +2168,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
         }
       }
       // And no knee.
-      if ((trails > 0 || kneels > 0) && offFloor(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee, KNEELS * D.s, side, kneels > 0.05 && j.knee.y < KNEELS * D.s ? p.kneesTo : 0, limb && V(limb.side.x, limb.side.y, limb.side.z).applyMatrix4(onFloor))) shows.copy(j.pole);
+      if ((trails > 0 || kneels > 0) && offFloor(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee, KNEELS * D.s, side, kneels > 0.05 && j.knee.y < KNEELS * D.s ? p.kneesTo : 0, limb ? V(limb.side.x, limb.side.y, limb.side.z).applyMatrix4(onFloor) : fell?.how === 'side' ? p.kneesWere[i] ?? undefined : undefined)) shows.copy(j.pole);
       const opens = p.opens[i]!;
       const down = V().subVectors(j.ankle, hip).normalize();
       {
@@ -2216,7 +2216,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
         if (Math.abs(opens.is) + Math.abs(opens.by) < 1e-4) opens.is = opens.by = 0;
         if (opens.is) reach(hip, j.ankle, D.thigh, D.shin, j.pole.applyAxisAngle(down, opens.is), j.knee);
       }
-      if (fell?.how === 'sits' && p.dt > 0) {
+      if (fell && fell.how !== 'hand' && p.dt > 0) {
         // A leg that comes from behind and goes up in front of them turns over, and that takes a moment.
         const is = j.knee.clone().sub(hip);
         is.addScaledVector(down, -is.dot(down)).normalize();
@@ -2225,6 +2225,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
         if (was && angle > SITS_TURNS * p.dt) {
           partWay(is, was, is.clone(), down, (SITS_TURNS * p.dt) / angle);
           reach(hip, j.ankle, D.thigh, D.shin, j.pole.copy(is), j.knee);
+          if (fell.how === 'side' && offFloor(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee, KNEELS * D.s, side, 0, was)) is.copy(j.pole);
         }
         p.kneesWere[i] = is;
       }
