@@ -1128,7 +1128,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       busier = mix(calm, much, skill);
       // Whoever is turned further after a ball that has gone past makes the same steps, turned as far as the body is, and will be when the foot comes down.
       if (skill > DANCES && much > 0.5) {
-        const front = baseYaw(p.seat) + (s.yaw ?? 0);
+        const front = baseYaw(p.seat) + (AWAY.has(s.kind) ? Math.PI : s.yaw ?? 0);
         dance = { ...momentOf(take, u), hangs: hangsIn(take, u), going: goingOf(take, u), faces: front + p.after, lands: (left) => front + p.turnedAt(t + left, s.t), much };
       }
     }
