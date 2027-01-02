@@ -612,8 +612,8 @@ export class Puppet {
   legs = 0;
   /** How much further it turns than the stroke does by itself, after a ball that has gone past. */
   after = 0;
-  /** The stroke for which they do that, and what `turn` is when they face the net at the hit: they may be a circle further by then. */
-  private follow: { t: number; front: number } | null = null;
+  /** The stroke for which they do that, and what `turn` is when they face the net at the hit: they may be a circle further by then. `most`: how far past that there is time for. */
+  private follow: { t: number; front: number; most: number } | null = null;
   /**
    * A high ball that they are going to hit: when, when the other pair hit it, and how long before the hit the stroke begins to turn the shoulders. How far they
    * turn to the side of the racket to go back for it, and may at the most, how far they had to go, how much of that turn there is, from 0 to 1, and how far
@@ -850,10 +850,12 @@ export class Puppet {
       // On around with it when there is time for that before the hit, or else back over the other shoulder, to where it will come from. With a ball in front of them there is nothing to go around with.
       const now = wrap(this.turn - yaw);
       const beside = off + wrap(now - off);
-      this.follow = { t: swing.t, front: this.turn - (Math.abs(comes) > BESIDE_THEM && Math.abs(beside) < IN_TIME * left ? beside : now) };
+      const turns = Math.abs(comes) > BESIDE_THEM && Math.abs(beside) < IN_TIME * left ? beside : now;
+      // Whoever has to come from the other side would go past the front and back again. Without the time for that they only turn to where they hit it.
+      this.follow = { t: swing.t, front: this.turn - turns, most: turns * off < 0 ? Math.max(0, CALMLY * left - Math.abs(turns)) / 2 : Infinity };
     }
     const { front } = this.follow;
-    const most = Math.min(Math.max(AROUND, Math.abs(this.turn - front)), COMES_BACK * left);
+    const most = Math.min(Math.max(AROUND, Math.abs(this.turn - front)), COMES_BACK * left, this.follow.most);
     this.after = Math.sign(off) * clamp(Math.abs(off) - BESIDE, 0, most) * smooth((Math.abs(comes) - BESIDE_THEM) / 0.5);
     return front + this.after;
   }
@@ -1349,6 +1351,8 @@ const FURTHER = 0.7;
 const AROUND_FRONT = 4;
 /** This quickly somebody can still go on around before the hit, in radians a second. */
 const IN_TIME = 8;
+/** And this quickly they turn there and back without a whirl. */
+const CALMLY = 4;
 /** From how far around somebody rather goes on than back. */
 const TURNED = 1;
 /** How far from the front a ball is right behind them. */
