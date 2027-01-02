@@ -1685,8 +1685,8 @@ function gateOpen(c: Contact): boolean {
   const [tx, ty] = gateAim(c, 0, 5 * theirs(c));
   return Math.abs(entryOf(c, tx, ty)!.y) <= GATE_EDGE + 0.01;
 }
-/** Whether a smash from outside gets through the gate: past the net it has to come down before it gets to that, see `slamAim`. */
-const slamOpen = (c: Contact): boolean => Math.abs(slamAim(c, 0, 0)[1]) > SLAM_DOWN.net - 1e-6;
+/** Whether a smash from outside gets through the gate and comes down on the side of the others: past the net it has to come down before it gets to that, see `slamAim`. */
+const slamOpen = (c: Contact): boolean => slamAim(c, 0, 0)[1] * Math.sign(c.y) > SLAM_DOWN.net - 1e-6;
 /** Metres from the net at which such a smash comes down at the least, metres from the fence, and how far under the top of the gate and from its end it comes in. */
 const SLAM_DOWN = { net: 0.2, least: 0.5, most: 3.2, under: 0.2, side: 0.2 };
 /** The place nearest to (x, y) that a smash from there can come down through the gate, when the ball is past the net: in between it is under the top of the gate and beside neither of its posts. */
