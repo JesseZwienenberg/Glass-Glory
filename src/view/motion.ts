@@ -6,6 +6,7 @@ import { Kind, type Contact } from '../sim/contact.ts';
 import { tapAim } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import type { Trick } from '../match/tricks.ts';
+import { Detour } from './detour.ts';
 import { Aways, astride, type Legs } from './dodge.ts';
 import type { Foot, Place } from './feet.ts';
 import type { Handling } from './handing.ts';
@@ -653,6 +654,8 @@ export class Puppet {
   further = 0;
   /** How far the racket goes around the body and the legs, and how fast that changes. */
   readonly clear = { is: { x: 0, y: 0, z: 0 }, by: { x: 0, y: 0, z: 0 } };
+  /** And how far the hand goes around the legs, now that those are known. */
+  readonly detour = new Detour();
   /** How far the hand with the racket is held back from the net after a volley, in metres. */
   stopped = 0;
   /** Which way the racket pointed in the scene when they began with a ball between their legs, and when they hit it. */
@@ -807,6 +810,7 @@ export class Puppet {
     this.tries = 0;
     this.feet = null;
     this.setsOff = null;
+    this.detour.reset();
     this.mover.reset();
     this.flow = null;
     this.act = null;
