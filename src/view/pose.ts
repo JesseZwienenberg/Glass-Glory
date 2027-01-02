@@ -624,9 +624,9 @@ const SHRUGS = 0.16;
 
 /**
  * From how high a foot follows the whole way that it went in a recording, in metres: below that it is a step, and only where it comes down counts. Only in a stroke: in a run
- * the legs come up as high. `by` is how much of that can come or go in a second.
+ * the legs come up as high. `by` is how much of that can come or go in a second, and `lets` how fast a leg that is still out comes back when the stroke is over.
  */
-const SWINGS_OUT = { from: 0.14, more: 0.14, by: 8 } as const;
+const SWINGS_OUT = { from: 0.14, more: 0.14, by: 8, lets: 14 } as const;
 /**
  * A split step, as measured in 546 of them on film. In seconds from the hit of the other pair: when it starts, when they are off the floor the highest,
  * when they are lowest after they came down, and when it is over. Then how high the feet get, how much further apart each of them comes down, and how
@@ -1752,8 +1752,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const d = tmp.a.copy(j.handR).sub(whips).sub(j.shR);
     const far = d.length() - (D.upper + D.fore) * 0.998;
     // Only at the ball it has to be exact. For a low one the hips set off for it earlier, so that they don't jolt; a jump goes up fast enough by itself.
-    const late = 0.5 * overhead;
-    if (i === 0) spare = Math.max(0, far) * (1 - smooth((missed.much - late) / (1 - late)));
+    if (i === 0) {
+      // And hips that can't go lower do nothing for an arm that is short halfway: the back bent over and came up again in three pictures. How far it bends at the ball is known before.
+      const lower = -d.y * Math.min(1, (FURTHER * D.s) / d.length(), Math.max(0, far) / d.length()) - Math.max(0, hips.y - LOWEST * D.hipY);
+      const late = mix(0.5 * overhead, 0.97, clamp(lower / 0.03, 0, 1));
+      spare = Math.max(0, far) * (1 - smooth((missed.much - late) / (1 - late)));
+    }
     const short = far - spare;
     if (short < 0.002) break;
     d.setLength(Math.min(short, FURTHER * D.s));
@@ -1858,8 +1862,12 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       // A leg that swings out high goes the way it went in the recording, and not straight to where it comes down. Until another movement takes over.
       const along = steps && p.dancing && went.k >= 0 ? steps[i]! : null;
       const wants = along && !reaches ? smooth((Math.min(went.up, along.up) / D.s - SWINGS_OUT.from) / SWINGS_OUT.more) * smooth(((dance?.much ?? 0) - 0.5) / 0.3) : 0;
-      const sways = p.swingsOut[i] = along ? p.swingsOut[i]! + clamp(wants - p.swingsOut[i]!, -SWINGS_OUT.by * p.dt, SWINGS_OUT.by * p.dt) : 0;
-      const stands = { ...went, x: went.x + around[i]!.x + (along ? (along.x - went.x) * sways : 0), z: went.z + around[i]!.z + (along ? (along.z - went.z) * sways : 0), up: Math.max(around[i]!.up, Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched))) };
+      const sways = p.swingsOut[i]!;
+      sways.much = along ? sways.much + clamp(wants - sways.much, -SWINGS_OUT.by * p.dt, SWINGS_OUT.by * p.dt) : 0;
+      // And when that movement is over while the leg is still out, it comes back bit by bit.
+      if (along) [sways.x, sways.z] = [(along.x - went.x) * sways.much, (along.z - went.z) * sways.much];
+      else [sways.x, sways.z] = [sways.x * Math.exp(-SWINGS_OUT.lets * p.dt), sways.z * Math.exp(-SWINGS_OUT.lets * p.dt)];
+      const stands = { ...went, x: went.x + around[i]!.x + sways.x, z: went.z + around[i]!.z + sways.z, up: Math.max(around[i]!.up, Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched))) };
       // The one on the side of the racket goes up with a ball between the two, and then back to where it stood.
       const by = i ? a.does?.foot : null;
       const foot = by ? {
