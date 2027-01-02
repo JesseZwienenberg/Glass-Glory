@@ -223,9 +223,11 @@ export const Rules = {
   Blocks: 96,
   /** And good players at the back send the ball up when both of the others are at the net, unless it is one that is hard to lob: see `LOFTS` in `policy.ts`. */
   Lofts: 97,
+  /** What happens in rallies of professionals on television happens here as well: the best play a bandeja or a víbora after a quicker lob too. See `DROPS.sooner` in `contact.ts`. */
+  Televised: 103,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Lofts;
+export const NOW: Rules = Rules.Televised;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

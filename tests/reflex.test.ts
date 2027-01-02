@@ -197,13 +197,21 @@ describe('a bandeja, a víbora and a rulo', () => {
     return out;
   };
 
-  test.each([0, 3, 6])('are for a lob that drops from high up, and not for one that is hit fast, at level %s', (rating) => {
-    const [usual, fast] = [lobbed(rating, 0), lobbed(rating, 1)];
+  test.each([[0, Rules.Lofts], [3, NOW], [6, NOW]] as const)('are for a lob that drops from high up, and not for one that is hit fast, at level %s', (rating, rules) => {
+    const [usual, fast] = [lobbed(rating, 0, rules), lobbed(rating, 1, rules)];
     expect(usual.over).toBeGreaterThan(30);
     expect(fast.over).toBeGreaterThan(30);
     expect(usual.calm / usual.over).toBeGreaterThan(0.8);
     // A few dozen lobs at every level.
     expect(fast.calm / fast.over).toBeLessThan(0.3);
+  });
+
+  test('are for a faster one as well for the very best, as on television', () => {
+    const [best, next] = [lobbed(0, 1), lobbed(2, 1)];
+    expect(best.calm / best.over).toBeGreaterThan(0.8);
+    expect(next.calm / next.over).toBeLessThan(best.calm / best.over);
+    // They still have to turn for it: nobody hits one off a ball that has only just been hit.
+    expect(DROPS.time - DROPS.sooner).toBeGreaterThan(PREPARED.calm);
   });
 
   test('were for nearly any lob before that, and still are in points from then', () => {
@@ -220,8 +228,10 @@ describe('a bandeja, a víbora and a rulo', () => {
         if (['bandeja', 'vibora', 'rulo'].includes(ch.shot)) {
           const c = r.contacts[ch.contact]!;
           n++;
-          expect(c.time).toBeGreaterThanOrEqual(DROPS.time);
-          if (c.kind === Kind.Overhead) expect(-c.vz).toBeGreaterThanOrEqual(DROPS.falls);
+          const { turns } = r.ctx.seats[r.hitter]!.legs;
+          if (rating === 4) expect(turns).toBeLessThan(0.3);
+          expect(c.time).toBeGreaterThanOrEqual(DROPS.time - DROPS.sooner * turns);
+          if (c.kind === Kind.Overhead) expect(-c.vz).toBeGreaterThanOrEqual(DROPS.falls - DROPS.flatter * turns);
         }
         r.play(ch);
       }

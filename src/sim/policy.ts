@@ -642,7 +642,7 @@ const mateSpot: Spot = { x: 0, y: 0, vx: 0, vy: 0 };
 function watch(r: Rally, c: Contact): void {
   const mate = r.hitter ^ 1;
   bodyAt(r.bodyOf(mate, c.t), r.ctx.seats[mate]!.legs, c.t, mateSpot);
-  lookAtBall(r.ctx.seats, r.hitter, facing(teamOf(r.hitter)), c, lobbed, mateSpot);
+  lookAtBall(r.ctx.seats, r.hitter, facing(teamOf(r.hitter)), c, lobbed, mateSpot, r.ctx.rules);
 }
 /** What the option that `judge` has just looked at is worth to somebody who sees the whole of it: see `insight.ts`. `first` is what it looked like. */
 function lookAgain(s: Stroke, power: number, tx: number, ty: number, first: number): number {
