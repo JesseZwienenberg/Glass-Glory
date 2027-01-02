@@ -195,7 +195,7 @@ function house(far: Props, put: (g: THREE.BufferGeometry) => THREE.BufferGeometr
 
 type Own = Pick<Arena, 'net' | 'turf' | 'floor' | 'light' | 'stands' | 'ads' | 'names'> & Partial<Arena>;
 /** What is the same on most evenings of the tour. */
-const tour = (a: Own): (() => Venue) => () => arena({ seats: DARK_SEATS, cars: ['#4a5560', '#8f9aa3'], chairs: ['#1f4fae', '#0e111a'], posts: '#1b2f9c', gates: '#1b2f9c', glass: '#a9c6f2', ...a });
+const tour = (a: Own): (() => Venue) => () => arena({ seats: DARK_SEATS, cars: ['#4a5560', '#8f9aa3'], chairs: '#1f4fae', posts: '#1b2f9c', gates: '#1b2f9c', glass: '#a9c6f2', ...a });
 const TOUR: readonly Ad[] = [{ id: 'airways', foot: '#5c1538' }, { id: 'cupra' }, { id: 'padel3' }];
 const PAD: Arena['names'] = { corner: 'qatar', side: ['cupra', 'wilson'] };
 /** The boards of a tournament without pictures: its own name first, and then the sponsors of the whole tour. */
@@ -205,7 +205,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   abudhabi: tour({
     net: 'ABU DHABI P1', turf: blue('#084c9b'), floor: { dark: '#07100f', glow: ['#1c3635', '#0d1c1a'] },
     light: show('120,220,205'), stands: bowl({ ends: 0, sides: 8, light: ['#f3e2c0', '#7f6c4c'], ring: ['#b79b6c', '#4b3d2a'] }),
-    ads: own('ABU DHABI P1', '#0e4a47', '#f4dfae'), names: PAD, chairs: ['#0f5f5a', '#0e1514'],
+    ads: own('ABU DHABI P1', '#0e4a47', '#f4dfae'), names: PAD, chairs: '#0f5f5a',
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#e9b765', '#2fb3a4']);
       robes(place, lit);
@@ -233,7 +233,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   asuncion: tour({
     net: 'ASUNCIÓN P2', turf: blue('#114d9e'), floor: { dark: '#101218', glow: ['#353840', '#1f2228'] },
     light: bright(), stands: bowl({ ends: 9, sides: 8, light: ['#f2ece6', '#a89f9a'] }),
-    ads: own('ASUNCIÓN P2', '#a51d27'), names: PAD, chairs: ['#a51d27', '#14161c'],
+    ads: own('ASUNCIÓN P2', '#a51d27'), names: PAD, chairs: '#a51d27',
     more({ place, lit }) {
       named({ place, lit }, 'ASUNCIÓN P2', ['#a51d27', '#7c1420']);
       cloths({ place, lit }, stripes('#c8202c', '#f2f2f0', '#1d3f94'));
@@ -253,7 +253,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     net: 'BORDEAUX P2', turf: blue('#0e4a9c'), floor: { dark: '#1a1b21', glow: ['#727a82', '#454b53'] },
     light: bright('255,150,170', { around: ['#ece2e8', '#6c6a74', 0.95] }), stands: bowl({ ends: 9, sides: 8, light: ['#f0b9c0', '#7d3244'] }),
     seats: { step: '#1f1419', seat: '#3a1420', stair: ['#6b4650', '#4c3039'] },
-    ads: own('BORDEAUX P2', '#5d1027'), names: PAD, chairs: ['#6b1630', '#16151a'],
+    ads: own('BORDEAUX P2', '#5d1027'), names: PAD, chairs: '#6b1630',
     more({ place, lit }) {
       // The white boards of the ice rink behind ours, with their yellow edge.
       for (const e of ENDS) lit.box(0, 0.62, e * 14.3, 30, 1.24, 0.14, '#eceff2').box(0, 0.14, e * 14.2, 30, 0.26, 0.06, '#e0b52e');
@@ -294,7 +294,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   buenosaires: tour({
     net: 'BUENOS AIRES P1', turf: blue('#0a4798'), floor: { dark: '#060a12', glow: ['#17253a', '#0c1422'] },
     light: show('130,200,255', { around: ['#d6e6f6', '#3a5c84', 0.8] }), stands: bowl({ ends: 12, sides: 9, light: ['#d6ecff', '#5a86b0'], ring: ['#8fbbe0', '#375a80'] }),
-    ads: own('BUENOS AIRES P1', '#3f93cf'), names: PAD, chairs: ['#3f8fcb', '#10151c'],
+    ads: own('BUENOS AIRES P1', '#3f93cf'), names: PAD, chairs: '#3f8fcb',
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#8fd0ff', '#ffffff'], 0.34);
       named({ place, lit }, 'BUENOS AIRES P1', ['#14365c', '#2f7fbd', '#14365c']);
@@ -310,7 +310,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   cancun: tour({
     net: 'CANCÚN P2', turf: blue('#1350a1'), floor: { dark: '#b7a077', glow: ['#a3906e', '#9a8765'] },
     light: day({ horizon: ['#23502b', '#3b6b34'], fog: '#bfdbe2', background: '#8fc3da' }), stands: bowl({ ends: 7, sides: 6, light: SUNNY }), seats: SCAFFOLD, glass: '#cfe6f2',
-    ads: own('CANCÚN P2', '#0e8f9f'), names: { ...PAD, ink: '#4b3d24' }, cars: ['#e9ecec', '#3b5f63'], chairs: ['#0e8f9f', '#3a3a38'],
+    ads: own('CANCÚN P2', '#0e8f9f'), names: { ...PAD, ink: '#4b3d24' }, cars: ['#e9ecec', '#3b5f63'], chairs: '#0e8f9f',
     more({ place, lit, far }) {
       ground(lit, '#d9c79c');
       for (const [x, z, tall] of [[-19, -25, 9], [-12.5, -27.5, 11], [-5, -24, 8.4], [3.5, -28, 11.5], [9, -24.5, 9], [16, -27, 10.5], [22, -23, 9], [-22.5, -12, 9.5], [-23.5, 3, 10.5], [-22, 13, 9], [22.5, -9, 10.5], [23.5, 4, 9], [22, 15, 10], [-17, 25, 10], [-8, 27, 11], [2, 24, 9], [10, 27, 11], [18, 25, 9]] as const) far.whole(() => palmTree(far, x, z, tall, Math.round(100 + 3 * x + 7 * z)));
@@ -322,7 +322,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   dubai: tour({
     net: 'DUBAI P1', turf: blue('#09489a'), floor: { dark: '#050506', glow: ['#1f1c1a', '#0f0f0e'] },
     light: show('255,205,120'), stands: bowl({ ends: 0, sides: 9, light: ['#f0dcb6', '#6d5835'], ring: ['#a88a55', '#40321c'] }),
-    ads: own('DUBAI P1', '#1a1712', '#f0c566'), names: PAD, chairs: ['#8a6d2f', '#100f0d'], cars: ['#c8a85a', '#2a2b2e'],
+    ads: own('DUBAI P1', '#1a1712', '#f0c566'), names: PAD, chairs: '#8a6d2f', cars: ['#c8a85a', '#2a2b2e'],
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#ffcf7a', '#c98f2a']);
       robes(place, lit);
@@ -349,7 +349,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   durban: tour({
     net: 'DURBAN P1', turf: blue('#0c4f9b'), floor: { dark: '#04100f', glow: ['#15383c', '#0a1f23'] },
     light: show('255,190,90', { around: ['#e2e2d6', '#3d6a70', 0.8] }), stands: bowl({ ends: 11, sides: 8, light: ['#ffe2ae', '#8a6a3c'] }),
-    ads: own('DURBAN P1', '#0b6b5c', '#ffd65a'), names: PAD, chairs: ['#0b6b5c', '#0d1413'],
+    ads: own('DURBAN P1', '#0b6b5c', '#ffd65a'), names: PAD, chairs: '#0b6b5c',
     more({ place, lit }) {
       named({ place, lit }, 'DURBAN P1', ['#063b4a', '#0b6b5c', '#0e8f8a'], '#ffe08a');
       cloths({ place, lit }, stripes('#c8372d', '#f4f4f0', '#12804f', '#f2b632', '#15171a', '#f4f4f0', '#23408f'));
@@ -373,7 +373,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   gijon: tour({
     net: 'GIJÓN P2', turf: blue('#114e9b'), floor: { dark: '#0c1112', glow: ['#364243', '#1e2727'] },
     light: bright('190,235,225'), stands: bowl({ ends: 10, sides: 8, light: ['#e2f2ec', '#7f9c94'] }),
-    ads: own('GIJÓN P2', '#0f5d4c'), names: PAD, chairs: ['#b3202c', '#14171a'],
+    ads: own('GIJÓN P2', '#0f5d4c'), names: PAD, chairs: '#b3202c',
     more({ place, lit }) {
       named({ place, lit }, 'GIJÓN P2', ['#0c3f3a', '#0f6f5a']);
       cloths({ place, lit }, stripes('#f2f2f0', '#f2f2f0', '#c2202c', '#c2202c'));
@@ -429,7 +429,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
     net: 'MADRID P1', turf: blue('#0b4491'), floor: { dark: '#060607', glow: ['#2c2d30', '#17181c'] },
     light: show('255,90,100'), stands: bowl({ ends: 13, sides: 9, light: ['#f2b0b4', '#8a2a38'], ring: ['#c05a66', '#541a26'] }),
     seats: { step: '#1a0d12', seat: '#260f16', stair: ['#5a2630', '#3b1820'] },
-    ads: [{ id: 'event:MADRID P1', ground: '#c8102e' }, { id: 'oysho' }, { id: 'cupra' }, { id: 'airways' }], names: { corner: 'qatar', side: ['title:MADRID P1', 'oysho'] }, chairs: ['#1f4fae', '#14161c'],
+    ads: [{ id: 'event:MADRID P1', ground: '#c8102e' }, { id: 'oysho' }, { id: 'cupra' }, { id: 'airways' }], names: { corner: 'qatar', side: ['title:MADRID P1', 'oysho'] }, chairs: '#1f4fae',
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#ff4a5c', '#ffffff'], 0.34);
       named({ place, lit }, 'MADRID P1', ['#8f0c22', '#c8102e', '#8f0c22'], '#ffffff', 'oysho');
@@ -459,7 +459,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   mexico: tour({
     net: 'MEXICO MAJOR', turf: blue('#054fe3', '60,140,255', 0.24), floor: { dark: '#050506', glow: ['#2d2c26', '#191815'] },
     light: show('190,210,255', { open: true }), stands: bowl({ ends: 0, sides: 11, light: ['#c9b9a4', '#3c342c'] }),
-    ads: [{ id: 'gnp', ground: '#12181d' }, { id: 'mifel', ground: '#12181d' }, { id: 'vivir', ground: '#0d3a4a' }, { id: 'cupra', ground: '#12181d' }], names: { corner: 'qatar', side: ['gnp', 'title:MEXICO MAJOR'] }, chairs: ['#1a5fa8', '#0e1318'],
+    ads: [{ id: 'gnp', ground: '#12181d' }, { id: 'mifel', ground: '#12181d' }, { id: 'vivir', ground: '#0d3a4a' }, { id: 'cupra', ground: '#12181d' }], names: { corner: 'qatar', side: ['gnp', 'title:MEXICO MAJOR'] }, chairs: '#1a5fa8',
     more({ place, lit }) {
       ground(lit, '#08090c');
       wall(place, lit, (c, w, h) => {
@@ -475,7 +475,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   miami: tour({
     net: 'MIAMI P1', turf: blue('#0a4ca1'), floor: { dark: '#0c0512', glow: ['#2c1835', '#170c1d'] },
     light: show('255,90,190', { around: ['#e8d6f0', '#3b5c96', 0.75] }), stands: bowl({ ends: 0, sides: 9, light: ['#ffb4dc', '#4a2c86'], ring: ['#58c8d8', '#1c3c6c'] }),
-    ads: own('MIAMI P1', '#e0357f'), names: PAD, chairs: ['#0fa3a8', '#17101c'], cars: ['#e8eaee', '#0fa3a8'],
+    ads: own('MIAMI P1', '#e0357f'), names: PAD, chairs: '#0fa3a8', cars: ['#e8eaee', '#0fa3a8'],
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#ff4fa8', '#28d5d8']);
       wall(place, lit, (c, w, h) => {
@@ -525,7 +525,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   munich: tour({
     net: 'MUNICH P2', turf: blue('#0a4a9f'), floor: { dark: '#07090d', glow: ['#252d36', '#13171e'] },
     light: show('150,205,255', { around: ['#dbe8fa', '#3b5f94', 0.78] }), stands: bowl({ ends: 14, sides: 9, light: ['#d2e6ff', '#5b7ca8'], ring: ['#8db2dc', '#34506f'], rise: 0.42 }),
-    ads: own('MUNICH P2', '#1f6fb8'), names: PAD, chairs: ['#1f6fb8', '#11151a'],
+    ads: own('MUNICH P2', '#1f6fb8'), names: PAD, chairs: '#1f6fb8',
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#bfe0ff', '#3a8fe0'], 0.34);
       named({ place, lit }, 'MUNICH P2', ['#0f2c4c', '#1f6fb8', '#0f2c4c']);
@@ -546,7 +546,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   newgiza: tour({
     net: 'NEWGIZA P2', turf: blue('#154c9f'), floor: { dark: '#a98a5c', glow: ['#9b825d', '#8f7651'] },
     light: day({ horizon: ['#c2a273', '#a98a5e'], fog: '#dccdb0', background: '#c8d2d4', grade: { bloom: 0.14, vignette: 0.18, exposure: 0.95, lift: '#26211a' } }), stands: bowl({ ends: 7, sides: 6, light: SUNNY }), seats: SCAFFOLD, glass: '#dbe6ec',
-    ads: own('NEWGIZA P2', '#7a4a1c', '#ffe3ae'), names: { ...PAD, ink: '#4a3519' }, cars: ['#e6e2d8', '#6a5a44'], chairs: ['#a0622a', '#4a3a28'],
+    ads: own('NEWGIZA P2', '#7a4a1c', '#ffe3ae'), names: { ...PAD, ink: '#4a3519' }, cars: ['#e6e2d8', '#6a5a44'], chairs: '#a0622a',
     more({ lit, far }) {
       ground(lit, '#cdae7c');
       // The three pyramids, light on the side of the sun. At the other end there are only palms.
@@ -572,7 +572,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
       ...bowl({ ends: 0, sides: 14, light: SUNNY, rise: 0.42 }),
     ],
     seats: CONCRETE, glass: '#bdd2f8',
-    ads: [{ id: 'veolia', ground: '#232a55', foot: '#8b8c95' }, { id: 'alpine', ground: '#232a55' }, { id: 'airways', ground: '#232a55' }, { id: 'wilson', ground: '#232a55' }], names: { corner: 'wilson', side: ['alpine', 'title:PARIS MAJOR'] }, chairs: ['#2a3a8c', '#1b1d26'],
+    ads: [{ id: 'veolia', ground: '#232a55', foot: '#8b8c95' }, { id: 'alpine', ground: '#232a55' }, { id: 'airways', ground: '#232a55' }, { id: 'wilson', ground: '#232a55' }], names: { corner: 'wilson', side: ['alpine', 'title:PARIS MAJOR'] }, chairs: '#2a3a8c',
     more({ place, lit }) {
       ground(lit, '#7c8a72');
       atBothEnds(place, sign(22, 1.5, (c, w, h) => {
@@ -586,7 +586,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   pretoria: tour({
     net: 'PRETORIA P1', turf: blue('#0a489a'), floor: { dark: '#08060b', glow: ['#28242e', '#15131a'] },
     light: show('200,130,255'), stands: bowl({ ends: 12, sides: 9, light: ['#ffdcae', '#7c5136'], ring: ['#a67a8c', '#4a2f52'] }),
-    ads: own('PRETORIA P1', '#5a3a96'), names: { corner: 'qatar', side: ['heineken', 'cupra'] }, chairs: ['#5a3a96', '#131118'],
+    ads: own('PRETORIA P1', '#5a3a96'), names: { corner: 'qatar', side: ['heineken', 'cupra'] }, chairs: '#5a3a96',
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#ffb35a', '#9a5cff']);
       named({ place, lit }, 'PRETORIA P1', ['#2c1a58', '#6a44b0', '#2c1a58'], '#ffe9c4', 'heineken');
@@ -605,7 +605,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
       }
     } }, floor: { dark: '#141517', glow: ['#2e312c', '#20231f'] },
     light: bright('255,230,200', { background: '#08080a', fog: '#111114' }), stands: bowl({ ends: 0, sides: 12, light: ['#f3efe8', '#8d8a86'] }), posts: '#c8a874', gates: '#16171a',
-    ads: [{ id: 'dutyfree', ground: '#4a4440', ink: '#fbe9cf', foot: '#57504a' }, { id: 'ooredoo', ground: '#33302e', ink: '#f2c78a' }, { id: 'airways', ground: '#33302e' }], names: { corner: 'ooredoo', side: ['airways', 'title:QATAR MAJOR'] }, chairs: ['#2d5a9a', '#15181e'],
+    ads: [{ id: 'dutyfree', ground: '#4a4440', ink: '#fbe9cf', foot: '#57504a' }, { id: 'ooredoo', ground: '#33302e', ink: '#f2c78a' }, { id: 'airways', ground: '#33302e' }], names: { corner: 'ooredoo', side: ['airways', 'title:QATAR MAJOR'] }, chairs: '#2d5a9a',
     more({ place, lit }) {
       flowers(lit, '#c9372f', '#f2efe8', '#e0574a');
       wall(place, lit, (c, w, h) => {
@@ -622,7 +622,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   riyadh: tour({
     net: 'RIYADH P1', turf: blue('#0c479b'), floor: { dark: '#060409', glow: ['#221a2f', '#120d19'] },
     light: show('120,110,255'), stands: bowl({ ends: 0, sides: 9, light: ['#dcd2f4', '#4d3a8c'], ring: ['#3fb0a0', '#1a4a58'] }),
-    ads: [{ id: 'title:RIYADH SEASON', ground: '#4b1d8f' }, { id: 'title:RIYADH P1', ground: '#0c7a6c' }, ...TOUR], names: PAD, chairs: ['#4b1d8f', '#110e18'],
+    ads: [{ id: 'title:RIYADH SEASON', ground: '#4b1d8f' }, { id: 'title:RIYADH P1', ground: '#0c7a6c' }, ...TOUR], names: PAD, chairs: '#4b1d8f',
     more({ place, lit, glow }) {
       gallery(lit, glow, ['#8a5cff', '#2fe0b8']);
       robes(place, lit);
@@ -653,7 +653,7 @@ export const ARENAS: Record<Exclude<CourtId, 'padelcasa' | 'plaza' | 'tch' | 'ah
   valladolid: tour({
     net: 'VALLADOLID P2', turf: blue('#154a9e'), floor: { dark: '#8b8378', glow: ['#837c71', '#7a7469'] },
     light: day({ horizon: ['#6a5a4c', '#85705c'], lamps: [{ at: [-7, 9.5, -4.2], color: '#ffe3b8', strength: 2.2 }, { at: [5, 7, 9], color: '#e4ecff', strength: 1.1 }, { at: [7, 6, -4], color: '#d8e4ff', strength: 0.5 }] }), stands: bowl({ ends: 9, sides: 8, light: SUNNY }), seats: SCAFFOLD, glass: '#d6e2ea',
-    ads: [{ id: 'title:VALLADOLID P2', ground: '#5a1f4e' }, { id: 'oysho' }, ...TOUR.slice(0, 2)], names: { corner: 'qatar', side: ['oysho', 'title:VALLADOLID'], ink: '#2b2722' }, chairs: ['#5a1f4e', '#2b2a2c'],
+    ads: [{ id: 'title:VALLADOLID P2', ground: '#5a1f4e' }, { id: 'oysho' }, ...TOUR.slice(0, 2)], names: { corner: 'qatar', side: ['oysho', 'title:VALLADOLID'], ink: '#2b2722' }, chairs: '#5a1f4e',
     more({ lit, far }) {
       ground(lit, '#a89f92');
       for (const e of ENDS) {

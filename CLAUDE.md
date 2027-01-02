@@ -2,7 +2,8 @@
 
 Read `docs/SPEC.md` first, then `docs/PROGRESS.md`. Log open choices in `docs/DECISIONS.md`, one line of reasoning each.
 
-- Run `npm run check` (types, tests, build) before every pull request. `main` must always be playable.
+- Before every pull request: `npm run typecheck` and the tests of what you changed. GitHub runs every other test that your change can affect, and builds the page (`tools/test-plan.ts`); `npm run check` does all of it here, in over half an hour. `main` must always be playable.
+- The career, the puzzles, the story and the team are parked (Jesse, 1 January: not the focus now): a change of the gameplay doesn't run their tests, only the night does.
 - `src/sim` is the engine: pure, seeded, no DOM. Read `docs/ENGINE.md` before using or changing it. After changing physics, movement, shots or formation: `npm run train` and `npm run train:overheads`, then `npm run calibrate -- --quick`.
 - `src/career` is the career, explained in `docs/CAREER.md`. After changing training, offers or fatigue: `npm run calibrate:career -- --quick`.
 - The rackets are in `src/data/rackets.ts` and `src/career/rackets.ts`, explained in `docs/CAREER.md`. After changing what they do: `npm run calibrate:rackets -- --quick`.

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { box, canvasTexture } from '../court.ts';
 import { world } from '../fx.ts';
 import { shaded } from '../lamplight.ts';
-import { benches, dice, lettering, onlyDirect, people, Place, Props, sign, turfTexture } from './kit.ts';
+import { dice, lettering, onlyDirect, people, Place, Props, sign, turfTexture } from './kit.ts';
 import type { Watcher } from '../watchers.ts';
 import type { Venue } from './venue.ts';
 
@@ -142,7 +142,6 @@ export function tch(): Venue {
   const more = dice(77);
   for (const [x, z, tall] of [[-12.5, 19, 12], [-16, 27, 13], [-8, 29, 11], [-1.5, 31, 13], [5, 29.5, 12], [12.5, 28, 13], [16.5, 19.5, 11], [22, 26, 12], [-22, 17, 12], [-26, 28, 12], [28, 14, 12]] as const) lit.whole(() => tree(lit, x, z, tall, more));
   lit.box(-6.3, 3.6, 15.4, 0.08, 7.2, 0.08, '#eceae4').box(-5.6, 6.55, 15.4, 1.4, 0.3, 0.03, '#b8402f').box(-5.6, 6.25, 15.4, 1.4, 0.3, 0.03, '#f3efe4').box(-5.6, 5.95, 15.4, 1.4, 0.3, 0.03, '#2a4f8f');
-  benches(lit, '#8a6a48', '#2a2b2d');
 
   // A light mast, two globes on poles, and the goal on the field next door.
   lit.box(7.2, 4.6, -11.6, 0.16, 9.2, 0.16, '#b9bcbd').box(7.2, 9.1, -11.4, 1.5, 0.22, 0.5, '#8d9192');
@@ -156,10 +155,11 @@ export function tch(): Venue {
     for (const p of g) lit.add(p.rotateY(turn).translate(x, 0, z), '#1b1c1e');
     return { x, y: 0, z, turn, seat: 0.475 };
   };
-  const watching = [seat(-11.3, -5.2, 1.4), seat(-11.2, -4.3, 1.7), seat(-11.4, -1.2, 1.5), seat(-11.3, -0.3, 1.6), seat(-3.6, -12.5, 0.2), seat(-2.8, -12.6, 0), seat(1.2, -12.5, -0.1), seat(3.4, -12.6, -0.3), seat(4.2, -12.5, -0.3)];
-  seat(-11.3, 3.4, 1.4);
+  // Whoever runs after a ball gets 11.6 metres from the middle, so they sit behind that.
+  const watching = [seat(-12.5, -5.2, 1.4), seat(-12.4, -4.3, 1.7), seat(-12.6, -1.2, 1.5), seat(-12.5, -0.3, 1.6), seat(-3.6, -12.5, 0.2), seat(-2.8, -12.6, 0), seat(1.2, -12.5, -0.1), seat(3.4, -12.6, -0.3), seat(4.2, -12.5, -0.3)];
+  seat(-12.5, 3.4, 1.4);
   seat(2, -12.6, 0);
-  for (const [x, z] of [[-12.3, -4.8], [-12.4, -0.7], [-2, -12.9]] as const) lit.add(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 10).translate(x, 0.7, z), '#d8d6cf').box(x, 0.35, z, 0.06, 0.7, 0.06, '#2a2b2d').add(new THREE.CylinderGeometry(0.04, 0.035, 0.15, 6).translate(x + 0.1, 0.8, z), '#d9a02c');
+  for (const [x, z] of [[-13.5, -4.8], [-13.6, -0.7], [-2, -12.9]] as const) lit.add(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 10).translate(x, 0.7, z), '#d8d6cf').box(x, 0.35, z, 0.06, 0.7, 0.06, '#2a2b2d').add(new THREE.CylinderGeometry(0.04, 0.035, 0.15, 6).translate(x + 0.1, 0.8, z), '#d9a02c');
 
   for (const [x, z] of [[-1.6, 17], [3.4, 16.8], [6.9, 17.1], [-1.9, 13.4], [3.1, 13.2]] as const) {
     lit.add(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 10).translate(x, 0.72, z), '#efede6').box(x, 0.36, z, 0.06, 0.72, 0.06, '#2a2b2d');

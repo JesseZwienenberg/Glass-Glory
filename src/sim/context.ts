@@ -198,6 +198,7 @@ const legsWith = (p: SimPlayer, fatigue: number, pressure: number, flair: Flair 
   }
   if (rules >= Rules.Thrown) {
     legs.fronts = legs.showy;
+    legs.astride = rules >= Rules.Astride;
     legs.dives = daresTo(legs, p, fatigue, pressure, m);
   }
   return legs;
@@ -280,6 +281,7 @@ export function playBy(ctx: PointContext, rules: Rules): void {
   ctx.physics.wears = rules >= Rules.Wears;
   ctx.physics.drives = rules >= Rules.Bullet;
   ctx.physics.lively = rules >= Rules.Lively;
+  ctx.physics.clear = rules >= Rules.Clear;
   for (const s of ctx.seats) {
     if (s.skills.rules === rules) continue;
     const { player } = s;

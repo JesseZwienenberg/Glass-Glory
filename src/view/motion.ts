@@ -1,10 +1,12 @@
 /** What a body is doing: its swings as a few poses each, and where it turns and looks. `pose.ts` makes a body of it. */
+import { Balance } from './balance.ts';
 import type * as THREE from 'three';
-import { HALF_WIDTH } from '../sim/court.ts';
+import { HALF_LENGTH, HALF_WIDTH } from '../sim/court.ts';
 import { Kind, type Contact } from '../sim/contact.ts';
 import { tapAim } from '../sim/shots.ts';
 import type { Shot } from '../sim/types.ts';
 import type { Trick } from '../match/tricks.ts';
+import { Detour } from './detour.ts';
 import { Aways, astride, type Legs } from './dodge.ts';
 import type { Foot } from './feet.ts';
 import type { Handling } from './handing.ts';
@@ -226,16 +228,8 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo' | Between>, Swinging> = {
       { u: 0.3, r: [0.04, 1.52, 0.52], d: [0.02, 0.25, 0.95], l: [0.4, 1.15, -0.1], twist: 0.35, pitch: 0.2, low: 0.02 },
     ],
   },
-  // No stroke at all: the ball is too good. The racket drops beside the leg and swings into the net like a pendulum, with its face. What comes after it follows from where that is: `tapOn`.
-  tap: {
-    prep: [
-      // Down on the side of the arm: in front of them the net is too close for that.
-      { u: -0.46, r: [-0.34, 1.02, 0.14], d: [-0.8, 0.12, 0.1], l: [0.25, 1, 0.18], twist: -0.12, pitch: 0.1, low: 0.05 },
-      { u: -0.3, r: [-0.37, 0.93, 0.12], d: [-0.32, -0.92, -0.2], l: [0.27, 0.95, 0.12], twist: -0.16, pitch: 0.14, low: 0.05 },
-    ],
-    hit: { d: [-0.2, -0.88, 0.42], l: [0.28, 0.92, 0.04], twist: 0.12, pitch: 0.27, low: 0.06 },
-    after: [],
-  },
+  // No stroke at all: the ball is too good. How they stand beside the net decides what it looks like: `tapSwing`.
+  tap: { prep: [], hit: { d: [0, -1, 0], l: [0, 1, 0], twist: 0, pitch: 0, low: 0 }, after: [] },
   // On the wrong side, so the arm goes around the back instead of across the body.
   back: {
     prep: [
@@ -332,15 +326,36 @@ export interface Swing {
   from?: number;
 }
 
+/**
+ * Whoever taps the net doesn't face it: they stand beside it, looking after the ball. `yaw` is how far they are turned to the left of it, for somebody who holds the racket in
+ * the right hand. Turned to the left the net is beside the racket, and turned to the right the arm goes across in front of them, like a backhand.
+ * This says where a place is for them: `along` the net to the left of somebody who faces it, and so far `off` in the direction of it.
+ */
+const besideNet = (yaw: number, along: number, off: number): P2 => ({ x: along * Math.cos(yaw) - off * Math.sin(yaw), z: along * Math.sin(yaw) + off * Math.cos(yaw) });
+/** Where the middle of the racket is then when it hits the net, seen from the body. */
+export const tapAt = (yaw: number): P2 => besideNet(yaw, -0.27 * Math.cos(yaw) + (yaw > 0 ? 0.1 : 0.22) * Math.sin(yaw), 0.51);
+/** The racket beside the leg, where it hangs before and after it. */
+const HANGS: Omit<Key, 'u'> = { r: [-0.3, 0.87, 0.08], d: [-0.1, -0.97, 0.16], l: [0.26, 0.9, 0.08], twist: 0, pitch: 0.04, low: 0.02 };
+/** A flick of an arm that hangs down: back a little, and into the net with the face of the racket. */
+export function tapSwing(yaw: number): Swinging {
+  const way = besideNet(yaw, 0, yaw > 0 ? 0.47 : 0.6);
+  const hit = { d: [way.x, -0.86, way.z] as N3, low: 0.02 };
+  return yaw > 0
+    ? { prep: [{ u: -0.42, ...HANGS }, { u: -0.2, ...HANGS, r: [-0.33, 0.9, -0.08], d: [-0.16, -0.92, -0.34], twist: -0.14 }], hit: { ...hit, l: [0.25, 0.93, 0.1], twist: -0.06, pitch: 0.09, tilt: -0.1 }, after: [] }
+    : { prep: [{ u: -0.54, ...HANGS }, { u: -0.34, ...HANGS, r: [-0.26, 0.9, 0.18], d: [-0.16, -0.97, 0.16], twist: 0 }], hit: { ...hit, l: [0.3, 0.95, -0.06], twist: 0.42, pitch: 0.16 }, after: [] };
+}
 /** The net gives, so the racket goes on into it, comes along with it when it swings back (`giveAt`), and then falls back out of it to beside the leg. */
-export const tapOn = (contact: Key): Key[] => [
-  { ...contact, u: 0.06, r: [contact.r[0], contact.r[1], contact.r[2] + 0.07], pitch: contact.pitch + 0.07 },
-  { ...contact, u: 0.14, r: [contact.r[0], contact.r[1], contact.r[2] + 0.035], pitch: contact.pitch + 0.03 },
-  { ...contact, u: 0.34, r: [contact.r[0] - 0.04, contact.r[1] + 0.02, contact.r[2] - 0.2], d: [-0.25, -0.95, 0.12], twist: 0, pitch: 0.18, low: 0.05 },
-  ...[0.55, 1].map((u): Key => ({ ...contact, u, r: [-0.34, 0.86, 0.1], d: [-0.12, -0.97, 0.2], l: [0.27, 0.9, 0.06], twist: 0, pitch: 0.05, low: 0.02 })),
-];
-/** Seconds after the tap until nothing of it is left: for 1 second the racket hangs beside the leg, and then it comes up again bit by bit. */
-export const TAP_LASTS = 1.5;
+export function tapOn(contact: Key, yaw: number): Key[] {
+  const into = (u: number, far: number, more: Partial<Key> = {}): Key => {
+    const by = besideNet(yaw, 0, far);
+    return { ...contact, u, r: [contact.r[0] + by.x, contact.r[1], contact.r[2] + by.z], ...more };
+  };
+  return [into(0.06, 0.085), into(0.14, 0.05), into(0.3, -0.16, { d: [-0.2, -0.96, 0.14], twist: contact.twist / 2, pitch: 0.06 }), { ...contact, u: 0.5, ...HANGS, tilt: 0 }];
+}
+/** Seconds after the tap until nothing of it is left: by then the arms swing along with their steps again. */
+export const TAP_LASTS = 1;
+/** Seconds after it from which on they turn away: the racket is in the net for that long. */
+const TAP_HOLDS = 0.1;
 
 /** Seconds from the top at which an arm goes up in a jump for a ball that they don't get. The arm is up before they are at the top, and still up there when they come down again. It is made of the block of a high ball. */
 export const JUMPS_UP = -0.28;
@@ -417,7 +432,7 @@ const OFFSET: Record<SwingKind, P2> = {
   touch: { x: 0.02, z: 0.52 },
   hook: { x: -0.26, z: 0.84 },
   bhhook: { x: 0.2, z: 0.84 },
-  tap: { x: -0.27, z: 0.6 },
+  tap: { x: -0.27, z: 0.51 },
 };
 /** Played with the back to the net. */
 export const AWAY: ReadonlySet<SwingKind> = new Set<SwingKind>(['boast', 'bhboast', 'tweener']);
@@ -449,7 +464,7 @@ export function further({ x, z }: P2, far = 0): P2 {
 export function stanceFor(seat: number, left: boolean, s: Swing, skill: number): P2 {
   if (s.dive) return divesFrom(s.dive, s.at);
   if (s.lunge) return lungesFrom(s.lunge, s.at);
-  const o = further(meets(s.kind, s.at.y, skill, s.take, s.both), s.far);
+  const o = s.kind === 'tap' ? tapAt((left ? -1 : 1) * (s.yaw ?? 0)) : further(meets(s.kind, s.at.y, skill, s.take, s.both), s.far);
   const x = o.x * (left ? -1 : 1);
   if (s.yaw) {
     const [sin, cos] = [Math.sin(baseYaw(seat) + s.yaw), Math.cos(baseYaw(seat) + s.yaw)];
@@ -559,10 +574,12 @@ export interface Incoming {
 /** The same landing, with the feet closer together or further apart. */
 const wider = (l: Landing, by: number): Landing => ({ ...l, x: l.x * by, next: l.next && { ...l.next, x: l.next.x * by } });
 /** And so many metres further to its own side. */
-const aside = (l: Landing, by: number): Landing => ({ ...l, x: l.x + by, next: l.next && { ...l.next, x: l.next.x + by } });
+const aside = (l: Landing, x: number, z: number): Landing => ({ ...l, x: l.x + x, z: l.z + z, next: l.next && { ...l.next, x: l.next.x + x, z: l.next.z + z } });
 
 /** Which way around the chest the racket hand and the free one go, and which way the racket turns, and how many radians that changes in this picture at the most. */
 export interface Sides { r: N3 | null; d: N3 | null; l: N3 | null; most: number }
+/** How many metres they need around them to swing a racket through the air, also when they walk on meanwhile. */
+const SWISHES = 1.4;
 
 /** What a body remembers from one frame to the next. */
 export class Puppet {
@@ -625,6 +642,8 @@ export class Puppet {
   further = 0;
   /** How far the racket goes around the body and the legs, and how fast that changes. */
   readonly clear = { is: { x: 0, y: 0, z: 0 }, by: { x: 0, y: 0, z: 0 } };
+  /** And how far the hand goes around the legs, now that those are known. */
+  readonly detour = new Detour();
   /** How far the hand with the racket is held back from the net after a volley, in metres. */
   stopped = 0;
   /** Which way the racket pointed in the scene when they began with a ball between their legs, and when they hit it. */
@@ -643,7 +662,7 @@ export class Puppet {
   /** Hip, knee and ankle of both legs in the picture before, without what a knee opened. */
   readonly limbs: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
   /** How far a foot goes aside to get past the other leg, in metres, and how fast that changes: the left one first. */
-  readonly rounds = [{ x: 0, z: 0, vx: 0, vz: 0 }, { x: 0, z: 0, vx: 0, vz: 0 }];
+  readonly rounds = [0, 1].map(() => ({ x: 0, z: 0, vx: 0, vz: 0, up: 0, was: { x: 0, z: 0 } }));
   /** How far the arms and the trunk are out of the way of a ball that goes by. */
   readonly aways = new Aways();
   /** How far the eyes look past where the head points. */
@@ -664,6 +683,14 @@ export class Puppet {
   high = 0;
   private highs = 0;
   readonly to: P3 = { x: 0, y: 1, z: 0 };
+  /** How far the hips are from the way of the body, on the floor of the court: they go from one foot over the other. */
+  readonly sways: P2 = { x: 0, z: 0 };
+  readonly balance = new Balance();
+  /** From 0 on the ball to 1 between two strokes: how much the hips can go where the feet want them. And how much higher they are for feet that are close together, in metres. */
+  free = 1;
+  raised = 0;
+  /** Where the middle of their weight is, from the middle of the body. */
+  readonly weight: P2 = { x: 0, z: 0 };
   /** How much lower the hips are because the feet stand far apart, in metres. */
   sinks = 0;
   /** The same, but a moment ahead of them: they set off and stop softly. */
@@ -768,6 +795,7 @@ export class Puppet {
     this.tries = 0;
     this.feet = null;
     this.setsOff = null;
+    this.detour.reset();
     this.mover.reset();
     this.flow = null;
     this.act = null;
@@ -927,9 +955,10 @@ export class Puppet {
     const { x, z } = c.path(SPRINT.ahead);
     const [v, soon] = [Math.hypot(c.vx, c.vz), Math.hypot(x, z) / SPRINT.ahead];
     const way = Math.abs(wrap(Math.atan2(x, z) - baseYaw(this.seat) - this.turn));
-    const { from: [slow, fast], most } = this.sprints ? SPRINT.stops : SPRINT.starts;
-    const from = (c.runs ?? 0) > 0.5 ? slow : fast;
-    return v > from && soon > from && way < most;
+    const { starts, stops } = SPRINT;
+    if (this.sprints) return Math.max(v, soon) > stops.from && soon > stops.brakes && way < stops.most;
+    const [from, reaches] = (c.runs ?? 0) > 0.5 ? starts.dash : starts.other;
+    return v > from && soon > reaches && way < starts.most;
   }
 
   /** The recording, as they would do it: in a rally like professionals do, and on a walk everybody has their own way. */
@@ -939,12 +968,14 @@ export class Puppet {
       const plays = skill * (1 - calm) * (1 - sprints);
       const by = RALLIES.wide * plays * mix(1, RALLIES.deep, smooth((Math.abs(z) - RALLIES.net[0]) / RALLIES.net[1])) * (1 - smooth((v - RALLIES.slow) / (RALLIES.fast - RALLIES.slow)));
       const [a, b] = moment.feet;
+      const more = RALLIES.leans * plays * (1 - smooth((moment.pitch - RALLIES.bent[0]) / RALLIES.bent[1]));
+      // Whoever leans forward sits back, or they would fall over: the feet are further to the front of the hips.
+      const back = RALLIES.back * more;
       moment = {
         ...moment, hip: mix(moment.hip, RALLIES.low + RALLIES.bobs * (moment.hip - RALLIES.low), plays),
-        pitch: moment.pitch + RALLIES.leans * plays * (1 - smooth((moment.pitch - RALLIES.bent[0]) / RALLIES.bent[1])),
-        feet: [{ ...a, x: a.x + by }, { ...b, x: b.x - by }],
+        pitch: moment.pitch + more, feet: [{ ...a, x: a.x + by, z: a.z + back }, { ...b, x: b.x - by, z: b.z + back }],
       };
-      going = { root: going.root, feet: [aside(going.feet[0], by), aside(going.feet[1], -by)] };
+      going = { ...going, feet: [aside(going.feet[0], by, back), aside(going.feet[1], -by, back)] };
     }
     if (sprints > 0) moment = { ...moment, pitch: moment.pitch + SPRINT.leans * sprints };
     if (calm <= 0.01) return { moment, going };
@@ -958,7 +989,7 @@ export class Puppet {
     return {
       // Nobody leans back on a walk, however slowly the people in the recordings went.
       moment: { ...like, pitch: Math.max(like.pitch, mix(like.pitch, 0.25 * like.pitch + 0.02, calm)), feet: [{ ...a, x: a.x * wide, yaw: a.yaw + toes }, { ...b, x: b.x * wide, yaw: b.yaw - toes }] },
-      going: { root: going.root, feet: [wider(p, wide), wider(q, wide)] },
+      going: { ...going, feet: [wider(p, wide), wider(q, wide)] },
     };
   }
 
@@ -978,13 +1009,15 @@ export class Puppet {
     }
     if (this.carries && this.carries !== 'hangs') this.held = c.relaxed ? 1 : Math.min(1, this.held + real / HOLDS);
     if (may) this.rests -= real;
+    // With the net or a wall right beside them nobody swings a racket through the air.
+    const room = Math.min(Math.abs(c.z), Math.abs(HALF_LENGTH - Math.abs(c.z)), Math.abs(HALF_WIDTH - Math.abs(c.x))) > SWISHES;
     if (this.rests <= 0 && !this.act && may) {
-      this.act = { what: habitFor(this.manner, this.lost, this.tired, chance(`what${this.clock.toFixed(1)}`)), u: 0 };
+      this.act = { what: habitFor(this.manner, this.lost, this.tired, room, chance(`what${this.clock.toFixed(1)}`)), u: 0 };
       this.rests = ACTS[this.act.what].long + mix(...PAUSE, chance('next'));
     }
     if (this.act) this.act.u += real;
     // They stop as soon as there is something else to do.
-    const goes = this.act !== null && this.act.u < ACTS[this.act.what].long - HANDS && may;
+    const goes = this.act !== null && this.act.u < ACTS[this.act.what].long - HANDS && may && (room || this.act.what !== 'swish');
     this.acting = clamp(this.acting + ((goes ? 1 : -1) * real) / HANDS, 0, 1);
     if (this.acting <= 0) this.act = null;
   }
@@ -1021,7 +1054,7 @@ export class Puppet {
         this.went[k] = now;
       }
     }
-    const swing = c.swings.find((s) => c.t > (s.from ?? -Infinity) && (s.take === undefined || c.skill <= 0 ? c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + (s.dive ? DOWN_FOR : 0.35)
+    const swing = c.swings.find((s) => c.t > (s.from ?? -Infinity) && (s.take === undefined || c.skill <= 0 ? c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + (s.dive ? DOWN_FOR : s.kind === 'tap' ? TAP_HOLDS : 0.35)
       : muchOf(c.t - s.t, s.since ?? 9, s.calmly) > 0 && c.t < s.t + LASTS - 0.2));
     const racket = this.left ? 1 : -1;
     const base = baseYaw(this.seat);
@@ -1055,7 +1088,7 @@ export class Puppet {
     const known = c.comes && c.comes.t >= c.t ? c.comes.around(c.t) : ball;
     const comes = known + wrap(ball - known);
     const high = away || five || c.strolls ? (this.back = null) : this.goesBack(c, () => hips(ball), swing?.yaw ?? 0);
-    const along = high === null && swing && !away && !swing.trick && !swing.lunge && !swing.dive ? this.goesAlong(swing, comes, swing.yaw ?? 0) : null;
+    const along = high === null && swing && !away && !swing.trick && !swing.lunge && !swing.dive && swing.kind !== 'tap' ? this.goesAlong(swing, comes, swing.yaw ?? 0) : null;
     if (along === null && high === null) this.after = 0;
     this.aside = clamp(this.aside + (c.starts && !swing ? 1 : -dt / SERVES.goes), 0, 1);
     const serving = racket * SERVES.turned * smooth(this.aside);
@@ -1269,17 +1302,19 @@ const NOTICES_LATER = 0.1;
 const LONGEST = 1.4;
 const BEFORE_GLASS = 0.6;
 /**
- * Whoever runs as hard as they can (`SPRINTS` in `flow.ts`): metres per second `from` which they do and below which they stop, now and so many seconds `ahead`, on a run
- * after a smash or through the gate and on any other one, with how far the way may be from where they look at the `most`, in radians. `takes`: seconds until all of it is there, `leans`: how far they lean forward, in radians, for which the people who were recorded at one pace had no reason.
+ * Whoever runs as hard as they can (`SPRINTS` in `flow.ts`). It starts when they go this fast now and will so many seconds `ahead`, in metres per second: a run after a smash or through the
+ * gate (`dash`) when they have only just set off, as long as they are going to be fast enough. It stops when they are slower than `from`, now and then, or about to go as slowly as `brakes`: anybody
+ * who goes slower than that jogs, or it looks like a sprint on the spot. `most`: how far the way may be from where they look, in radians. `takes`: seconds until all of it is there, `leans`: how far they lean forward, in radians, for which the people who were recorded at one pace had no reason.
  */
-const SPRINT = { starts: { from: [2, 4], most: 0.7 }, stops: { from: [1.5, 3], most: 1.1 }, ahead: 0.3, takes: 0.25, leans: 0.28 } as const;
+const SPRINT = { starts: { dash: [2, 3.3], other: [4, 4], most: 0.7 }, stops: { from: 3.1, brakes: 2.2, most: 1.1 }, ahead: 0.3, takes: 0.25, leans: 0.28 } as const;
 /**
  * What professionals do between their strokes in a rally on television, and the people who were recorded don't, because they waited for a serve: see "How they wait in a rally" in
- * `docs/ARCHITECTURE.md`. They lean further forward by `leans` radians, also on the way, unless they are `bent` already (from there, and all the way so much later). Each foot stands further
- * to its own side: `wide` metres at the net and `deep` as much at the back (from there, and so many metres on), less for whoever goes faster than `slow` m/s and nothing at `fast`. And they
- * stay low: the hips go up and down `bobs` as much around `low`, as a part of how high they are when they stand up.
+ * `docs/ARCHITECTURE.md`. They lean further forward by `leans` radians, also on the way, unless they are `bent` already (from there, and all the way so much later), and sit `back` for it: their
+ * feet are so many metres further to the front for every radian of that, or they would fall over. Each foot stands further to its own side: `wide` metres at the net and `deep` as much at the back
+ * (from there, and so many metres on), but only for whoever hardly moves: less from `slow` m/s on and nothing at `fast`, because nobody gets their weight over feet that far apart on the move.
+ * And they stay low: the hips go up and down `bobs` as much around `low`, as a part of how high they are when they stand up.
  */
-const RALLIES = { leans: 0.26, bent: [0.4, 0.45], wide: 0.09, deep: 0.4, net: [4.5, 2], slow: 1.2, fast: 4.5, low: 0.93, bobs: 0.5 } as const;
+const RALLIES = { leans: 0.26, back: 0.27, bent: [0.4, 0.45], wide: 0.09, deep: 0.4, net: [4.5, 2], slow: 0.3, fast: 1.8, low: 0.93, bobs: 0.5 } as const;
 /** Seconds after which the way of a run says over which shoulder they turn to go there. */
 const FURTHER = 0.7;
 /** Radians: further than this somebody turns the other way around, behind the back. */

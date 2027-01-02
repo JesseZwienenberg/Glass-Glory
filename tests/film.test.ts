@@ -78,7 +78,8 @@ describe('the film of a point', () => {
       }
     }
     // It was 60: a third of a metre in one frame, each time that somebody on their way to the net saw that they had to wait.
-    expect(jumps).toBeLessThan(8);
+    // In other batches of 500 points it is 0 to 13, and 4 on average: a few single ones, or one run that has ten of them.
+    expect(jumps).toBeLessThan(18);
     // And 2 of up to 0.9 metres: whoever stepped in for a weak ball and then ran in for a smash, was back where they would have been without that step first.
     // Now it is one of 0.42 metres in 14,500 points, which happens to be in here: somebody on their way back in from outside the court.
     expect(far).toBeLessThan(2);
