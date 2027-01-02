@@ -127,7 +127,7 @@ export function floodlight(): Venue {
   palm(lit, 0.3, 14.6, 2, 9);
   palm(lit, -9.6, 13, 2.2, 15);
   // Neighbouring courts, glowing further off.
-  const screens = nextDoor(place, lit, glow, [-17, 17].map((x) => ({ x, z: -3, strength: 1 })), { turf: '#10378f', steel: '#16213a', wire: '#33415f', glass: '#a9cbff' });
+  const screens = nextDoor(place, lit, glow, [-17, 17].map((x) => ({ x, z: -3, strength: 1 })), { turf: '#10378f', steel: '#16213a', wire: '#33415f', glass: '#a9cbff', framed: true });
   lit.lit(place);
   glow.bright(place);
   const score = sign(8.4, 2.5, (c, w, h) => {
@@ -157,6 +157,7 @@ export function floodlight(): Venue {
     steel: { color: '#1a2436', metalness: 0.75, roughness: 0.38 },
     wire: { color: '#7f92b5', opacity: 0.62, near: 0.16 },
     glass: '#a9cbff',
+    framed: true,
     tape: { emissive: '#9db4e0', glow: 0.25 },
     background: '#050b16',
     fog: '#071226',

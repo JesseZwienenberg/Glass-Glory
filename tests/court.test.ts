@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { HALF_LENGTH, HALF_WIDTH, netHeight, pastFence, sideFenceHeight, sideGlassHeight } from '../src/sim/court.ts';
 import { End, Ev, Flight, NORMAL_CONDITIONS, freeFlight, losesPoint, physicsOf, simulate, type Launch, type Physics, type ServeBox } from '../src/sim/physics.ts';
 import { Rng } from '../src/sim/rng.ts';
-import { glassRects, meshRects, type Rect } from '../src/view/court.ts';
+import { allSteel, glassRects, meshRects, type Rect } from '../src/view/court.ts';
 
 const G = 9.81;
 const real = physicsOf(NORMAL_CONDITIONS);
@@ -54,6 +54,22 @@ describe('the court', () => {
         .toEqual([up < sideGlassHeight(depth), up > sideGlassHeight(depth) && !pastFence(depth, up)]);
     }
   });
+});
+
+test('posts stand between the panes of glass only at a court that has them', () => {
+  // How much steel there is in front of the glass, from knee to shoulder: at the back walls and the corners, and beside the panes at the sides.
+  const posts = (framed: boolean): number => {
+    const g = allSteel(framed).toNonIndexed().getAttribute('position');
+    let n = 0;
+    for (let i = 0; i < g.count; i += 3) {
+      const [low, high] = [Math.min(g.getY(i), g.getY(i + 1), g.getY(i + 2)), Math.max(g.getY(i), g.getY(i + 1), g.getY(i + 2))];
+      if (low < 0.5 && high > 1.5 && Math.abs(g.getZ(i)) > 6.5) n++;
+    }
+    return n / 8;
+  };
+  // Six at either end, and one between the two panes at every side.
+  expect(posts(true)).toBe(16);
+  expect(posts(false)).toBe(0);
 });
 
 describe('where a ball may go', () => {

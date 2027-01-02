@@ -65,6 +65,9 @@ export interface Hall {
   quality(level: number): void;
 }
 
+/** Without a post in front of it the joint between two panes is one thin line: half its width in metres, and how much is left of the bright edge beside it. */
+const SEAM = 0.003;
+const THIN = 0.35;
 /** What only the mirrors see. */
 const MIRRORED = 2;
 
@@ -146,8 +149,12 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   // What a camera looks through is hardly there: our own end, and any other one while it can be anywhere.
   const thin = (): THREE.MeshStandardMaterial => world(new THREE.MeshStandardMaterial({ transparent: true }));
   const thinSteel: Record<Wall, THREE.MeshStandardMaterial> = { far: thin(), left: thin(), right: thin(), near: thin() };
+  /** Every piece of steel and glass, for a place with and without posts between the panes. */
+  const built: ((framed: boolean) => void)[] = [];
   const frame = (part: Steel, k?: number): THREE.Mesh<THREE.BufferGeometry, THREE.Material> => {
-    const m = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(steel(part, k), steelMat);
+    const [open, posts] = [steel(part, false, k), steel(part, true, k)];
+    const m = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(open, steelMat);
+    built.push((framed) => { m.geometry = framed ? posts : open; });
     scene.add(m);
     return m;
   };
@@ -179,7 +186,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   // Glass: a real mirror image of the court, stronger at a glancing angle, plus a sheen and polished edges.
   const glassShader = {
     name: 'glass',
-    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uCalm: shared.uCalm, uChill: shared.uChill, uHit: { value: new THREE.Vector3() }, uAge: { value: 9 }, mirror: { value: 1 } },
+    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uCalm: shared.uCalm, uChill: shared.uChill, uHit: { value: new THREE.Vector3() }, uAge: { value: 9 }, mirror: { value: 1 }, seam: { value: 1 } },
     vertexShader: /* glsl */ `
       uniform mat4 textureMatrix; attribute vec2 pane; varying vec4 vR; varying vec2 vPane; varying vec2 vM; varying vec3 vW; varying vec3 vN;
       void main() {
@@ -188,7 +195,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 color, uHit; uniform sampler2D tDiffuse; uniform float uCalm, uAge, mirror; uniform vec3 uChill; varying vec4 vR; varying vec2 vPane, vM; varying vec3 vW, vN;
+      uniform vec3 color, uHit; uniform sampler2D tDiffuse; uniform float uCalm, uAge, mirror, seam; uniform vec3 uChill; varying vec4 vR; varying vec2 vPane, vM; varying vec3 vW, vN;
       void main() {
         vec3 v = normalize(cameraPosition - vW);
         float f = 0.12 + 0.88 * pow(max(0.0, 1.0 - abs(dot(v, vN))), 3.0);
@@ -198,7 +205,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
         q.xy += ripple * 0.035 * q.w;
         vec3 r = texture2DProj(tDiffuse, q).rgb * mirror;
         vec2 e = min(vPane, 1.0 - vPane);
-        float edge = 1.0 - smoothstep(0.0, 0.022, min(e.x, e.y * 1.4));
+        float edge = 1.0 - smoothstep(0.0, 0.022, min(e.x / seam, e.y * 1.4));
         float sheen = smoothstep(0.0, 0.5, sin((vM.x * 0.55 + vM.y) * 1.5 + dot(v, vec3(3.0, 0.0, 1.0)))) * 0.035 * (0.4 + vPane.y);
         vec3 c = r * f * 0.85 + color * (0.022 + sheen) + color * vec3(1.26, 1.3, 1.0) * edge * 0.32;
         c += color * vec3(1.76, 1.42, 1.0) * max(0.0, ripple) * 0.45;
@@ -210,7 +217,7 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
   const mirrorMats: THREE.ShaderMaterial[] = [];
   const stands = new Map<Reflector, THREE.Mesh>();
   for (const wall of ['far', 'left', 'right'] as Wall[]) {
-    const g = panes(glassRects(wall), 0.012);
+    const [g, tight] = [panes(glassRects(wall), 0.012), panes(glassRects(wall), SEAM)];
     const m = onWall(new Reflector(g, { color: '#a9cbff', textureWidth: 384, textureHeight: 768, multisample: 0, shader: glassShader }), wall);
     // Mirrors show the court and the players only: no crowd, no mirrors in mirrors, and bodies with few triangles.
     const reflected = m.getReflectionCamera.bind(m);
@@ -242,20 +249,29 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
     plain.renderOrder = 5;
     plain.layers.set(1);
     plain.visible = false;
+    built.push((framed) => {
+      m.geometry = plain.geometry = framed ? g : tight;
+      mat.uniforms.seam!.value = plainMat.uniforms.seam!.value = framed ? 1 : THIN;
+    });
     mirrors.push(m);
     mirrorMats.push(mat, plainMat);
     stands.set(m, plain);
     scene.add(m, plain);
   }
-  const nearGlass = onWall(new THREE.Mesh(panes(glassRects('near'), 0.012), new THREE.ShaderMaterial({
+  const nearPanes = [panes(glassRects('near'), SEAM), panes(glassRects('near'), 0.012)] as const;
+  const nearGlass = onWall(new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(nearPanes[1], new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { o: { value: 1 }, color: { value: new THREE.Color() } },
+    uniforms: { o: { value: 1 }, seam: { value: 1 }, color: { value: new THREE.Color() } },
     vertexShader: 'attribute vec2 pane; varying vec2 vP; varying vec2 vM; void main() { vP = pane; vM = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `uniform float o; uniform vec3 color; varying vec2 vP, vM; void main() {
-      vec2 e = min(vP, 1.0 - vP); float edge = 1.0 - smoothstep(0.0, 0.015, min(e.x, e.y));
+    fragmentShader: /* glsl */ `uniform float o, seam; uniform vec3 color; varying vec2 vP, vM; void main() {
+      vec2 e = min(vP, 1.0 - vP); float edge = 1.0 - smoothstep(0.0, 0.015, min(e.x / seam, e.y));
       float s = smoothstep(0.75, 0.95, sin((vM.x * 0.8 + vM.y) * 1.25 + 0.6));
       gl_FragColor = vec4(color * vec3(1.4, 1.25, 1.0) * (edge * 0.16 + s * 0.02), 1.0) * o; }`,
   })), 'near');
+  built.push((framed) => {
+    nearGlass.geometry = nearPanes[framed ? 1 : 0];
+    nearGlass.material.uniforms.seam!.value = framed ? 1 : THIN;
+  });
   nearGlass.renderOrder = 20;
   nearGlass.layers.set(1);
   scene.add(nearGlass);
@@ -326,6 +342,8 @@ export function buildHall(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Ha
       m.metalness = v.steel.metalness;
       m.roughness = v.steel.roughness;
     }
+    for (const f of built) f(!!v.framed);
+    lamplight.framed(!!v.framed);
     if (v.posts) postMat.color.set(v.posts);
     for (const { m } of gates) {
       m.visible = !!v.gates;
