@@ -202,13 +202,52 @@ describe('the stroke of a tap out', () => {
         for (let k = -50; k <= 30; k++) {
           const [, x, y, z] = ballAt(film, s.at + k / 60);
           troupe.update(film, s.at + k / 60, 1 / 60, { x, y: z, z: -y });
-          if (k === 0) expect(from.copy(on(1)).distanceTo(new THREE.Vector3(c.x, c.z, -c.y))).toBeLessThan(0.02);
+          // Whoever reaches as far up as they can has the ball a little above the middle of the racket.
+          if (k === 0) expect(new THREE.Line3(from.copy(on(1)).clone(), on(1.27)).closestPointToPoint(new THREE.Vector3(c.x, c.z, -c.y), true, new THREE.Vector3()).distanceTo(new THREE.Vector3(c.x, c.z, -c.y))).toBeLessThan(0.02);
           if (k === 15) expect((on(1).x - from.x) * goes, `${sort} ${seed}`).toBeGreaterThan(0.05);
           for (const end of [on(0), on(1), on(1.45)]) if (end.y < netHeight(end.x)) expect(end.z * own, `${sort} ${seed}`).toBeGreaterThan(0);
         }
       }
     }
   });
+});
+
+/** Jesse, 2 January: "when the ball was low enough for a tap out without jumping, I want players to do it without jumping". */
+test('nobody jumps for a tap out that they reach from the floor, and no higher than they have to for the others', () => {
+  const troupe = new Troupe();
+  troupe.loose = false;
+  // All four as tall as the men of the tour: about 1.85 metres.
+  troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, { ...bodyOf('a'), height: 1.94 }, i < 2)), [false, false, false, false], () => ({ group: new THREE.Group(), leave: () => {} }));
+  const p = (k: number): SimPlayer => ({ ...makePlayer({ id: `t${k}`, rating: 0 }), leftHanded: false });
+  const ctx = contextOf([{ players: [p(0), p(1)], chemistry: 0.5, tactic: 'balanced' }, { players: [p(2), p(3)], chemistry: 0.5, tactic: 'balanced' }], mindOf);
+  const [low, high]: [number[], number[]] = [[], []];
+  for (let seed = 1; low.length < 8 || high.length < 8; seed++) {
+    expect(seed).toBeLessThan(6000);
+    const r = new Rally(ctx).start(seed, seed % 4, seed % 2 === 0);
+    r.history = [];
+    const film = newFilm(r);
+    while (!r.over) shoot(film, r, { ...decide(r, newChoice()) });
+    for (const s of film.strokes) {
+      const { z } = s.contact;
+      const list = z < 2.5 ? low : z > 2.6 ? high : null;
+      if (s.shot !== 'tapout' || !list || list.length >= 8) continue;
+      const { bones } = troupe.actors[s.hitter]!.figure;
+      const at = new THREE.Vector3();
+      const foot = (): number => Math.min(...[B.toeL, B.toeR].map((b) => at.setFromMatrixPosition(bones[b]!.matrixWorld).y));
+      let [floor, up] = [Infinity, 0];
+      for (let k = -50; k <= 40; k++) {
+        const [, x, y, h] = ballAt(film, s.at + k / 60);
+        troupe.update(film, s.at + k / 60, 1 / 60, { x, y: h, z: -y });
+        floor = Math.min(floor, foot());
+        if (k === 0) up = foot();
+      }
+      // Of a ball that is too high: how far the racket is above the feet.
+      list.push(list === low ? up - floor : z - (up - floor));
+    }
+  }
+  // The middle one of these was 0.3 metres up before this. A few centimetres is a foot on its way down from the run to the ball.
+  expect(Math.max(...low)).toBeLessThan(0.12);
+  expect(Math.min(...high)).toBeGreaterThan(2.3);
 });
 
 /** Test 27: one in six was never offered, because there is little time for it and the same ball is easier off my own back glass. */

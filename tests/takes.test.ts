@@ -217,7 +217,8 @@ describe('a good player', () => {
         expect(Math.hypot(x - told.x, z - told.z)).toBeLessThan((s.contact.kind === Kind.Outside ? 1.7 : 0.12) + Math.hypot(side, net, back));
         troupe.update(f, s.at, 1 / 120, ballOf(f, s.at));
         const ball = toScene(s.contact.x, s.contact.y, s.contact.z);
-        expect(new THREE.Vector3(0, dims.sweet, 0).applyMatrix4(bones[B.racket]!.matrixWorld).distanceTo(new THREE.Vector3(ball.x, ball.y, ball.z))).toBeLessThan(0.03);
+        // Whoever reaches as far up as they can for a tap out has the ball a little above the middle of the racket (`TIPTOE` in `pose.ts`), so that they don't have to jump for it.
+        expect(new THREE.Vector3(0, dims.sweet, 0).applyMatrix4(bones[B.racket]!.matrixWorld).distanceTo(new THREE.Vector3(ball.x, ball.y, ball.z))).toBeLessThan(s.shot === 'tapout' ? 0.08 : 0.03);
         seen++;
         // 22 in 100 of them hopped more than 12 centimetres, because the ball was higher than in the take (Jesse, 1 January: "jumping a bit unnaturally high").
         if (s.contact.kind !== Kind.Volley || ball.y > 1.6) continue;

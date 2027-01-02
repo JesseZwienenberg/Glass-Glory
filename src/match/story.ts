@@ -7,6 +7,7 @@ import { addPoint, cloneScore, deciderOf, deuceOf, gamesTotal, pointsText, type 
 import type { Shot } from '../sim/types.ts';
 import { SHOT_TEXT, shotNoun } from '../data/shots.ts';
 import { clipOf, finishOf, offFence, type Film } from './film.ts';
+import { FROM_THE_FLOOR } from './options.ts';
 import { momentsOf, type Moment } from './replay.ts';
 import { TRICK_TEXT } from './tricks.ts';
 import type { QuickPoint } from './session.ts';
@@ -239,7 +240,7 @@ export function endingOf(film: Film, n: Names): Ending {
     case 'overSide':
     case 'byGate': {
       const way = finish === 'byGate' ? 'through the gate' : 'over the side';
-      if (s.shot === 'tapout') return { shout: 'Tapped out!', line: s.contact.kind === Kind.Tap ? (you ? `You step in and tap it out ${way}` : `${who(n, p)} steps in and taps it out ${way}`) : you ? `You jump and tap it out ${way}` : `${who(n, p)} jumps and taps it out ${way}` };
+      if (s.shot === 'tapout') return { shout: 'Tapped out!', line: s.contact.kind === Kind.Tap ? (you ? `You step in and tap it out ${way}` : `${who(n, p)} steps in and taps it out ${way}`) : s.contact.z > FROM_THE_FLOOR ? (you ? `You jump and tap it out ${way}` : `${who(n, p)} jumps and taps it out ${way}`) : you ? `You reach up and tap it out ${way}` : `${who(n, p)} reaches up and taps it out ${way}` };
       // That one is called a ball through the gate already.
       if (finish === 'byGate' && c.kind === Kind.Outside && s.shot === 'ground') return { shout: 'In and out!', line: `${whose(n, p)} ball goes in through one gate and out through the other` };
       return { shout: finish === 'byGate' ? 'Out the gate!' : 'Over the side!', line: `${whose(n, p)} ${shot} bounces and leaves ${way}` };

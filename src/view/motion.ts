@@ -258,23 +258,45 @@ const FUN: Record<Exclude<SwingKind, 'kick' | 'rulo' | Between>, Swinging> = {
 /** Between their own legs they do something else altogether: see `tweener.ts`. */
 export const SWINGS: Record<SwingKind, Swinging> = { ...FUN, kick: FUN.overhead, rulo: FUN.vibora, tweener: FUN.dig, front: FUN.dig, under: FUN.dig };
 
-/** A block of a ball above the head: there is no time to get under it for an overhead, so arm and racket go straight up to it. `at` is where the ball is then, as in `OFFSET`. */
-export const UP: Partial<Record<SwingKind, Swinging & { at: P2 }>> = {
+/**
+ * A block of a ball above the head: there is no time to get under it for an overhead, so arm and racket go straight up to it. `at` is where the ball is then, as in `OFFSET`,
+ * between `from` metres high (nothing of this) and `full` (all of it), and `lifts` is how much higher the shoulder gets, in metres.
+ *
+ * The same for a tap out (Jesse, 2 January: "when the ball was low enough for a tap out without jumping, I want players to do it without jumping"). With the ball half a metre
+ * in front of them, as in `OFFSET`, the racket only got to 2.1 metres from the floor, so nearly everybody jumped for nearly every one. Standing almost under it, with the arm
+ * stretched and the shoulder up, somebody of 1.8 metres has it at 2.5 metres on their toes: as high as in a smash. Only what is higher than that takes a jump, and a lower one.
+ */
+export const UP: Partial<Record<SwingKind, Swinging & { at: P2; from: number; full: number; lifts: number }>> = {
   block: {
-    at: { x: -0.24, z: 0.24 },
+    at: { x: -0.24, z: 0.24 }, from: 1.5, full: 2.2, lifts: 0.06,
     prep: [{ u: -0.16, r: [-0.34, 1.62, 0.32], d: [-0.2, 0.95, 0.12], l: [0.24, 1.22, 0.4], twist: -0.15, pitch: 0.06, low: 0.1 }],
     hit: { d: [-0.05, 0.98, 0.2], l: [0.3, 1.14, 0.32], twist: -0.12, pitch: 0.03, low: 0, tilt: 0.26 },
     after: [{ u: 0.16, r: [-0.32, 1.62, 0.26], d: [-0.16, 0.96, 0.0], l: [0.34, 1.14, 0.3], twist: -0.16, pitch: 0.06, low: 0.1 }],
   },
   bhblock: {
-    at: { x: -0.06, z: 0.27 },
+    at: { x: -0.06, z: 0.27 }, from: 1.5, full: 2.2, lifts: 0.06,
     prep: [{ u: -0.16, r: [0.02, 1.58, 0.4], d: [0.2, 0.95, 0.12], l: [0.4, 1.2, 0.3], twist: 0.3, pitch: 0.06, low: 0.1 }],
     hit: { d: [0.05, 0.98, 0.2], l: [0.42, 1.08, 0.05], twist: 0.3, pitch: 0.03, low: 0, tilt: 0.24 },
     after: [{ u: 0.16, r: [0.0, 1.58, 0.34], d: [0.16, 0.96, 0.0], l: [0.44, 1.12, 0.08], twist: 0.3, pitch: 0.06, low: 0.1 }],
   },
+  tapout: {
+    at: { x: -0.08, z: 0.26 }, from: 1.9, full: 2.25, lifts: 0.1,
+    prep: [FUN.tapout.prep[0]!, { ...FUN.tapout.prep[1]!, r: [0.2, 1.86, 0.06] }],
+    hit: { ...FUN.tapout.hit, d: [0.08, 0.95, 0.3], pitch: 0.02, tilt: 0.34 },
+    after: [{ ...FUN.tapout.after[0]!, r: [-0.16, 1.74, 0.54] }, FUN.tapout.after[1]!],
+  },
+  fhtap: {
+    at: { x: -0.25, z: 0.26 }, from: 1.9, full: 2.25, lifts: 0.1,
+    prep: [FUN.fhtap.prep[0]!, { ...FUN.fhtap.prep[1]!, r: [-0.34, 1.86, -0.04] }],
+    hit: { ...FUN.fhtap.hit, d: [-0.08, 0.95, 0.3], pitch: 0.02, tilt: 0.34 },
+    after: [{ ...FUN.fhtap.after[0]!, r: [0.0, 1.74, 0.54] }, FUN.fhtap.after[1]!],
+  },
 };
-/** From 0 to 1: how much of that a block of a ball at this height is. */
-export const upTo = (kind: SwingKind, y: number): number => (UP[kind] ? smooth((y - 1.5) / 0.7) : 0);
+/** From 0 to 1: how much of that a stroke at a ball at this height is. */
+export const upTo = (kind: SwingKind, y: number): number => {
+  const up = UP[kind];
+  return up ? smooth((y - up.from) / (up.full - up.from)) : 0;
+};
 
 /** A block of a ball at the knees: the racket is already down there, with the hand above it. From the chest it would have to go down and up again in no time. */
 export const DOWN: Partial<Record<SwingKind, Swinging>> = {
@@ -475,6 +497,14 @@ export function meets(kind: SwingKind, y: number, skill: number, take?: number, 
   return { x: mix(fun.x, mix(low.x, high.x, k), skill), z: mix(fun.z, mix(low.z, high.z, k), skill) };
 }
 
+/** Metres that somebody who taps out a ball right above the net stays away from it: they can't stand under that one. */
+const NET_ROOM = 0.62;
+/** Where this swing meets its ball: see `meets`. */
+export function meetsAt(s: Pick<Swing, 'kind' | 'at' | 'both'>, skill: number, take?: number): P2 {
+  const at = meets(s.kind, s.at.y, skill, take, s.both);
+  return s.kind === 'tapout' || s.kind === 'fhtap' ? { x: at.x, z: Math.max(at.z, Math.min(OFFSET[s.kind].z, NET_ROOM - Math.abs(s.at.z))) } : at;
+}
+
 /** The same place, seen by somebody who stands so many metres further away from it. */
 export function further({ x, z }: P2, far = 0): P2 {
   const k = 1 + far / Math.max(0.2, Math.hypot(x, z));
@@ -485,7 +515,7 @@ export function further({ x, z }: P2, far = 0): P2 {
 export function stanceFor(seat: number, left: boolean, s: Swing, skill: number): P2 {
   if (s.dive) return divesFrom(s.dive, s.at);
   if (s.lunge) return lungesFrom(s.lunge, s.at);
-  const o = s.kind === 'tap' ? tapAt((left ? -1 : 1) * (s.yaw ?? 0)) : further(meets(s.kind, s.at.y, skill, s.take, s.both), s.far);
+  const o = s.kind === 'tap' ? tapAt((left ? -1 : 1) * (s.yaw ?? 0)) : further(meetsAt(s, skill, s.take), s.far);
   const x = o.x * (left ? -1 : 1);
   if (s.yaw) {
     const [sin, cos] = [Math.sin(baseYaw(seat) + s.yaw), Math.cos(baseYaw(seat) + s.yaw)];
