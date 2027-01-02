@@ -50,8 +50,8 @@ describe('a take', () => {
           expect(foot.up, `${take.n} at ${u}`).toBe(0);
         });
       }
-      // Real steps: nobody hangs in the air, and nobody runs without them.
-      for (const steps of take.up) for (const [from, to] of steps) expect(to! - from!, `${take.n}`).toBeLessThan(0.56);
+      // Real steps: nobody hangs in the air, and nobody runs without them. The leg thrown up behind a smash stays up longest.
+      for (const steps of take.up) for (const [from, to] of steps) expect(to! - from!, `${take.n}`).toBeLessThan(take.kind === 'kick' ? 0.62 : 0.56);
     }
   });
 

@@ -298,7 +298,8 @@ export function moveFeet(p: Puppet, g: Ground): [Foot, Foot] {
     f.rests += dt;
     f.flown += dt;
   });
-  p.dancing = !!g.dance && (g.led || Math.hypot(g.drift.x, g.drift.z) < DRIFTS[p.dancing ? 1 : 0]);
+  const flung = g.dance?.some((d) => d.up > FLUNG.up * g.s) ?? false;
+  p.dancing = !!g.dance && (g.led || Math.hypot(g.drift.x, g.drift.z) < (flung ? FLUNG.drifts : DRIFTS[p.dancing ? 1 : 0]));
   let run = false;
   if (p.dancing) dances(feet, g.dance!, now);
   else if (g.air) {
@@ -432,6 +433,8 @@ function runs(p: Puppet, v: number, now: Now): void {
 
 /** Up to how many metres per second away from the take somebody begins to make its steps, and goes on with them. Beyond that the steps are their own. */
 const DRIFTS = [0.9, 1.4] as const;
+/** With a leg that is thrown up so high in the recording, in metres, they may go that much faster or slower: what it does is a part of the stroke. It goes up at so many metres per second at the most. */
+const FLUNG = { up: 0.3, drifts: 3, goes: 9 } as const;
 /** How far the toes of a foot in the air point away from where the hips go, at most, in radians. */
 const STRAIGHT = 0.35;
 /** Metres that a foot may stand from where it is in the take, before it makes a step of its own: less for somebody who plays well and has waited there for a while. */
@@ -459,10 +462,12 @@ function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now
   feet.forEach((f, i) => {
     const to = dance[i]!;
     // For the last bit of a step nobody lifts a foot again. And from one recording to the next a foot could hang in the air for ever.
-    const flies = to.k >= 0 && (f.k >= 0 ? !g.led || f.flown < HANGS || to.left < HASTE : to.left > ENDS);
+    /** A leg that is thrown up is a part of the stroke, so it goes now, also right after another step. */
+    const high = to.k >= 0 && to.up > FLUNG.up * g.s;
+    const flies = to.k >= 0 && (high || (f.k >= 0 ? !g.led || f.flown < HANGS || to.left < HASTE : to.left > ENDS));
     if (f.k < 0) {
       const aside = Math.hypot(f.x - to.x, f.z - to.z);
-      if (!short(i) && (f.rests < STAYS || (!flies && (aside < mix(g.led ? ASIDE : STROKES, NEAT, minds * smooth((f.rests - RESTS) / RESTS)) * g.s || feet[1 - i]!.k >= 0)))) {
+      if (!short(i) && !high && (f.rests < STAYS || (!flies && (aside < mix(g.led ? ASIDE : STROKES, NEAT, minds * smooth((f.rests - RESTS) / RESTS)) * g.s || feet[1 - i]!.k >= 0)))) {
         // It stands.
         f.lifts = to.k < 0 ? (to.lifts ?? Infinity) : Infinity;
         f.vx = f.vz = 0;
@@ -476,7 +481,7 @@ function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now
     const way = g.places[i]!.yaw;
     turn(f, flies ? way + clamp(wrap(to.yaw - way), -STRAIGHT, STRAIGHT) : to.yaw, 18);
     f.lift += (to.lift - f.lift) * (1 - Math.exp(-20 * dt));
-    f.up = Math.max(to.up, flies ? 0 : 0.05 * g.s * Math.sin(Math.PI * f.k));
+    f.up = Math.min(Math.max(to.up, flies ? 0 : 0.05 * g.s * Math.sin(Math.PI * f.k)), high ? f.up + FLUNG.goes * dt : Infinity);
     // A foot that has to go a little before it does in the recording makes that step, and no small one of its own first.
     const early = !flies && to.k < 0 && g.led ? to.next : undefined;
     const down = early?.down ?? to.down;

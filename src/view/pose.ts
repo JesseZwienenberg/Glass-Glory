@@ -289,6 +289,8 @@ const STEPS_UP = 0.05;
 const HEEL = 0.3;
 /** And how far it stays under the hip, as a part of the same. */
 const UNDER = 0.22;
+/** A leg that is swung out goes higher than that, up to `over` the hip, from so far out of it until so far, all as a part of how long the leg is. */
+const SWUNG = { from: 0.55, to: 0.85, over: 0.3 } as const;
 /** How much closer a heel has to bring a leg that is too short to the floor to come up for it, in metres for every radian. */
 const HELPS = 0.05;
 /** How much higher the hips stay at the most for feet that are closer together than in the recording, in metres, and how quickly that changes. */
@@ -1959,7 +1961,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const [folded, aside] = [HEEL * (D.thigh + D.shin), Math.hypot(j.ankle.x - hip.x, j.ankle.z - hip.z)];
       if (aside < folded) j.ankle.y = Math.min(j.ankle.y, hip.y - Math.sqrt(folded * folded - aside * aside));
       // And no heel comes up as high as the hip behind somebody who sinks down out of a sprint: that knee would not know whether to go over or under it.
-      j.ankle.y = Math.min(j.ankle.y, hip.y - UNDER * (1 - (side > 0 ? (tumbles?.kneels ?? 0) : 0)) * (D.thigh + D.shin));
+      const flung = smooth((aside / (D.thigh + D.shin) - SWUNG.from) / (SWUNG.to - SWUNG.from));
+      j.ankle.y = Math.min(j.ankle.y, hip.y - (UNDER * (1 - (side > 0 ? (tumbles?.kneels ?? 0) : 0)) * (1 - flung) - SWUNG.over * flung) * (D.thigh + D.shin));
       // A knee goes the way of the toes, but not further from the way of the hips than it can.
       const knee = facing + clamp(wrap(way - facing), -0.9, 0.9) * 0.6;
       /** That leg of somebody who rolls: it can go any way, also over their head. */
