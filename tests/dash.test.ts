@@ -8,7 +8,7 @@ import { Match } from '../src/sim/match.ts';
 import { decide } from '../src/sim/policy.ts';
 import { newChoice } from '../src/sim/rally.ts';
 import { closes, walkAfter, type Step } from '../src/view/between.ts';
-import { dash, type Going } from '../src/view/dash.ts';
+import { dash, throughs, type Flip, type Going } from '../src/view/dash.ts';
 import { B } from '../src/view/figure.ts';
 import { clear } from '../src/view/gate.ts';
 import type { P2 } from '../src/view/space.ts';
@@ -66,6 +66,18 @@ describe('a run in one piece', () => {
       return Math.max(...Array.from({ length: Math.ceil(takes * 30) }, (_, i) => apart(run.at(i / 30), run.at((i + 1) / 30)) * 30));
     };
     expect(top(4)).toBeLessThan(top(2.4) - 1);
+  });
+
+  test('goes through the gate once for whoever slides along the wire', () => {
+    const flip = (crosses: number, now: boolean): Flip => ({ k: 3, since: crosses, crosses, now });
+    const [out, back] = [flip(10.3, true), flip(13, false)];
+    expect(throughs([out, back])).toEqual([out, back]);
+    // Turned around in the gate.
+    expect(throughs([out, flip(10.6, false)])).toEqual([]);
+    // In, out for a moment, and in again: once, and the run begins before the first time. They went out again for it, and came back at 12 m/s.
+    expect(throughs([out, flip(12.6, false), flip(12.8, true), back])).toEqual([out, { ...back, since: 12.6 }]);
+    // Somebody who only looked in was outside all the time.
+    expect(throughs([out, flip(11.2, false), flip(11.4, true), back])).toEqual([out, back]);
   });
 });
 
@@ -163,4 +175,44 @@ test('nobody stops in the gate, not after a smash, not on the way back in and no
   // Nobody stands beside a ball that they let drop. It was 8 of these 48, and 1 of 131 in other points.
   expect(beside.length).toBeGreaterThan(15);
   expect(beside.filter((d) => d < 1.2).length).toBeLessThan(beside.length * 0.08);
+});
+
+test('whoever runs out to a ball turns to it at the end, and does not run there backwards', () => {
+  const troupe = new Troupe();
+  const dt = 1 / 60;
+  /** How many metres somebody runs backwards right before each of these strokes. */
+  const behind: number[] = [];
+  const at = (seat: number, bone: number): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(troupe.actors[seat]!.figure.bones[bone]!.matrixWorld);
+  for (let seed = 101; behind.length < 24; seed++) {
+    const m = new Match(setupFor(seed, 0));
+    while (!m.over && behind.length < 24) {
+      const r = m.rally;
+      r.history = [];
+      m.startPoint();
+      const film = newFilm(r, m.turned);
+      while (r.winner === -1) shoot(film, r, decide(r, newChoice()));
+      m.finishPoint();
+      film.next = comingUp(m, film, m.score);
+      film.strokes.forEach((s, k) => {
+        const smash = film.strokes[k - 1];
+        if (!smash?.path.smashed || !smash.path.out || Math.abs(s.contact.x) < HALF_WIDTH) return;
+        troupe.cast(['a', 'b', 'c', 'd'].map((id, i) => dress(id, bodyOf(id), i < 2)), [false, true, false, true], () => ({ group: new THREE.Group(), leave: () => {} }));
+        let [far, was] = [0, null as THREE.Vector3 | null];
+        for (let t = s.at - 1.8; t < s.at; t += dt) {
+          const [, x, y, z] = ballAt(film, t);
+          troupe.update(film, t, dt, { x, y: z, z: -y });
+          const now = at(s.hitter, B.pelvis);
+          const [l, q] = [at(s.hitter, B.toeL).sub(at(s.hitter, B.footL)), at(s.hitter, B.toeR).sub(at(s.hitter, B.footR))];
+          const [fx, fz] = [l.x + q.x, l.z + q.z];
+          const step = was ? now.clone().sub(was).setY(0) : null;
+          // More than 120 degrees away from where their feet point.
+          if (step && t > s.at - 1.2 && step.x * fx + step.z * fz < -0.5 * step.length() * Math.hypot(fx, fz)) far += step.length();
+          was = now;
+        }
+        behind.push(far);
+      });
+    }
+  }
+  // It was 23 of 60, up to 2.5 metres at 4 to 5 metres per second, and 7 of these. Now it is 3 of 60.
+  expect(behind.filter((far) => far > 1).length).toBeLessThan(5);
 });
