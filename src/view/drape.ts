@@ -48,8 +48,8 @@ const FORE = { thick: 0.045, thin: 0.035, hand: 0.07 } as const;
 /** How much wider a trunk is than deep, and how much further out a shirt stands for every metre that it falls: hips get wider. */
 const TRUNK = 1.4;
 const WIDER = 0.3;
-/** A ponytail: how fast it falls into the shape that it was made in, how much the air holds it, how soon it hangs still on a head that is still, how thick it is, and how far it bends in the middle, in radians. */
-const TAIL = { stiff: 7, air: 0.12, calms: 4.5, thick: 0.035, folds: 1.1 };
+/** A ponytail: how fast it falls into the shape that it was made in, how much the air holds it, how soon it hangs still on a head that is still, how thick it is, how far it bends in the middle, in radians, and how quickly it loses its speed on a back. */
+const TAIL = { stiff: 7, air: 0.12, calms: 4.5, thick: 0.035, folds: 1.1, rubs: 20 };
 const FALLS = 9.8;
 /** Seconds at a time, and metres in one picture that nobody goes: then the camera has cut to another moment. */
 const STEP = 1 / 120;
@@ -495,10 +495,13 @@ export class Drape {
         push.subVectors(r.p, head).sub(late);
         const far = push.length();
         if (far < most) r.p.addScaledVector(push, (most - far) / Math.max(1e-4, far));
+        let lies = 0;
         for (let again = 0; again < 3; again++) {
           const inside = push.subVectors(r.p, flat).sub(late).dot(out);
           // The shoulders are round: over them it lies free, and further down it is behind the back all the way.
-          if (inside > 0) r.p.addScaledVector(out, -inside * clamp((flat.y + late.y + 0.1 - r.p.y) / 0.12, 0, 1));
+          const below = clamp((flat.y + late.y + 0.1 - r.p.y) / 0.12, 0, 1);
+          if (inside > 0) r.p.addScaledVector(out, -inside * below);
+          if (inside > 0) lies = Math.max(lies, below);
           tight();
           // Hair bends, but it doesn't fold.
           const near = i ? push.subVectors(r.p, goes).length() : least;
@@ -508,6 +511,8 @@ export class Drape {
         // The head and the back stop it. They never throw it away, or it would go round and round.
         r.v.subVectors(r.p, was).divideScalar(Math.max(h, 1e-4));
         r.v.multiplyScalar(Math.min(1, fast / Math.max(1e-4, r.v.length())));
+        // And on a back it loses its speed, against that back.
+        r.v.lerp(moves, lies * (1 - Math.exp(-TAIL.rubs * h)));
         above = r.p;
       }
     }
