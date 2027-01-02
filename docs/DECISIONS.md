@@ -1472,6 +1472,14 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **All 12 strokes after the serve are in normal matches**: none of them was hit from outside the court.
 - **Two rackets point the other way in depth than they were read at first** (3104 and 3106): a picture doesn't say whether a racket comes towards the camera or goes away from it, and the first reading bent the wrist 176 degrees. Of the two ways that fit the picture, the one that a wrist can do is taken.
 - **The ball between the feet (3102) is only for balls under 50 cm, the lob along the side glass (3104) for balls under 80 cm** (`FITS`): both were filmed bent double.
+## Strokes of the point at 6:40 (2 January 2027)
+- **Eleven of the 13 strokes are in normal matches**: the first one is hit as the film begins, so nobody can see how it started, and the ball taken high above the net is a jump, which the game has of its own.
+- **The forehand in front of the back glass (3141) is an `fh`**, though the ball had not bounced: it is hit at the back of the court out of a squat, and a `vol` would bring it up at the net.
+- **The depth of the arms is no longer read by hand**: a program looks for the arm that fits the picture, moves smoothly, asks nothing of an elbow or a wrist that they can't do, and is closest to the strokes that are in the game already. It comes out closer to the video than what was set by hand.
+- **A knee turns around its leg at 6 m/s at most** (`KNEE_GOES` in `pose.ts`): a folded leg whose foot goes past right under the hip has its knee on the other side in one picture, and that is a kick nobody makes.
+- **The limit that keeps a heel out of the hip is a spring that looks 0.06 s ahead** (`DIPS`): as a hard limit it pushed the foot of a thrown leg down and let it up again, twice in a quarter of a second.
+- **A foot that goes past the other one only keeps to the way it went if it was really going that way** (`past()` in `feet.ts`): when the hips turned during a step, the foot of a long lunge went the long way round and shot forward just before the hit.
+
 ## Strokes of the point at 6:06, and more different overheads (2 January 2027)
 - **Seven of the nine strokes are in normal matches**: the serve stays the game's own, and the jump that misses the ball is no stroke.
 - **The ball against the own side glass (3128) goes in as a `boast`**, turned around: the racket goes away from the net there, which a lob never does.
