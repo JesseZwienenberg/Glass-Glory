@@ -18,7 +18,7 @@ import { decide, estimateIn } from '../src/sim/policy.ts';
 import { previewShot } from '../src/sim/preview.ts';
 import { Rally, newChoice, type Choice } from '../src/sim/rally.ts';
 import { Rng } from '../src/sim/rng.ts';
-import { flightTime, gateAim, intoNet, legalShots, newStroke, spreadFactor, spreadOf, strokeOf } from '../src/sim/shots.ts';
+import { SLAM_TO, flightTime, gateAim, intoNet, legalShots, newStroke, spreadFactor, spreadOf, strokeOf } from '../src/sim/shots.ts';
 import type { Shot, SimPlayer } from '../src/sim/types.ts';
 import { closes, type Step } from '../src/view/between.ts';
 import { pastPost } from '../src/view/dash.ts';
@@ -226,6 +226,40 @@ describe('a ball outside that still hangs above their head', () => {
     const mean = chances.reduce((a, b) => a + b, 0) / chances.length;
     expect(mean).toBeGreaterThan(0.7);
     expect(mean).toBeLessThan(0.99);
+  });
+
+  test('stands ready to go down right behind the net, and not further on, to whoever waits there', () => {
+    let seen = 0;
+    for (const r of hung) {
+      const c = r.contacts[Kind.Outside]!;
+      if (!legalShots(c, false).some((s) => s.name === 'ground')) continue;
+      const [tx, ty] = plainTarget(r, Kind.Outside, 'ground');
+      const nearest = clampTarget(r, 'ground', tx, 0, Kind.Outside);
+      expect(Math.abs(ty)).toBeLessThanOrEqual(Math.max(SLAM_TO[0][1], Math.abs(nearest[1])) + 1e-9);
+      expect(ty * facing(teamOf(r.hitter))).toBeGreaterThan(0);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(2);
+  });
+
+  test('is never tapped by a computer player, and in points from before it is', () => {
+    const softest = (rules: Rules): number => {
+      let least = 9;
+      for (const from of hung) {
+        const r = new Rally(from.ctx).copyFrom(from);
+        const now = r.ctx.rules;
+        playBy(r.ctx, rules);
+        for (const spec of legalShots(r.contacts[Kind.Outside]!, false)) {
+          if (spec.name !== 'ground') continue;
+          const ch = decide(r, newChoice(), { shots: [spec] });
+          if (ch.contact === Kind.Outside && ch.shot === 'ground') least = Math.min(least, ch.power!);
+        }
+        playBy(r.ctx, now);
+      }
+      return least;
+    };
+    expect(softest(NOW)).toBeGreaterThanOrEqual(0);
+    expect(softest(Rules.Televised)).toBeLessThan(0);
   });
 
   test('was only for the hip in points from before', () => {

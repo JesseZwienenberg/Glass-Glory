@@ -1705,12 +1705,13 @@ export function slamAim(c: Pick<Contact, 'x' | 'y' | 'z'>, x: number, y: number)
   const nearest = Math.max(SLAM_DOWN.net, past + (SLAM_DOWN.side - past) / on);
   return [side * (HALF_WIDTH - inside), dir * Math.min(furthest, Math.max(nearest, y * dir))];
 }
-/** Close to the fence, and further into the court. */
+/** Where it goes, in metres from the fence and from the net: between that and whoever waits there, and further into the court. */
+export const SLAM_TO = [[1.6, 0.3], [2.4, 0.4]] as const;
 function slamTargets(c: Contact): ShotSpec['targets'] {
   const dir = theirs(c);
   const side = Math.sign(c.x);
-  return [[1.6, 0.3], [2.4, 0.4]].map(([inside, y]) => {
-    const [tx, ty] = slamAim(c, side * (HALF_WIDTH - inside!), y! * dir);
+  return SLAM_TO.map(([inside, y]) => {
+    const [tx, ty] = slamAim(c, side * (HALF_WIDTH - inside), y * dir);
     return [tx * dir, ty * dir] as const;
   });
 }
