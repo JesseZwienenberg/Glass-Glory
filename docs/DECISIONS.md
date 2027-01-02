@@ -1014,6 +1014,7 @@ One line each: what was chosen, and why.
 - **The bench asks its question across the court on such a phone**: nobody plays between the sets, and all four answers have to be in sight within ten seconds.
 - **With a lesson above them the shots only show their names there**: there is no height for both, and what a shot is for comes as soon as it is tapped.
 - **With a keyboard on such a phone the search shows only the field, the faces where they fit, and "Choose"**: half of the height is left, the button says the name already, and the player stands beside it.
+- **"Turn the game" is a button, and does not happen by itself** (Jesse, 2 January: "I rotate my phone to landscape, but the game doesn't turn"): whoever plays lying down with the rotation locked holds the phone on its side too, and a page may only go full screen after a tap anyway.
 - **Turning the phone never counts as a swipe**: fingers that were on the screen are forgotten, and a target that was being dragged goes back, because a finger that holds the phone moves along.
 
 ## The short replays from beside the court (1 January)
