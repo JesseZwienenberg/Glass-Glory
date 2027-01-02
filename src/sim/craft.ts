@@ -227,6 +227,8 @@ export const Rules = {
   Astride: 98,
   /** And a block that they could already make comes back as often as it did: only the ones of `LAST_BLOCK` need the time of `KEPT.calmly` in `weak.ts`. */
   Sturdy: 99,
+  /** The first pane of the side glass is glass to the top, as on the courts of today: see `sideGlassHeight` in `court.ts`. */
+  Clear: 101,
   /** And out of the court nobody runs faster than people can: see `OUT_THERE.most` in `movement.ts`. */
   Human: 102,
 } as const;

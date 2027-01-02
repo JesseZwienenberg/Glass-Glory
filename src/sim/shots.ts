@@ -1432,10 +1432,10 @@ function solveSide(ph: Physics, s: Stroke, c: Contact, time: number, tx: number,
     l.vz += ((0.033 - e.z) / time) * 1.02;
   }
 }
-/** The longest flight off the own side glass that meets it below the wire. */
+/** The longest flight off the own side glass that meets it below the wire of an older court. Nobody plays it higher than that now that the glass goes on: it only saves the ones that went wrong. */
 function underWire(c: Contact, tx: number, ty: number): number {
   const share = shareToSide(c, tx);
-  const glass = sideGlassHeight(Math.abs(c.y) - share * (Math.abs(c.y) + Math.abs(ty))) - WIRE_ROOM;
+  const glass = sideGlassHeight(Math.abs(c.y) - share * (Math.abs(c.y) + Math.abs(ty)), false) - WIRE_ROOM;
   return Math.sqrt((2 * Math.max(0.1, glass - c.z * (1 - share))) / (G * share * (1 - share)));
 }
 const WIRE_ROOM = 0.35;

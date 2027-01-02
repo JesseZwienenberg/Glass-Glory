@@ -58,7 +58,7 @@ Show honest information while I choose: my chance to keep the ball in, the sprea
 
 ### Padel must feel like padel
 
-- Court 20 x 10 m, service lines 6.95 m from the net, net 0.88 m in the centre and 0.92 m at the posts, 3 m back glass with 1 m of mesh on top, stepped side glass, then mesh.
+- Court 20 x 10 m, service lines 6.95 m from the net, net 0.88 m in the centre and 0.92 m at the posts, 3 m back glass with 1 m of mesh on top, side glass of 3 m high in the last 4 m (since 1 January, as on the courts of today), then mesh.
 - The ball must bounce before it touches the opponents' glass. I may play off my own glass. Mesh bounces are irregular. A smash can leave over the side ("por tres") or the back ("por cuatro"), or come back to our own side.
 - Net position is worth a lot. Points are about winning the net, keeping it, and using the lob to take it away. Rushing a ball that should be left for the glass is a classic mistake at low levels.
 - Shots to include, with distinct flight, spin, bounce and purpose: serve, return, groundstroke, chiquita, lob, bajada, boast off my own glass, volley, block, bandeja, víbora, flat smash, kick smash (por tres) and drop shot.
