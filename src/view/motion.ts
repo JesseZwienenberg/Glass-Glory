@@ -647,6 +647,8 @@ export class Puppet {
   private readonly heads = { yaw: 0, pitch: 0 };
   /** Where the elbows stick out, the free arm first, which way the face of the racket looks, on which side of the handle both wrists are, and on which side of its shoulder the hand with the racket is: none of that spins around in one picture. */
   readonly holds: (N3 | null)[] = [null, null, null, null, null, null, null];
+  /** How far the elbow of the racket arm and of the other one is turned to stay out of the belly, in radians, and how far that hand gave way for it: each with how fast that changes. */
+  readonly out: [is: number, speed: number][][] = [0, 1].map(() => [[0, 0], [0, 0], [0, 0], [0, 0]]);
   /** On which side of the racket the free hand is, 1 for behind its face and -1 for in front of it, and 0 when that is not known yet. */
   behind = 0;
   /** Where that hand is and how it is turned, seen from the racket, and how fast both change. */
@@ -816,6 +818,7 @@ export class Puppet {
     this.goes = [];
     Object.assign(this.short, { x: 0, y: 0, z: 0 });
     this.holds.fill(null);
+    for (const o of this.out.flat()) o.fill(0);
     this.behind = 0;
     this.cradle = null;
     this.palm = null;
