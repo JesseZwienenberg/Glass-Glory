@@ -237,9 +237,11 @@ export const Rules = {
   Televised: 104,
   /** Whoever comes fast at a ball that they dive for rolls on over a shoulder now and then, and gets up on the other side of it: see `ROLLS` in `contact.ts`. */
   Rolls: 105,
+  /** And nobody hits that smash from outside (`Slams`) softer than an ordinary one: see `gentlest` in `policy.ts`. */
+  Meant: 106,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Rolls;
+export const NOW: Rules = Rules.Meant;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

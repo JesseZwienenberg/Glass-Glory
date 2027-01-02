@@ -980,6 +980,8 @@ One line each: what was chosen, and why.
 - **The ball that stands ready there stays the lob** (Jesse, 28 December: that is always the safer option), although the smash wins more: a smash from there is a risk to take myself.
 - **With a spread of its own it goes wrong 7 times in 100**: without that it was 3, and it won 61 points in 100, more than anybody makes of such a ball.
 - **The computer players keep the weights they had**: it is one stroke in a thousand, and what they know of a smash tells them enough: they take it two times out of three.
+- **It is never softer than an ordinary swing, and no harder than that either by itself** (`Rules.Meant`): at 50 km/h it won less than a lob for professionals. At 60 it wins 2 to 3 points in 100 more on the same balls, which is enough: Jesse asked for care with making it too strong.
+- **My own one stands ready right behind the net**: aimed like the ball at the hip it went straight to the opponent who waits there, and a shot that stands ready should be a sensible one. The lob is still the one that stands ready first.
 
 ## Landscape on a computer (1 January)
 

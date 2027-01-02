@@ -905,6 +905,8 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
   };
   /** What somebody of this kind wants from it besides that, see `wants`. */
   let extra = 0;
+  /** The softest that comes to mind. Nobody runs out of the court and jumps for a ball to tap it: at 50 km/h they were back in time. */
+  const gentlest = (c: Contact): number => (c.slam && ctx.rules >= Rules.Meant ? 0 : -1);
   const seen = (c: Contact, k: ContactKind, power: number, tx: number, ty: number): number => {
     const raw = judge(ctx, team, c, stroke, k, tx, ty);
     const open = openness(r) + crossing(r, c, stroke, tx) + lofts(r, c, stroke);
@@ -937,6 +939,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
         // Whoever knows only one way to hit has one kind of volley.
         if (only !== undefined && n > 0) break;
         if (idea === HARD_FLAT && flatFor(r, c) < 0.5) continue;
+        if (only === undefined && idea.power! < gentlest(c)) continue;
         strokeAt(seat.skills, only !== undefined ? { ...idea, power: only } : manner ? { ...idea, spin: spinOf(manner, idea.shot, idea.spin!) } : idea, c, stroke);
         const strain = strainOf(r, seat, 0);
         const taste = seat.taste[idea.as.id]! + shotNoise[idea.as.id]! + moment;
@@ -1047,7 +1050,7 @@ export function decide(r: Rally, out: Choice, habit: Habit | null = null): Choic
     for (const step of caught(c) ? [] : [-0.5, 0.5, 1]) {
       const p = from! + step;
       // Full power only comes to mind when a hard swing already looked good.
-      if (p < -1 || (step === 1 && power <= from!)) continue;
+      if (p < gentlest(c) || (step === 1 && power <= from!)) continue;
       const v = weigh(p, spin);
       if (v <= own) continue;
       own = v;
