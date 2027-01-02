@@ -1365,3 +1365,13 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **A last-ditch block comes back 2 times in 3 and wins 15 points in 100**: it is an effort and no way out, and a good smash has to stay worth hitting.
 - **In the picture they only run when they could just make it at a sprint**: the run is a hope then, and otherwise it is what Jesse saw and didn't believe.
 - **Only the new blocks fail that often** (`Rules.Sturdy`, found by the test of `Rules.Blocks`): the ones that players could already make were right as they were, and Jesse asked for more of them, not for worse ones.
+
+## The leg after a smash, and going down after a low save (1 January)
+
+- **Both are measured from rallies on television** (Jesse, 1 January, about the video of 45 minutes: everything in it must be possible in the game, and "use this in the regular gameplay"): four smashes and three saves, only the times, heights and angles, no pictures of it.
+- **Picture only**: after a last long step the engine already keeps somebody in place longer than they need to get up, so nothing about who wins a point changes.
+- **Only good players, and not every time**: a leg out after about two full smashes in three, mostly lower than the hips, and a fall after about half of the longest steps to the lowest balls, two to five in a match, because on television it is special too.
+- **Two ways to go down instead of one**: with the ball beside them there is room to sit down, and with the ball ahead of them they would have to turn first, so they lean on a knee and a hand.
+- **Whoever fell jumps for nothing in the first 2.2 seconds** (1.84 after a dive): an arm that shoots up while the legs still stretch looked like a jerk.
+- **Nobody falls after a ball that dies on their own side**: the engine has them run on at once then.
+- **A ponytail loses its speed on a back** (`TAIL.rubs` in `drape.ts`): somebody who bends down deep has a back that is nearly level, and it bounced off that within one picture. Once in 71,536 moments of five matches, now never, and it swings as much as before.
