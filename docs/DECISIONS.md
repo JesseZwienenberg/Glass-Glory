@@ -1433,6 +1433,9 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Which take is picked now also depends on how far the body is from the ball** (`ASIDE` in `take.ts`): after the test of the strokes of 3:37 the elbow of the forehand volley that is used most jumped in 1 of 8. It was not the recording: the body could not get to where that volley was hit, so the arm was folded double. Of 463 strokes of every kind 24 had an elbow that jumped over 20 cm, now 17, and over 35 cm 4, now 1.
 - **The free hand lets go of the racket earlier before a high backhand volley** (`LETS` in `punch.ts`): up there it went past the head in a twentieth of a second.
 - **The free hand of 4005 and 4017 leaves the racket alone during the smash**: it was read as going to the racket at the hit, and since overheads are chosen by how far the arm has to turn these two come up more often.
+- **A soft ball gets a soft swing** (`SOFT` in `take.ts`): professionals hit the low backhand volleys of this point at 45 to 57 km/h, and the game also uses them for a ball of 30. A take that is faster than the ball asks for counts more than a slower one, because an arm can be made to go faster and not to take anything off. 7012, 7016 and 7022 swing at half the speed of the video.
+- **The free hand points at a high ball in nine more overheads** (5003, 5015, 7006, 7008, 4018, 4006, 5027, 3046, 3108): on television it hung down there, but those were lower balls than the ones they are used for now.
+- **2023 has the racket in front before the ball gets to the glass**, as everybody else: it hung behind the body there, and five in forty backhands at level 1 used it.
 - **6014 lifts the arm more slowly after the hit, and the leg that 6015 throws out is not quite stretched**: a knee that is straight can bend to either side, and it chose the wrong one for a moment.
 
 ## Rolling on over a shoulder after a dive (2 January)

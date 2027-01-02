@@ -344,6 +344,8 @@ export function paceOf(take: Take): number {
 /** Strokes for which it matters how hard the ball is hit, and the most that a take has of that. */
 const HARD: readonly SwingKind[] = ['vol', 'bhvol', 'fh', 'bh'];
 const FASTEST = 9;
+/** A take that is so many metres per second faster than the ball asks for counts as one. Slower counts less: `punch.ts` makes an arm go faster, but it can't take anything off. */
+const SOFT = 4.5;
 
 /** So many metres the picture can put a body beside where the game has it. A take that needs more meets the ball with the hand against the shoulder: how much that counts for every so many metres. */
 const ASIDE = { most: 0.9, each: 0.15 } as const;
@@ -379,7 +381,10 @@ export function takeFor(a: Asked): number | undefined {
     const chance = Math.sin((a.luck * 97 + i) * 12.9898) * 43758.5453;
     let cost = (smash ? reachesFor(take, a.y) : ((a.y - take.at[1]!) / 0.22) ** 2) + ((a.from.x - from.x) ** 2 + (a.from.z - from.z) ** 2) / 0.5 + ((a.to.x - to.x) ** 2 + (a.to.z - to.z) ** 2) / 1.2
       + ((a.net - take.net) / 4) ** 2 + (smash ? 3 : 2.2) * (chance - Math.floor(chance));
-    if (a.pace !== undefined && HARD.includes(take.kind)) cost += ((Math.min(FASTEST, a.pace) - clamp(paceOf(take), 0, FASTEST)) / 6.5) ** 2;
+    if (a.pace !== undefined && HARD.includes(take.kind)) {
+      const more = clamp(paceOf(take), 0, FASTEST) - Math.min(FASTEST, a.pace);
+      cost += (more / (more > 0 ? SOFT : 6.5)) ** 2;
+    }
     if (a.ball) {
       const up = raises(take, a.y);
       cost += (Math.max(0, Math.hypot(take.at[0]! + up.x - a.ball.x, take.at[2]! + up.z - a.ball.z) - ASIDE.most) / ASIDE.each) ** 2;
