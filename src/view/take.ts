@@ -312,6 +312,8 @@ export interface Asked {
   was?: number | undefined;
   /** How fast the racket has to go, in metres per second, when that is known. */
   pace?: number | undefined;
+  /** Where the ball is from where the game has the body at the hit, to the side and ahead. */
+  ball?: P2 | undefined;
 }
 export const EARLIER = 0.6;
 export const LATER = 0.5;
@@ -342,9 +344,14 @@ export function paceOf(take: Take): number {
 /** Strokes for which it matters how hard the ball is hit, and the most that a take has of that. */
 const HARD: readonly SwingKind[] = ['vol', 'bhvol', 'fh', 'bh'];
 const FASTEST = 9;
+/** A take that is so many metres per second faster than the ball asks for counts as one. Slower counts less: `punch.ts` makes an arm go faster, but it can't take anything off. */
+const SOFT = 4.5;
+
+/** So many metres the picture can put a body beside where the game has it. A take that needs more meets the ball with the hand against the shoulder: how much that counts for every so many metres. */
+const ASIDE = { most: 0.9, each: 0.15 } as const;
 
 /** Takes that only fit a ball between these heights, for somebody of 1.8 m: with the elbow so far back, a higher ball pulls the arm behind the shoulder, and a lower one the hand into it. Or for a lower ball somebody who is deep in their knees already would sit down, or put the racket through a shin, and for a higher one they would reach up out of a squat. */
-const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56, 1.85], 3017: [1.52, Infinity], 3057: [0, 1.5], 3072: [0.45, Infinity], 3082: [0, 0.5], 3102: [0, 0.5], 3104: [0, 0.8], 3110: [0, 0.5], 3113: [0.25, 1], 3115: [0, 0.75], 3116: [1.3, Infinity], 3117: [0.55, 1.2], 3122: [0, 0.85], 3124: [0.45, 1.05], 3127: [0, 0.8], 3128: [0.25, 0.9], 3133: [0, 0.85], 3134: [0, 0.8], 3136: [0.45, 1.05], 3138: [0, 0.75], 3141: [0.45, 1.1], 3142: [0.1, 0.7], 19004: [0.52, Infinity] };
+const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56, 1.85], 3017: [1.52, Infinity], 3057: [0, 1.5], 3072: [0.45, Infinity], 3082: [0, 0.5], 3102: [0, 0.5], 3104: [0, 0.8], 3110: [0, 0.5], 3113: [0.25, 1], 3115: [0, 0.75], 3116: [1.3, Infinity], 3117: [0.55, 1.2], 3122: [0, 0.85], 3124: [0.45, 1.05], 3127: [0, 0.8], 3128: [0.25, 0.9], 3133: [0, 0.85], 3134: [0, 0.8], 3136: [0.45, 1.05], 3138: [0, 0.75], 3141: [0.45, 1.1], 3142: [0.1, 0.7], 7007: [0, 1], 7009: [0, 1.4], 7019: [0.5, Infinity], 7025: [0, 1.85], 19004: [0.52, Infinity] };
 
 /**
  * How far an overhead is from a ball at another height: how far the arm would turn up for it, in radians, what is still missing then and has to be jumped, and how far
@@ -374,7 +381,14 @@ export function takeFor(a: Asked): number | undefined {
     const chance = Math.sin((a.luck * 97 + i) * 12.9898) * 43758.5453;
     let cost = (smash ? reachesFor(take, a.y) : ((a.y - take.at[1]!) / 0.22) ** 2) + ((a.from.x - from.x) ** 2 + (a.from.z - from.z) ** 2) / 0.5 + ((a.to.x - to.x) ** 2 + (a.to.z - to.z) ** 2) / 1.2
       + ((a.net - take.net) / 4) ** 2 + (smash ? 3 : 2.2) * (chance - Math.floor(chance));
-    if (a.pace !== undefined && HARD.includes(take.kind)) cost += ((Math.min(FASTEST, a.pace) - clamp(paceOf(take), 0, FASTEST)) / 6.5) ** 2;
+    if (a.pace !== undefined && HARD.includes(take.kind)) {
+      const more = clamp(paceOf(take), 0, FASTEST) - Math.min(FASTEST, a.pace);
+      cost += (more / (more > 0 ? SOFT : 6.5)) ** 2;
+    }
+    if (a.ball) {
+      const up = raises(take, a.y);
+      cost += (Math.max(0, Math.hypot(take.at[0]! + up.x - a.ball.x, take.at[2]! + up.z - a.ball.z) - ASIDE.most) / ASIDE.each) ** 2;
+    }
     if (was && on) {
       const root = rootOf(take, -LAST);
       cost += ((on.x - was.at[0]! - root.x + take.at[0]!) ** 2 + (on.z - was.at[2]! - root.z + take.at[2]!) ** 2) / 0.05;
