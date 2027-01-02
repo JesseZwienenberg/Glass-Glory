@@ -736,6 +736,8 @@ export class Puppet {
   bent: number[] = [0, 0];
   /** How far a foot goes aside to get past the other leg, in metres, and how fast that changes: the left one first. */
   readonly rounds = [0, 1].map(() => ({ x: 0, z: 0, vx: 0, vz: 0, up: 0, was: { x: 0, z: 0 } }));
+  /** How far each ankle is lower than in a take because it goes by under the hip, how fast that goes, and where it was from the hip in the last picture. */
+  readonly dips = [0, 1].map(() => ({ is: 0, by: 0, x: 0, z: 0, y: 0, up: 0, seen: false }));
   /** How far the arms and the trunk are out of the way of a ball that goes by. */
   readonly aways = new Aways();
   /** How far the eyes look past where the head points. */

@@ -234,7 +234,9 @@ export function past(at: P2, other: P2, i: number, { left, s }: Pick<Ground, 'le
   const ahead = dz * left.x - dx * left.z;
   const least = PASSES.beside * s - side;
   const way = -was.x * left.z + was.z * left.x;
-  const goes = Math.abs(way) > 0.01 ? Math.sign(way) : Math.sign(ahead) || 1;
+  // Only when it went in front or behind and not aside, and isn't clearly past the other way: the hips turn meanwhile, and it would go the long way around.
+  const went = Math.abs(way) > Math.max(0.01, Math.abs(was.x * left.x + was.z * left.z)) && Math.abs(ahead) < PASSES.ahead * s;
+  const goes = went ? Math.sign(way) : Math.sign(ahead) || 1;
   const further = PASSES.ahead * s * smooth(least / (PASSES.beside * s)) - ahead * goes;
   if (least <= 0 || further <= 0) return NONE;
   return least < further ? { x: left.x * own * least, z: left.z * own * least } : { x: -left.z * goes * further, z: left.x * goes * further };

@@ -375,6 +375,10 @@ function offFloor(from: THREE.Vector3, to: THREE.Vector3, upper: number, lower: 
 const KNEE_TURNS = 9;
 /** The same for the knees of somebody who sits down. */
 const SITS_TURNS = 14;
+/** And how fast the knee of any other leg goes around it, in metres a second for somebody of 1.8 m. */
+const KNEE_GOES = 6;
+/** How many seconds ahead a foot in a take sees that it goes by under the hip, where it has to be lower, and how quickly it goes there. */
+const DIPS = { sees: 0.06, quick: 40 } as const;
 /** How far the upper lids hang, and how far they turn to close the eyes. */
 const LIDS = 0.06;
 const SHUT = 0.55;
@@ -2084,7 +2088,21 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       ankleFor(roll);
       // No knee bends so far that the heel is in the hip.
       const [folded, aside] = [HEEL * (D.thigh + D.shin), Math.hypot(j.ankle.x - hip.x, j.ankle.z - hip.z)];
-      if (aside < folded) j.ankle.y = Math.min(j.ankle.y, hip.y - Math.sqrt(folded * folded - aside * aside));
+      const lowers = (ax: number, az: number): number => Math.max(0, j.ankle.y - hip.y + Math.sqrt(Math.max(0, folded * folded - ax * ax - az * az)));
+      const [ax, az, dips] = [j.ankle.x - hip.x, j.ankle.z - hip.z, p.dips[i]!];
+      const needs = aside < folded ? lowers(ax, az) : 0;
+      const takes = along !== null || dips.is > 0.005;
+      if (takes && p.dt > 0 && dips.seen) {
+        // A thrown leg that comes back under the hips is on its way down before it is there, or the foot would drop and come up again.
+        const [sx, sz] = [ax + ((ax - dips.x) / p.dt) * DIPS.sees, az + ((az - dips.z) / p.dt) * DIPS.sees];
+        // And once it is, it doesn't come up again while the recording comes down.
+        const wants = Math.max(needs, Math.hypot(sx, sz) < folded ? lowers(sx, sz) : 0, dips.is > 0.02 && foot.up < dips.up ? j.ankle.y - dips.y : 0);
+        const e = Math.exp(-DIPS.quick * p.dt);
+        const by = (dips.by + DIPS.quick * (dips.is - wants)) * p.dt;
+        [dips.is, dips.by] = [wants + e * (dips.is - wants + by), e * (dips.by - DIPS.quick * by)];
+      } else [dips.is, dips.by] = [needs, 0];
+      j.ankle.y -= dips.is;
+      [dips.x, dips.y, dips.z, dips.up, dips.seen] = [ax, j.ankle.y, az, foot.up, takes];
       // And no heel comes up as high as the hip behind somebody who sinks down out of a sprint: that knee would not know whether to go over or under it.
       const flung = throwsLeg ? 1 : smooth((aside / (D.thigh + D.shin) - SWUNG.from) / (SWUNG.to - SWUNG.from));
       j.ankle.y = Math.min(j.ankle.y, hip.y - (UNDER * (1 - (side > 0 ? (tumbles?.kneels ?? 0) : 0)) * (1 - flung) - (throwsLeg ? THROWN.over : SWUNG.over) * flung) * (D.thigh + D.shin));
@@ -2191,6 +2209,17 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       if ((trails > 0 || kneels > 0) && offFloor(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee, KNEELS * D.s, side, kneels > 0.05 && j.knee.y < KNEELS * D.s ? p.kneesTo : 0, limb ? V(limb.side.x, limb.side.y, limb.side.z).applyMatrix4(onFloor) : fell?.how === 'side' ? p.kneesWere[i] ?? undefined : undefined)) shows.copy(j.pole);
       const opens = p.opens[i]!;
       const down = V().subVectors(j.ankle, hip).normalize();
+      const had = p.limbs[i];
+      if (had && p.dt > 0 && trails === 0 && kneels === 0) {
+        // The knee of a folded leg would jump to its other side when the foot goes by right under the hip.
+        const [was, is] = [V().subVectors(had[1], had[0]), V().subVectors(j.knee, hip)];
+        for (const v of [was, is]) v.addScaledVector(down, -v.dot(down));
+        const [angle, most] = [was.angleTo(is), (KNEE_GOES * D.s * p.dt) / Math.max(0.01, is.length())];
+        if (angle > most && was.lengthSq() > 1e-6) {
+          partWay(j.pole, was.normalize(), is.normalize(), down, most / angle);
+          reach(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee);
+        }
+      }
       {
         const s = a.swings.reduce<Swing | null>((near, o) => (o.trick || (near && Math.abs(t - near.t) < Math.abs(t - o.t)) ? near : o), null);
         const much = s && trails === 0 ? 1 - smooth(Math.abs(t - s.t) / YIELDS.around - 0.5) : 0;
