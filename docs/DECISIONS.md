@@ -1445,6 +1445,7 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **No elbow of these strokes is folded shut** (at least 40 degrees for the racket arm, 55 for the free one): an arm that is folded double can bend to either side, and it flipped over in nine of them. A free arm that the program lost behind a head goes one calm way in front of the body.
 - **The free hand points at a high ball in six overheads** where it hung down in the video, for the same reason as in the point at 4:12: those balls were lower.
 - **After the hit 4005 keeps the racket in front of the belly, and 121 folds the arm less**: the racket of the first went through the chest in nearly every smash.
+- **The leg that swings out after a full smash takes up to 0.08 s longer when that foot is still next to the other one, or across it**: after 9039 it had over a metre to go in a tenth of a second, and no leg does that.
 - **Nothing was changed for a forehand volley right at the body**: an elbow that jumped there came from test points in which a left-hander was drawn as a right-hander. In good points it is 1 in 92, and a small one.
 
 ## Rolling on over a shoulder after a dive (2 January)
