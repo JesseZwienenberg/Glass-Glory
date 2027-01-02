@@ -357,7 +357,7 @@ const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56,
  * Takes worth seeing that were filmed on a run that is rarely made here: a volley on top of the net, a smash with a leg thrown up, a lob with the back to the net.
  * Another one always fitted a bit better, so they never came up. So much further off they may be.
  */
-const SPECIAL: Readonly<Record<number, number>> = { 3236: 2, 3241: 3, 3244: 4, 3245: 4, 3247: 4, 3250: 4, 3251: 3 };
+const SPECIAL: Readonly<Record<number, number>> = { 3236: 2, 3241: 3, 3244: 3, 3245: 4, 3247: 4, 3250: 4, 3251: 3 };
 
 /**
  * How far an overhead is from a ball at another height: how far the arm would turn up for it, in radians, what is still missing then and has to be jumped, and how far
