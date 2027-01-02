@@ -16,7 +16,7 @@ import { B, holds, inside, orient, other, type Dims, type Figure, type Joints } 
 import type { Grip } from './handing.ts';
 import type { Technique } from './pickup.ts';
 import { slidesAlong, TUMBLE_LASTS, tumbleSteps, tumbling } from './tumble.ts';
-import { goesDown, LANDED, landSteps, legOut, staysFor, wayDown } from './landing.ts';
+import { goesDown, LANDED, landSteps, legOut, longerFor, staysFor, wayDown } from './landing.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
 import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, CAUGHT, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SORRY, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, leapsWith, meetsAt, springs, stanceFor, tapAt, tapOn, tapSwing, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
@@ -1384,7 +1384,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   const smashed = a.skill > 0 && a.path && !a.out ? a.swings.find((s) => s.swings && t > s.t - 0.1 && t < s.t + LANDED) : undefined;
   const swings = smashed ? landsWith(p, smashed, a) : 0;
   const throwsLeg = a.swings.some((s) => s.take !== undefined && t > s.t - THROWN.before && t < s.t + THROWN.after && swingsLeg(TAKES[s.take]!));
-  const out = smashed ? legOut(swings, t - smashed.t) : null;
+  const out = smashed ? legOut(swings, t - smashed.t, smashed.take === undefined ? 0 : longerFor(momentOf(TAKES[smashed.take]!, 0.05).feet[1])) : null;
   if (out) {
     rot.pelvis.premultiply(tmp.m.makeRotationZ(-out.hips));
     rot.chest.premultiply(tmp.m.makeRotationZ(-out.chest));

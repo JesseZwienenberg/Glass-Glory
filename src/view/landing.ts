@@ -50,8 +50,15 @@ export interface Out {
   /** Which way the leg goes from the hip: to the side of the free hand, up and ahead, and how much of its length that is. */
   way: readonly [number, number, number]; long: number; points: number;
 }
-/** The leg `u` seconds after the hit, or nothing when there is nothing to see of it. `much` is how high it goes. */
-export function legOut(much: number, u: number): Out | null {
+/** A foot that is still next to the other one, or across it, has further to go than one that is on its way: from how many metres on that counts, when all of it does, and how many seconds longer it then takes. Without that it goes faster than a leg can. */
+const FURTHER = { from: 0.92, all: 1.15, longer: 0.08 } as const;
+/** Where the foot of a leg that is out is from the hips, for somebody of 1.8 m: to the side of the free hand, up and ahead. */
+const AWAY = [-0.8, 0.75, -0.27] as const;
+/** That time for a foot that is here 0.05 s after the hit, from the hips. */
+export const longerFor = (foot: { x: number; z: number; up: number }): number =>
+  FURTHER.longer * smooth((Math.hypot(foot.x - AWAY[0], foot.up - AWAY[1], foot.z - AWAY[2]) - FURTHER.from) / (FURTHER.all - FURTHER.from));
+/** The leg `u` seconds after the hit, or nothing when there is nothing to see of it. `much` is how high it goes, and `longer` how many seconds later it gets there. */
+export function legOut(much: number, u: number, longer = 0): Out | null {
   if (much <= 0 || u <= LEG.from || u >= LANDS.other) return null;
   let i = 0;
   while (i < SWINGS.length - 2 && SWINGS[i + 1]![0] <= u) i++;
@@ -65,7 +72,7 @@ export function legOut(much: number, u: number): Out | null {
   const all = smooth(much / 0.3);
   return {
     over: LEAVES.over * all * Math.sin(Math.PI * clamp((u - LEG.from) / LEAVES.until, 0, 1)),
-    much: shows * all, goes: smooth((u - LEG.from - 0.05) / (LEG.has - LEG.from)) * all, lifts: smooth((u - LEG.from) / (LEG.has - LEG.from)) * all, hips: TILTS.hips * tilts, chest: TILTS.chest * tilts,
+    much: shows * all, goes: smooth((u - LEG.from - 0.05) / (LEG.has - LEG.from + longer)) * all, lifts: smooth((u - LEG.from) / (LEG.has - LEG.from)) * all, hips: TILTS.hips * tilts, chest: TILTS.chest * tilts,
     way: [-Math.sin(angle) * Math.cos(WAY.behind), -Math.cos(angle), -Math.sin(angle) * Math.sin(WAY.behind)], long: WAY.straight, points: WAY.points * smooth((u - 0.02) / 0.14) * (1 - smooth((u - LEG.lets) / (LEG.flat - LEG.lets))),
   };
 }
