@@ -231,9 +231,11 @@ export const Rules = {
   Clear: 101,
   /** And out of the court nobody runs faster than people can: see `OUT_THERE.most` in `movement.ts`. */
   Human: 102,
+  /** Whoever comes fast at a ball that they dive for rolls on over a shoulder now and then, and gets up on the other side of it: see `ROLLS` in `contact.ts`. */
+  Rolls: 105,
 } as const;
 export type Rules = (typeof Rules)[keyof typeof Rules];
-export const NOW: Rules = Rules.Human;
+export const NOW: Rules = Rules.Rolls;
 
 /** The average attribute of a level 8 and of the very best, a level 0. */
 const NOVICE = 41;

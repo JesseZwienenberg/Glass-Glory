@@ -18,7 +18,7 @@ import type { Technique } from './pickup.ts';
 import { TAPS_FROM, dash, dashesOf, type Dash } from './dash.ts';
 import { asideAt, asidesFor, standsFor, type Aside, type Stands } from './dodge.ts';
 import { Course, rounds, settle } from './heft.ts';
-import { DIVE_LASTS, divesFrom, plunge, type Dive, type Going } from './dive.ts';
+import { DIVE_LASTS, LOOKS_BACK, divesFrom, plunge, type Dive, type Going } from './dive.ts';
 import { swingsOut } from './landing.ts';
 import { lungeYaw, lungesFrom, type Lunge } from './lunge.ts';
 import { KINDS, mannersOf } from './manner.ts';
@@ -1239,14 +1239,17 @@ function tumbleOf(film: Film, s: Stroke, lunge: Lunge, at: P3): Tumble | undefin
 /** And which way they throw themselves at it, when even that is not enough. */
 export function diveOf(film: Film, c: Contact, seat: number, at: P3, t: number): Dive | undefined {
   if (!(c.dive > 0)) return undefined;
-  place(film, seat, t, spot);
+  // Whoever rolls on is already past it right after the hit.
+  place(film, seat, c.rolls ? t - 1e-3 : t, spot);
   const [x, z] = [at.x - spot.x, at.z + spot.y];
   const far = Math.max(0.01, Math.hypot(x, z));
   const to = { x: x / far, z: z / far };
   /** How far it is that way to something at `at` metres from the middle. */
   const until = (is: number, goes: number, ...at: number[]): number => Math.min(...at.map((p) => (goes * (p - is) > 0 ? (p - is) / goes : Infinity)));
-  return { to, hand: film.left[seat] ? -1 : 1, room: Math.min(until(at.x, to.x, -HALF_WIDTH, HALF_WIDTH), until(at.z, to.z, -HALF_LENGTH, 0, HALF_LENGTH)) };
+  return { to, rolls: c.rolls, hand: film.left[seat] ? -1 : 1, room: Math.min(until(at.x, to.x, -HALF_WIDTH, HALF_WIDTH), until(at.z, to.z, -HALF_LENGTH, 0, HALF_LENGTH)) };
 }
+/** By then they have rolled over, and look back to where they came from: see `roll.ts`. */
+const rolledBy = (c: Contact, u: number): boolean => c.rolls && u > LOOKS_BACK;
 /** How far they turn for it: whoever has their back to the net is turned already. */
 const facing = ({ x, z }: P2, seat: number): number => wrap(Math.atan2(x, z) - baseYaw(seat));
 const turnedTo = ({ x, z }: P2, seat: number, kind?: Swing['kind']): number => (kind && AWAY.has(kind) ? 0 : lungeYaw(wrap(Math.atan2(x, z) - baseYaw(seat))));
@@ -1277,7 +1280,7 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
     const both = withBoth(film, s.hitter, kind) && !lunge && !dive && !s.trick;
     out.push({
       hitter: s.hitter, t: s.at, kind, at, serve: s.shot === 'serve', again: k > 0,
-      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : dive ? facing(dive.to, s.hitter) : yawFor(s.shot, s.hitter, at), since, lunge, dive, take: lunge || dive ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, both, paceFor(s)), both,
+      trick: s.trick, goes: down && down.x < c.x ? -1 : 1, yaw: lunge ? turnedTo(lunge.to, s.hitter, kind) : dive ? facing(rolledBy(c, t - s.at) ? { x: -dive.to.x, z: -dive.to.z } : dive.to, s.hitter) : yawFor(s.shot, s.hitter, at), since, lunge, dive, take: lunge || dive ? undefined : takeOf(film, s, s.hitter, kind, at, s.at, since, both, paceFor(s)), both,
       pace: paceFor(s), cut: s.shot === 'block' ? 0 : cutFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s), swings: swingFor(film, s, at), falls: lunge && tumbleOf(film, s, lunge, at),
     });
     const near = out.at(-1)!;

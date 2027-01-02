@@ -30,6 +30,8 @@ export interface Legs {
   /** Metres that they get further than that when they dive for it, and how likely they are to do that, 0 to 1: see `DIVES` in `contact.ts`. */
   dive: number;
   dives: number;
+  /** And for what share of those dives they feel like rolling on over a shoulder: see `ROLLS` there. */
+  rolls: number;
   /** Share of the speed that is lost in running straight back. */
   retreat: number;
   /** How much they like to show off, 0 to 1: see `flairIn`. */
@@ -77,6 +79,7 @@ export function legsOf(a: Attributes, fatigue = 0, flair: Flair | null = null, r
     lunge: 0,
     dive: 0,
     dives: 0,
+    rolls: 0,
     retreat: RETREAT,
     showy: 0,
     fronts: 0,
