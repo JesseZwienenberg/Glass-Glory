@@ -19,7 +19,7 @@ import { TUMBLE_LASTS, tumbleSteps, tumbling } from './tumble.ts';
 import { goesDown, LANDED, landSteps, legOut, staysFor, wayDown } from './landing.ts';
 import { farTo, lungeSteps, lungeSwing, lungeWay } from './lunge.ts';
 import { ACTS, type Act } from './manner.ts';
-import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, CAUGHT, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SORRY, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, leapsWith, meets, springs, stanceFor, tapAt, tapOn, tapSwing, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
+import { ABOVE, AWAY, COILED, WAITS, waitsFor, DOWN, OVER, CARRIED, CARRY, CAUGHT, NECK, RAISED, READY, RELAXED, SET, SHORT, SLUMP, SORRY, SPLIT_FROM, SPLIT_TOP, SWINGS, TOGETHER, UP, JUMPS_UP, downTo, further, jumpsOn, leapsWith, meetsAt, springs, stanceFor, tapAt, tapOn, tapSwing, TAP_LASTS, upTo, type Cue, type Key, type N3, type Puppet, type Waits, type Reaching, type Sides, type Swing, type SwingKind, type Swinging } from './motion.ts';
 import { clapAt, fistAt, sorryAt } from './five.ts';
 import { CHOPPED, chopFor, hurried, hurryFor, punchFor, punches, volleyOf } from './punch.ts';
 import { TAPPED, giveAt } from './netting.ts';
@@ -642,6 +642,11 @@ const skinOf = (r: number): number => r * (1 - smooth((Math.abs(r) - 2.3) / (Mat
 const POINTS = 0.8;
 /** How much higher a shoulder gets when the arm stretches up all the way, in metres. And how much higher it is for an overhead than somebody who stands there untwisted would have it. */
 const RISES = 0.07;
+/**
+ * Whoever taps out a ball that is almost too high makes themselves as long as they can before they jump for it: further up on the toes, in metres for somebody of 1.8 m, the shoulder
+ * higher, in radians, and the ball up to so many metres above the middle of the racket.
+ */
+const TIPTOE = { toes: 0.1, shoulder: 0.35, above: 0.06 } as const;
 const SHRUGS = 0.16;
 
 /**
@@ -935,6 +940,8 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   let tall = 0;
   let tilt = 0;
   let overhead = 0;
+  /** From 0 to 1: they reach up as far as they can for a tap out. See `TIPTOE`. */
+  let reaching = 0;
   /** How much of a professional is in this swing. */
   let trained = 0;
   /** Where the feet are in the take that goes with it, or in the recording between two strokes. */
@@ -997,7 +1004,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const hit = pro ? mixKey(plain(fun), plain(pro), skill) : best ? mixKey(plain(fun), { ...best, r: ZERO }, skill) : plain(fun);
     if (pro || s.both) hit.d = arc(hit.d, dip(hit.d, s.at.y / hs, s.both), s.both ? 1 : skill, ZERO);
     // The hand must put the sweet spot on the ball at contact.
-    const off = lunge ? { x: aside * farTo(lunge, s.at.y), z: ahead * farTo(lunge, s.at.y) } : taps !== null ? tapAt(taps) : { ...meets(s.kind, s.at.y, take ? 0 : skill, undefined, s.both) };
+    const off = lunge ? { x: aside * farTo(lunge, s.at.y), z: ahead * farTo(lunge, s.at.y) } : taps !== null ? tapAt(taps) : { ...meetsAt(s, take ? 0 : skill) };
     const d = tmp.c.set(...hit.d).normalize().clone();
     if (best && up) {
       off.x = mix(off.x, best.r[0] * D.s + d.x * D.sweet + up.x * D.s, skill);
@@ -1016,7 +1023,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     }
     const above = ABOVE.has(s.kind);
     // For a high ball the body leans over and the shoulder goes up.
-    const shoulder: N3 = [-D.shoulderX, D.shoulderY - hit.low + (above ? 0.1 : 0.06 * upTo(s.kind, s.at.y)), 0.06];
+    const shoulder: N3 = [-D.shoulderX, D.shoulderY - hit.low + (above ? 0.1 : (UP[s.kind]?.lifts ?? 0) * upTo(s.kind, s.at.y)), 0.06];
     /** How much further the knees and the back of somebody who plays well have to bend to get down to the ball, from 0 to 1. */
     let down = 0;
     const knees = Math.max(0, (s.both ? DEEP_ENOUGH : DEEPEST) - hit.low);
@@ -1054,6 +1061,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const room = Math.sqrt(Math.max(0.0025, armLen * armLen - flat));
     /** How much higher this ball is than the one in the take. The body makes up for most of it, and the arm for the rest, as far as it can. */
     const higher = best ? (grip[1] > best.r[1] * hs ? Math.max(0, s.at.y - hs * (take!.at[1]! + up!.by)) : (grip[1] - best.r[1] * hs) * 0.8) : 0;
+    /** How much somebody makes themselves longer for a tap out, before they jump for it. */
+    const tiptoe = CAUGHT.has(s.kind) && !lunge ? upTo(s.kind, s.at.y) : 0;
+    grip[1] -= Math.min(Math.max(0, grip[1] - shoulder[1] - room), TIPTOE.above * tiptoe * D.s);
     const short = Math.max(0, grip[1] - shoulder[1] - room);
     const drop = Math.max(0, shoulder[1] - grip[1] - room);
     const deep = smooth(1 - Math.abs(u) / 0.45) * over;
@@ -1063,8 +1073,9 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     extraLow -= (legs / D.s) * deep;
     // Then on the toes. What is still missing is a jump, that takes as long as gravity makes it.
     const lift = Math.max(s.flies ?? 0, mix(short, Math.max(short, Math.min(higher, legs + TOES * D.s)), best ? skill : 0) - legs);
-    const toes = Math.min(lift, TOES * D.s);
+    const toes = Math.min(lift, mix(TOES, TIPTOE.toes, tiptoe) * D.s);
     tall += over * toes * smooth(1.6 - Math.abs(u) / 0.16);
+    reaching = Math.max(reaching, over * tiptoe * smooth(1.6 - Math.abs(u) / 0.16));
     if (lift > toes) hop += over * (lift - toes) * Math.max(0, 1 - u ** 2 / Math.max(0.026, (lift - toes) / 4.9));
     if (above) tilt += over * 0.24 * smooth(1.5 - Math.abs(u + 0.02) / 0.2) * (1 - skill);
     extraLow += (Math.min(drop, 0.36 * D.s) * (1 - skill) * (lunge?.ready ?? 1) + (knees * down + clamp(-higher, 0, 0.3) / D.s) * skill) * deep;
@@ -1429,11 +1440,18 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const [lx, lz] = toLocal(x, z);
     return p.aways.of(part, t, LOOKS.every, tmp.c.set(lx, y, lz), out);
   };
+  /** So far the legs of somebody who reaches for a tap out can still stretch, because they are bent or not up on the toes yet. Only what is more than that is a jump. */
+  let stretch = Math.max(0, p.sinks + TIPTOE.toes * D.s - tall) * reaching;
+  const rises = (by: number): void => {
+    const legs = clamp(by, 0, stretch);
+    stretch -= legs;
+    hop += Math.max(0, by - legs);
+  };
   if (!asks && flies < 1) {
     for (const g of p.goes) {
       const k = smooth(1 - Math.abs(t - g.t) / GOES) * (1 - flies);
       hips.add(tmp.a.copy(g.hips as THREE.Vector3).multiplyScalar(k));
-      hop += Math.max(0, g.hips.y * k);
+      rises(g.hips.y * k);
       bow(tmp.b.copy(g.back as THREE.Vector3).multiplyScalar(k));
     }
   }
@@ -1542,7 +1560,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const d = tmp.a.copy(to).sub(next(S, C, rot.chest, j.clav, out)).applyMatrix4(tmp.m);
     const long = Math.max(0.2, d.length());
     const up = clamp(d.y / long, -0.6, 1);
-    const rise = (up > 0 ? up * 0.42 : up * 0.06) + breathe * (0.006 + 0.03 * p.tired) * (1 - inSwing);
+    const rise = (up > 0 ? up * (0.42 + (side < 0 ? TIPTOE.shoulder * reaching : 0)) : up * 0.06) + breathe * (0.006 + 0.03 * p.tired) * (1 - inSwing);
     const round = clamp(d.z / long, -0.7, 1) * 0.24 + clamp((-side * d.x) / long, 0, 1) * 0.2;
     rot.clav.makeRotationFromEuler(euler.set(0, -side * round, side * rise, 'YXZ')).premultiply(rot.chest);
     put(bone, j.clav, rot.clav);
@@ -1892,7 +1910,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (!asks && !tells && Math.abs(p.short.x) + Math.abs(p.short.y) + Math.abs(p.short.z) > 1e-4) {
     const e = Math.exp(-FADES * p.dt);
     for (const i of ['x', 'y', 'z'] as const) hips[i] += p.short[i] *= e;
-    hop += Math.max(0, p.short.y);
+    rises(p.short.y);
     trunk();
     shoulderOf(-1, j.fist, j.shR);
     wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, HELD, p.holds[3]!);
@@ -1927,7 +1945,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     }
     hips.add(d);
     for (const i of ['x', 'y', 'z'] as const) went.hips[i] += d[i];
-    hop += Math.max(0, d.y);
+    rises(d.y);
     trunk();
     shoulderOf(-1, j.fist, j.shR);
     wrist = wristOf(j.fist, j.shR, j.pole, D.fist, j.handR, HELD, p.holds[3]!);

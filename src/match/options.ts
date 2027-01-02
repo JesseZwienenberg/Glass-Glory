@@ -367,10 +367,12 @@ export function feelOf(c: Contact): 'Comfortable' | 'In a dive' | 'At full stret
   return c.rush > 0.35 || c.scant > 0.4 ? 'Hurried' : 'Comfortable';
 }
 
+/** Metres up to which somebody of about 1.8 m taps a ball out without a jump (`TIPTOE` in `src/view/pose.ts`), so then nothing says that they jump. */
+export const FROM_THE_FLOOR = 2.45;
 export function describeContact(c: Contact): string {
   if (c.kind === Kind.Serve) return '';
   if (c.kind === Kind.Over) return `Just past the net, ${feelOf(c).toLowerCase()}`;
-  const side = c.kind === Kind.Front ? 'Over the ball' : c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : passed(c.kind) ? 'Behind you' : c.kind === Kind.Leap ? 'With a jump' : c.kind === Kind.Tap ? 'Above the net' : c.forehand ? 'Forehand' : 'Backhand';
+  const side = c.kind === Kind.Front ? 'Over the ball' : c.kind === Kind.Overhead || (c.kind === Kind.High && !c.walls) ? 'Above your head' : passed(c.kind) ? 'Behind you' : c.kind === Kind.Leap ? (c.z > FROM_THE_FLOOR ? 'With a jump' : 'Above the net') : c.kind === Kind.Tap ? 'Above the net' : c.forehand ? 'Forehand' : 'Backhand';
   const where = c.kind === Kind.Volley && c.z > OVERHEAD_FROM ? 'above your head' : c.z < 0.5 ? 'very low' : c.z < 0.85 ? 'low' : c.z > 1.5 && c.z <= OVERHEAD_FROM ? 'shoulder high' : height(c.z);
   return `${side}, ${where}, ${feelOf(c).toLowerCase()}`;
 }
