@@ -39,3 +39,5 @@ export const Rewind = icon('M20 6l-7 6 7 6zM11 6l-7 6 7 6z');
 export const Find = icon('M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.500 15.500L21 21');
 export const Link = icon('M9 15l6-6M8 11l-3 3a3.500 3.500 0 0 0 5 5l3-3M11 8l3-3a3.500 3.500 0 0 1 5 5l-3 3');
 export const Pad = icon('M8 7h8c4 0 6 11 3.500 11-2 0-2.500-4-4.500-4H9c-2 0-2.500 4-4.500 4C2 18 4 7 8 7zM8.500 9v3M7 10.500h3M15.500 10.500h.1');
+/** A phone on its side, and the way that it turned. */
+export const Turned = icon('M3 11h18v10H3zM6 7c2-4 8-5 12-2M18 1.500V5h-3.500');
