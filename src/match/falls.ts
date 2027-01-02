@@ -7,8 +7,8 @@ import { End, losesPoint, type EndKind } from '../sim/physics.ts';
 import { hash } from '../sim/rng.ts';
 import type { Shot } from '../sim/types.ts';
 
-/** `sits`: on their backside, with their feet up in the air. `hand`: on one knee and the free hand. */
-export type Fall = 'sits' | 'hand';
+/** `sits`: on their backside, with their feet up in the air. `hand`: on one knee and the free hand. `side`: over that knee onto their hip, with the free hand on the floor beside them. */
+export type Fall = 'sits' | 'hand' | 'side';
 /** Seconds after the hit at which they stand again. */
 export const FALLEN = 1.5;
 
@@ -31,8 +31,10 @@ const GREEN = [0.45, 0.8] as const;
 /** From how far to how far to the side of the racket somebody can sit down behind that foot, in radians from the net. Further back than `BACK` they have their back to where they would fall, and do neither. */
 const ASIDE = [0.55, 1.95] as const;
 const BACK = 2.1;
-/** Metres from the hips that stay free of the glass and the net: behind them for somebody who sits down and in front for the feet, and ahead for somebody who goes down on a hand. */
-const ROOM = { back: 1.45, feet: 0.95, ahead: 1.25, side: 0.75 } as const;
+/** Metres from the hips that stay free of the glass and the net: behind them for somebody who sits down and in front for the feet, ahead for somebody who goes down on a hand, and beside them for somebody who slides. */
+const ROOM = { back: 1.45, feet: 0.95, ahead: 1.25, side: 0.75, slides: 1.1 } as const;
+/** How many of those who could slide onto their hip do. */
+const SLIDES = 0.5;
 /** With their back to the net or with the ball between their legs they have their own way of doing it. */
 const OTHERS: ReadonlySet<Shot> = new Set<Shot>(['boast', 'tweener', 'front', 'sidewall', 'serve']);
 
@@ -58,6 +60,7 @@ export function fallOf({ shot, hitter, trick, end, contact: c, before }: Stretch
   };
   // `me` is where the engine has them, a little further from the ball than where they get down to it.
   if (Math.abs(aside) > BACK || far < 0.3) return null;
+  if (far > 0.3 && Math.abs(aside) < BACK && ((Math.imul(seed, 0x9e3779b1) >>> 0) / 2 ** 32) < SLIDES && free(ROOM.slides, aside - Math.PI / 2) && free(ROOM.feet, aside)) return 'side';
   const faces = facesFor(aside);
   if (aside > ASIDE[0] && aside < ASIDE[1] && free(ROOM.back, faces + Math.PI) && free(ROOM.feet, faces) && free(ROOM.side, faces - Math.PI / 2)) return 'sits';
   return free(ROOM.ahead, aside) && free(ROOM.side, aside - Math.PI / 2) ? 'hand' : null;

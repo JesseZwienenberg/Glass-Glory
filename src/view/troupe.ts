@@ -59,6 +59,7 @@ interface Actor {
   full: number;
   /** How far they are down on their heels for a ball of their partner, from 0 to 1. */
   ducks: number;
+  tall: number;
   /** The tap in the net that they turned to, how far they are turned for it, where along the net it is, and since when they know that. */
   taps: { t: number; yaw: number; x: number; since: number } | null;
 }
@@ -148,7 +149,7 @@ export class Troupe {
       puppet,
       cue: { t: 0, x: 0, z: 0, vx: 0, vz: 0, swings: [], splits: [], mood: 0, endAt: Infinity, ball: { x: 0, y: 1, z: 0 }, keen: false, them: { x: 0, z: 0 }, relaxed: false, skill: 0 },
       entry: enter(figure),
-      was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false, stoop: 0, way: 'hand', full: 0, ducks: 0, taps: null,
+      was: { ...STILL }, course: null, shift: { ...STILL }, lunge: { ...STILL }, wish: { x: 0, z: 0 }, goal: { x: 0, z: 0 }, pace: 0, corner: { ...STILL }, room: { side: 0, net: 0, back: 0 }, out: false, stoop: 0, way: 'hand', full: 0, ducks: 0, tall: 0, taps: null,
     };
   }
 
@@ -482,6 +483,8 @@ export class Troupe {
       // And nobody is right down on their heels on a run.
       const deep = ducks * (1 - 0.6 * smooth((Math.hypot(c.vx, c.vz) - 1.8) / 1.8));
       c.ducks = a.ducks = cut ? deep : a.ducks + clamp(deep - a.ducks, -BENDS * dt, BENDS * dt);
+      const tall = cut || deep > 0 ? 0 : tallAt(film, seat, t);
+      c.tall = a.tall = cut ? tall : a.tall + clamp(tall - a.tall, -RISES * dt, RISES * dt);
       c.relaxed = false;
       c.fatigue = film.tired?.[seat] ?? 0;
       c.idle = walk !== null && c.carry > 0.97 && !c.does;
@@ -634,6 +637,27 @@ function ducksAt(film: Film, seat: number, t: number): number {
     return duck.deep * smooth((t - duck.from) / (duck.down - duck.from)) * (1 - smooth((t - duck.up) / (duck.stands - duck.up)));
   }
   return 0;
+}
+
+/**
+ * Whoever sees their partner go for an overhead has nothing to do for a moment, and stands up: on television their legs are straight and their feet closer together from before that hit until the
+ * ball is on its way, and then they go down for what comes back (Jesse's video, 27 overheads). `from`: so many seconds before the hit, or so long after the hit before that when that is later, and in
+ * `takes` seconds. They go down again from `holds` seconds after it on, and are down `ready` seconds before somebody hits it back. `high`: the same for a ball from this high, in metres.
+ */
+const TALL = { from: 0.95, since: 0.25, takes: 0.4, holds: 0.3, ends: 0.4, ready: 0.35, high: 1.9 } as const;
+/** And no faster than all of it in so many parts of a second. */
+const RISES = 3;
+function tallAt(film: Film, seat: number, t: number): number {
+  const i = strokeAt(film, t);
+  const [s, last] = [film.strokes[i], film.strokes[i + 1]];
+  const high = (c: Contact): boolean => c.kind === Kind.Overhead || c.z > TALL.high;
+  const coming = last ?? film.pending;
+  if (!s) return 0;
+  const at = last ? last.at : film.pending ? s.at + film.pending.contact.t : Infinity;
+  if (coming && coming.hitter === (seat ^ 1) && coming.contact.kind !== Kind.Serve && high(coming.contact)) return smooth((t - Math.max(at - TALL.from, s.at + TALL.since)) / TALL.takes);
+  if (i === 0 || s.hitter !== (seat ^ 1) || !high(s.contact)) return 0;
+  const down = Math.min(s.at + TALL.holds + TALL.ends, at - TALL.ready);
+  return 1 - smooth((t - (down - TALL.ends)) / TALL.ends);
 }
 
 /** How often it is looked up where a ball is on its way to somebody, in seconds, and from which distance it has a direction, in metres. */

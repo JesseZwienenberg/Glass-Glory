@@ -544,6 +544,8 @@ export interface Cue {
   grab?: { at: P3; much: number } | null;
   /** From 0 to 1: they are down on their heels at the net, because a ball of their partner comes over. */
   ducks?: number;
+  /** From 0 to 1: they stand up, because their partner plays an overhead. */
+  tall?: number;
   /** They walk from one place to another between two points: then they look where they go. */
   strolls?: boolean;
   /** Between two points, for whoever serves next: over which shoulder they would rather turn around, 1 for the left one and -1 for the right one. */
@@ -1016,10 +1018,19 @@ export class Puppet {
   }
 
   /** The recording, as they would do it: in a rally like professionals do, and on a walk everybody has their own way. */
-  private asThey({ moment, going }: Flow, calm: number, v: number, dt: number, { skill, z }: Cue): Flow {
+  private asThey({ moment, going }: Flow, calm: number, v: number, dt: number, { skill, z, tall = 0 }: Cue): Flow {
     const sprints = smooth(this.sprinting);
+    const up = tall * (1 - calm) * (1 - sprints);
+    if (up > 0) {
+      // Whoever doesn't have to do anything stands up, with their feet closer together when they stand still.
+      const [a, b] = moment.feet;
+      const still = 1 - smooth((v - RALLIES.slow) / (RALLIES.fast - RALLIES.slow));
+      const by = -0.5 * up * still * Math.max(0, Math.abs(a.x - b.x) - STANDS_UP.apart) * Math.sign(a.x - b.x);
+      moment = { ...moment, hip: mix(moment.hip, Math.max(moment.hip, STANDS_UP.hip), up), pitch: mix(moment.pitch, Math.min(moment.pitch, STANDS_UP.pitch), up), feet: [{ ...a, x: a.x + by }, { ...b, x: b.x - by }] };
+      going = { ...going, feet: [aside(going.feet[0], by, 0), aside(going.feet[1], -by, 0)] };
+    }
     if (skill > 0 && calm < 1) {
-      const plays = skill * (1 - calm) * (1 - sprints);
+      const plays = skill * (1 - calm) * (1 - sprints) * (1 - up);
       const by = RALLIES.wide * plays * mix(1, RALLIES.deep, smooth((Math.abs(z) - RALLIES.net[0]) / RALLIES.net[1])) * (1 - smooth((v - RALLIES.slow) / (RALLIES.fast - RALLIES.slow)));
       const [a, b] = moment.feet;
       const more = RALLIES.leans * plays * (1 - smooth((moment.pitch - RALLIES.bent[0]) / RALLIES.bent[1]));
@@ -1369,6 +1380,8 @@ const SPRINT = { starts: { dash: [2, 3.3], other: [4, 4], most: 0.7 }, stops: { 
  * And they stay low: the hips go up and down `bobs` as much around `low`, as a part of how high they are when they stand up.
  */
 const RALLIES = { leans: 0.26, back: 0.27, bent: [0.4, 0.45], wide: 0.09, deep: 0.4, net: [4.5, 2], slow: 0.3, fast: 1.8, low: 0.93, bobs: 0.5 } as const;
+/** And whoever stands up because their partner plays an overhead (`Cue.tall`): how high the hips are then, as a part of how high they are when they stand, how far they lean forward at most, in radians, and how far apart their feet are, in metres for legs of one metre. */
+const STANDS_UP = { hip: 0.985, pitch: 0.1, apart: 0.4 } as const;
 /** Seconds after which the way of a run says over which shoulder they turn to go there. */
 const FURTHER = 0.7;
 /** Radians: further than this somebody turns the other way around, behind the back. */

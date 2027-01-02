@@ -2168,7 +2168,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
         }
       }
       // And no knee.
-      if ((trails > 0 || kneels > 0) && offFloor(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee, KNEELS * D.s, side, kneels > 0.05 && j.knee.y < KNEELS * D.s ? p.kneesTo : 0, limb && V(limb.side.x, limb.side.y, limb.side.z).applyMatrix4(onFloor))) shows.copy(j.pole);
+      if ((trails > 0 || kneels > 0) && offFloor(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee, KNEELS * D.s, side, kneels > 0.05 && j.knee.y < KNEELS * D.s ? p.kneesTo : 0, limb ? V(limb.side.x, limb.side.y, limb.side.z).applyMatrix4(onFloor) : fell?.how === 'side' ? p.kneesWere[i] ?? undefined : undefined)) shows.copy(j.pole);
       const opens = p.opens[i]!;
       const down = V().subVectors(j.ankle, hip).normalize();
       {
@@ -2216,7 +2216,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
         if (Math.abs(opens.is) + Math.abs(opens.by) < 1e-4) opens.is = opens.by = 0;
         if (opens.is) reach(hip, j.ankle, D.thigh, D.shin, j.pole.applyAxisAngle(down, opens.is), j.knee);
       }
-      if (fell?.how === 'sits' && p.dt > 0) {
+      if (fell && fell.how !== 'hand' && p.dt > 0) {
         // A leg that comes from behind and goes up in front of them turns over, and that takes a moment.
         const is = j.knee.clone().sub(hip);
         is.addScaledVector(down, -is.dot(down)).normalize();
@@ -2225,6 +2225,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
         if (was && angle > SITS_TURNS * p.dt) {
           partWay(is, was, is.clone(), down, (SITS_TURNS * p.dt) / angle);
           reach(hip, j.ankle, D.thigh, D.shin, j.pole.copy(is), j.knee);
+          if (fell.how === 'side' && offFloor(hip, j.ankle, D.thigh, D.shin, j.pole, j.knee, KNEELS * D.s, side, 0, was)) is.copy(j.pole);
         }
         p.kneesWere[i] = is;
       }
