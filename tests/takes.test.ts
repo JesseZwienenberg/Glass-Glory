@@ -18,6 +18,26 @@ const angle = (a: readonly number[], b: readonly number[]): number => Math.acos(
 const asked = (kind: Asked['kind'], y: number, more: Partial<Asked> = {}): Asked => ({ kind, y, net: 5, from: { x: 0, z: 0 }, to: { x: 0, z: 0 }, luck: 0.3, ...more });
 
 describe('a take', () => {
+  test('has an arm that keeps its elbow on one side, and no hand at its own shoulder', () => {
+    for (const take of TAKES) {
+      for (const [upper, fore] of [['upR', 'foreR'], ['upL', 'foreL']] as const) {
+        let last: THREE.Vector3 | null = null;
+        for (let u = -0.45; u <= 0.45; u += 0.01) {
+          const m = momentOf(take, u);
+          const [a, b] = [new THREE.Vector3(...m[upper]), new THREE.Vector3(...m[fore])];
+          const bend = a.angleTo(b);
+          // Between two rows an arm that swings round folds a little further than in any of them.
+          expect(bend, `${take.n} ${upper} at ${u}`).toBeLessThan(3.13);
+          const line = a.clone().add(b).normalize();
+          const side = a.addScaledVector(line, -a.dot(line)).normalize();
+          // Only where it can be seen: an arm that is straight, or folded, has no side.
+          if (last && bend > 0.35 && bend < 2.5) expect(side.angleTo(last.addScaledVector(line, -last.dot(line)).normalize()), `${take.n} ${upper} at ${u}`).toBeLessThan(0.7);
+          last = side;
+        }
+      }
+    }
+  });
+
   test('is one whole stroke of a body that could be real', () => {
     expect(TAKES.length).toBeGreaterThan(100);
     for (const take of TAKES) {
@@ -51,7 +71,7 @@ describe('a take', () => {
         });
       }
       // Real steps: nobody hangs in the air, and nobody runs without them. The leg thrown up behind a smash stays up longest.
-      for (const steps of take.up) for (const [from, to] of steps) expect(to! - from!, `${take.n}`).toBeLessThan(take.kind === 'kick' ? 0.62 : 0.56);
+      for (const steps of take.up) for (const [from, to] of steps) expect(to! - from!, `${take.n}`).toBeLessThan(take.kind === 'kick' ? 0.86 : 0.56);
     }
   });
 

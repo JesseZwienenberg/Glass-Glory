@@ -53,11 +53,90 @@ const VALUE = new Map([...LETTERS].map((c, i) => [c, i]));
 const SPAN = 4;
 const WIDTH = 33;
 const read = new Map<Take, Float32Array>();
+
+/** In radians: from what bend an elbow gives less and less, and how much further it can go at the most. */
+const FOLDS = { from: 2.1, most: 0.42 } as const;
+/**
+ * Nobody's hand gets to their own shoulder, but a camera thinks so now and then. For somebody with arms that are a little longer or shorter the way from
+ * shoulder to hand turned right around there, and the elbow with it.
+ */
+function folds(rows: Float32Array): void {
+  for (const upper of [7, 16]) {
+    const arm = GRID.map((_, i) => {
+      const [up, fore] = [way(rows, i * WIDTH + upper), way(rows, i * WIDTH + upper + 3)];
+      const bend = Math.acos(clamp(dot(up, fore), -1, 1));
+      return { up, bend, out: across(fore, up), sure: Math.sin(bend) };
+    });
+    for (const [i, { up, bend, out, sure }] of arm.entries()) {
+      if (bend <= FOLDS.from) continue;
+      const near = arm.filter((_, j) => Math.abs(j - i) === 1);
+      // Right on the shoulder a forearm comes from anywhere: then it does so as in the rows next to it.
+      const own = smooth(sure / 0.35);
+      const from = across([0, 1, 2].map((k) => out[k]! * own + near.reduce((sum, a) => sum + a.out[k]! * a.sure, 0) * (1 - own)) as unknown as N3, up);
+      const to = FOLDS.from + FOLDS.most * Math.tanh((bend - FOLDS.from) / FOLDS.most);
+      for (const k of [0, 1, 2] as const) rows[i * WIDTH + upper + 3 + k] = up[k] * Math.cos(to) + from[k] * Math.sin(to);
+    }
+  }
+}
+
+/** In radians: up to what bend a camera can't tell to which side an arm bends, and in how much more it can. And how much a side goes along with the ones next to it. */
+const STRAIGHT = { to: 0.35, in: 0.7, along: 0.025 } as const;
+/**
+ * An arm that is almost straight has an elbow on any side of it: a few pixels decide. Somebody else's arm is never exactly as straight, because their
+ * hand has to be at the ball, and then the elbow jumped to the other side just before the hit. It goes from the side that it has before that to the one after it.
+ */
+function keepsSides(rows: Float32Array): void {
+  for (const upper of [7, 16]) {
+    let zero: N3 = [0, 1, 0];
+    const arm = GRID.map((_, i) => {
+      const [up, fore] = [way(rows, i * WIDTH + upper), way(rows, i * WIDTH + upper + 3)];
+      const line = unit([up[0] + fore[0], up[1] + fore[1], up[2] + fore[2]]);
+      const half = Math.acos(clamp(dot(up, line), -1, 1));
+      zero = across(i ? zero : up, line);
+      const quarter: N3 = [line[1] * zero[2] - line[2] * zero[1], line[2] * zero[0] - line[0] * zero[2], line[0] * zero[1] - line[1] * zero[0]];
+      const angle = Math.atan2(dot(up, quarter), dot(up, zero));
+      return { line, half, zero, quarter, angle, sure: smooth((2 * half - STRAIGHT.to) / STRAIGHT.in) };
+    });
+    // First all that are sure of it, each the short way around from the one before.
+    const sure = arm.map((_, i) => i).filter((i) => arm[i]!.sure > 0.5);
+    const nearTo = (angle: number, to: number): number => angle - 2 * Math.PI * Math.round((angle - to) / (2 * Math.PI));
+    sure.forEach((i, k) => k && (arm[i]!.angle = nearTo(arm[i]!.angle, arm[sure[k - 1]!]!.angle)));
+    const between = (i: number): number => {
+      const [b, c] = [sure.findLast((k) => k <= i) ?? sure[0], sure.find((k) => k >= i) ?? sure.at(-1)];
+      if (b === undefined || c === undefined) return 0;
+      const q = b === c ? 0 : (GRID[i]! - GRID[b]!) / (GRID[c]! - GRID[b]!);
+      return arm[b]!.angle + (arm[c]!.angle - arm[b]!.angle) * q;
+    };
+    for (const [i, a] of arm.entries()) if (a.sure <= 0.5) a.angle = nearTo(a.angle, between(i));
+    // Then the others go along with their neighbours, the more so the straighter the arm is.
+    const to = arm.map((a, i) => (a.sure > 0.5 ? a.angle : between(i)));
+    const pull = (i: number, j: number): number => (j < 0 || j >= arm.length ? 0 : (STRAIGHT.along / (GRID[i]! - GRID[j]!)) ** 2);
+    for (let n = 0; n < 60; n++) {
+      for (const [i, a] of arm.entries()) {
+        if (a.sure > 0.999) continue;
+        const [l, r] = [pull(i, i - 1), pull(i, i + 1)];
+        to[i] = (a.sure * a.angle + l * (to[i - 1] ?? 0) + r * (to[i + 1] ?? 0)) / (a.sure + l + r);
+      }
+    }
+    for (const [i, a] of arm.entries()) {
+      if (a.sure > 0.999) continue;
+      const [c, s] = [Math.cos(to[i]!), Math.sin(to[i]!)];
+      for (const k of [0, 1, 2] as const) {
+        const side = (a.zero[k] * c + a.quarter[k] * s) * Math.sin(a.half);
+        rows[i * WIDTH + upper + k] = a.line[k] * Math.cos(a.half) + side;
+        rows[i * WIDTH + upper + 3 + k] = a.line[k] * Math.cos(a.half) - side;
+      }
+    }
+  }
+}
+
 function rowsOf(take: Take): Float32Array {
   let rows = read.get(take);
   if (!rows) {
     const { rows: s } = take;
     rows = Float32Array.from({ length: s.length / 2 }, (_, i) => ((VALUE.get(s[2 * i]!)! * 64 + VALUE.get(s[2 * i + 1]!)!) / 4095) * 2 * SPAN - SPAN);
+    folds(rows);
+    keepsSides(rows);
     read.set(take, rows);
   }
   return rows;
@@ -85,10 +164,16 @@ function rowAt(take: Take, u: number): Float32Array {
   return row;
 }
 
-const way = (r: Float32Array, i: number): N3 => {
-  const [x, y, z] = [r[i]!, r[i + 1]!, r[i + 2]!];
+const unit = ([x, y, z]: N3): N3 => {
   const long = Math.hypot(x, y, z) || 1;
   return [x / long, y / long, z / long];
+};
+const way = (r: Float32Array, i: number): N3 => unit([r[i]!, r[i + 1]!, r[i + 2]!]);
+const dot = (a: N3, b: N3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** The part of a direction that is square to `line`. */
+const across = (v: N3, line: N3): N3 => {
+  const along = dot(v, line);
+  return unit([v[0] - along * line[0], v[1] - along * line[1], v[2] - along * line[2]]);
 };
 
 /** Where a foot stands at a moment: as in the nearest row in which it does, because halfway between two rows it may still have been on its way. */
@@ -189,6 +274,18 @@ export function rootOf(take: Take, u: number): P2 {
   return { x: r[0]!, z: r[1]! };
 }
 
+const swinging = new Map<Take, boolean>();
+/** How many metres one foot is up after the hit in a take that has a leg of its own swinging up to the hips: then the one of `landing.ts` isn't needed, and two at a time is a leg that jerks. */
+const OWN_LEG = 0.8;
+export function swingsLeg(take: Take): boolean {
+  let does = swinging.get(take);
+  if (does === undefined) {
+    does = GRID.some((u) => u > 0.05 && u < 0.45 && momentOf(take, u).feet.some((f) => f.up > OWN_LEG));
+    swinging.set(take, does);
+  }
+  return does;
+}
+
 /** Which takes go with a stroke. */
 const FOR: Partial<Record<SwingKind, readonly SwingKind[]>> = {
   dig: ['fh', 'lob', 'vol'], bhdig: ['bh', 'bhlob', 'bhvol'], overhead: ['bandeja', 'kick'], vibora: ['bandeja'], rulo: ['kick'],
@@ -240,8 +337,8 @@ export function paceOf(take: Take): number {
 const HARD: readonly SwingKind[] = ['vol', 'bhvol', 'fh', 'bh'];
 const FASTEST = 9;
 
-/** Takes that only fit a ball between these heights, for somebody of 1.8 m: with the elbow so far back, a higher ball pulls the arm behind the shoulder, and a lower one the hand into it. */
-const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56, 1.85] };
+/** Takes that only fit a ball between these heights, for somebody of 1.8 m: with the elbow so far back, a higher ball pulls the arm behind the shoulder, and a lower one the hand into it. Or for a lower ball somebody who is deep in their knees already would sit down. */
+const FITS: Readonly<Record<number, readonly [number, number]>> = { 4015: [1.56, 1.85], 3017: [1.52, Infinity] };
 
 /** The take that fits a stroke best: a ball at that height, for somebody who comes from there. */
 export function takeFor(a: Asked): number | undefined {
@@ -272,12 +369,15 @@ export function takeFor(a: Asked): number | undefined {
 
 /** Seconds around the hit in which a body moves as in the take: when that begins, and how long it takes to begin. The same for when it ends. */
 const WHILE = { from: 0.95, in: 0.3, to: 0.38, out: 0.4 } as const;
+/** Takes that end with a hand on the floor: it takes so much longer to get up from there, in seconds. */
+const DOWN: Readonly<Record<number, number>> = { 3037: 0.2 };
 /** When that begins, for a ball that comes `since` seconds from the other side: nobody can get ready for a ball that hasn't been hit yet. */
 export const startOf = (since: number): number => -Math.min(WHILE.from, Math.max(0.34, since));
 /** How much of the take is in the body, `u` seconds from the hit, when the ball comes `since` seconds from the other side. `calmly`: it takes longer to begin, for whoever has to turn far for it. */
-export function muchOf(u: number, since: number, calmly = false): number {
+export function muchOf(u: number, since: number, calmly = false, take?: Take): number {
   const from = startOf(since);
-  return smooth((u - from) / (calmly ? Math.max(WHILE.in, Math.min(CALMLY, -from - READY)) : WHILE.in)) * (1 - smooth((u - WHILE.to) / WHILE.out));
+  const longer = (take && DOWN[take.n]) ?? 0;
+  return smooth((u - from) / (calmly ? Math.max(WHILE.in, Math.min(CALMLY, -from - READY)) : WHILE.in)) * (1 - smooth((u - WHILE.to - longer) / (WHILE.out - longer)));
 }
 /** Seconds that it takes to begin then, and before the hit at which it is all there. */
 const CALMLY = 0.6;

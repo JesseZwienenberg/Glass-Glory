@@ -481,6 +481,8 @@ function dances(feet: [Foot, Foot], dance: readonly [Dancing, Dancing], now: Now
     const way = g.places[i]!.yaw;
     turn(f, flies ? way + clamp(wrap(to.yaw - way), -STRAIGHT, STRAIGHT) : to.yaw, 18);
     f.lift += (to.lift - f.lift) * (1 - Math.exp(-20 * dt));
+    // It may take as long as it does in the recording to come down again: after `LONGEST` it stood for one picture with the knee still in the air.
+    if (high) f.flown = Math.min(f.flown, LONGEST - to.left);
     f.up = Math.min(Math.max(to.up, flies ? 0 : 0.05 * g.s * Math.sin(Math.PI * f.k)), high ? f.up + FLUNG.goes * dt : Infinity);
     // A foot that has to go a little before it does in the recording makes that step, and no small one of its own first.
     const early = !flies && to.k < 0 && g.led ? to.next : undefined;

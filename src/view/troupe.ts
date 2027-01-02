@@ -28,7 +28,7 @@ import { cutFor, paceFor } from './punch.ts';
 import { techniqueOf } from './strokes.ts';
 import { TUMBLE_LASTS, type Tumble } from './tumble.ts';
 import { BOTH } from './strokes.ts';
-import { EARLIER, LATER, momentOf, rootOf, takeFor } from './take.ts';
+import { EARLIER, LATER, momentOf, rootOf, swingsLeg, takeFor } from './take.ts';
 import { TAKES } from './takes.ts';
 import { baseYaw, clamp, looks, mix, smooth, toScene, wrap, type P2, type P3 } from './space.ts';
 
@@ -1254,8 +1254,11 @@ const rolledBy = (c: Contact, u: number): boolean => c.rolls && u > LOOKS_BACK;
 const facing = ({ x, z }: P2, seat: number): number => wrap(Math.atan2(x, z) - baseYaw(seat));
 const turnedTo = ({ x, z }: P2, seat: number, kind?: Swing['kind']): number => (kind && AWAY.has(kind) ? 0 : lungeYaw(wrap(Math.atan2(x, z) - baseYaw(seat))));
 
-/** Whoever smashes a ball outside the court jumps into it on the run, so many metres, and takes it so much further from the body (`SLAM` in the engine). */
-const FLIES_OUT = { flies: 0.34, far: 0.12 } as const;
+/**
+ * Whoever smashes a ball outside the court jumps into it on the run, and takes it so much further from the body (`SLAM` in the engine). `low` metres for a ball at the height
+ * `from`, as much more as the ball is higher, and `most`: out of a higher jump they would hit it beside the head, with a bent arm.
+ */
+const FLIES_OUT = { from: 2.3, low: 0.12, most: 0.34, far: 0.12 } as const;
 
 /** What somebody gets ready for while the stroke is not known yet. */
 const LIKELY: Readonly<Partial<Record<ContactKind, Shot>>> = { [Kind.Volley]: 'volley', [Kind.Behind]: 'boast', [Kind.Legs]: 'tweener', [Kind.Front]: 'front', [Kind.Leap]: 'tapout', [Kind.Over]: 'hook', [Kind.Tap]: 'tapout' };
@@ -1287,7 +1290,8 @@ function strokesNear(film: Film, t: number, seat = -1): Near[] {
       pace: paceFor(s), cut: s.shot === 'block' ? 0 : cutFor(s), to: { x: s.path.keys[5]! - s.path.keys[1]!, z: s.path.keys[2]! - s.path.keys[6]! }, steered: steered.has(s), off: steeredFrom(s), swings: swingFor(film, s, at), falls: lunge && tumbleOf(film, s, lunge, at),
     });
     const near = out.at(-1)!;
-    if (c.slam && s.shot === 'ground') Object.assign(near, FLIES_OUT);
+    if (near.take !== undefined && swingsLeg(TAKES[near.take]!)) near.swings = 0;
+    if (c.slam && s.shot === 'ground') Object.assign(near, { flies: clamp(FLIES_OUT.low + at.y - FLIES_OUT.from, FLIES_OUT.low, FLIES_OUT.most), far: FLIES_OUT.far });
     if (k > 0 && comesBack(c, near)) Object.assign(near, standsAside(film, s, near, film.strokes[k - 1]!.path, since));
   }
   const p = film.pending;

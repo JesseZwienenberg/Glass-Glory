@@ -643,6 +643,8 @@ const SHRUGS = 0.16;
  * the legs come up as high. `by` is how much of that can come or go in a second, and `lets` how fast a leg that is still out comes back when the stroke is over.
  */
 const SWINGS_OUT = { from: 0.14, more: 0.14, by: 8, lets: 14 } as const;
+/** The same for a leg that stays behind: from how far away from the hips, in metres for somebody of 1.8 m. */
+const TRAILS = { from: 0.7, more: 0.15 } as const;
 /** How much of their bent knees somebody stretches for a ball that is too high for the arm, before they jump for it. */
 const STRETCHES = 0.7;
 /**
@@ -1003,7 +1005,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       if (above) key.aim = POINTS * smooth((key.l[1] - 1.15) / 0.45) * (1 - smooth((when + 0.32) / 0.2));
       // For a ball that is higher than it was then they lean over less.
       if (above) key.tilt = (key.tilt ?? 0) * (1 - clamp(higher * 2.5, 0, 0.6) * near);
-      const much = muchOf(when, since, s.calmly);
+      const much = muchOf(when, since, s.calmly, take ?? undefined);
       return mixKey(from, waiting(key, when), much, much, p.sidesOf(`take ${name}`));
     };
     const leaps = CAUGHT.has(s.kind) && !lunge ? lift - toes : 0;
@@ -1019,7 +1021,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     let busier = calm;
     const whip = V();
     if (take) {
-      const much = muchOf(u, since, s.calmly);
+      const much = muchOf(u, since, s.calmly, take);
       hipTwist -= key.twist;
       chestTwist -= key.twist;
       const filmed = taken(u);
@@ -1216,7 +1218,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (!asks && !tells && p.dt > 0) {
     // Knees bend as far as in the recording: where the feet are closer together than there, that leaves the hips higher. Or somebody would squat down before they step out to a low ball.
     const [l, r] = dance?.feet ?? [];
-    const [h, wide, own] = [D.hipY - low, l && r ? Math.hypot(l.x - r.x, l.z - r.z) * (D.hipY / LEG) : 0, p.feet ? Math.hypot(p.feet[0].x - p.feet[1].x, p.feet[0].z - p.feet[1].z) : 9];
+    const [h, wide, own] = [D.hipY - low, l && r ? Math.hypot(l.x - r.x, l.z - r.z) * (D.hipY / LEG) : 0, p.feet ? Math.hypot(p.feet[0].x + p.swingsOut[0]!.x - p.feet[1].x - p.swingsOut[1]!.x, p.feet[0].z + p.swingsOut[0]!.z - p.feet[1].z - p.swingsOut[1]!.z) : 9];
     const more = wide > own ? Math.min(RAISED_BY.most * D.s, low, Math.sqrt(h * h + (wide ** 2 - own ** 2) / 4) - h) : 0;
     const soon = 1 - Math.exp(-RAISED_BY.quick * p.dt);
     p.raising += (more - p.raising) * soon;
@@ -1916,13 +1918,14 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     feet.forEach((went, i) => {
       // A leg that swings out high goes the way it went in the recording, and not straight to where it comes down. Until another movement takes over.
       const along = steps && p.dancing && went.k >= 0 ? steps[i]! : null;
-      const wants = along && !reaches ? smooth((Math.min(went.up, along.up) / D.s - SWINGS_OUT.from) / SWINGS_OUT.more) * smooth(((dance?.much ?? 0) - 0.5) / 0.3) : 0;
+      const drags = along ? smooth((Math.hypot(along.x - a.x, along.z - a.z) / D.s - TRAILS.from) / TRAILS.more) : 0;
+      const wants = along && !reaches ? Math.max(drags, smooth((Math.min(went.up, along.up) / D.s - SWINGS_OUT.from) / SWINGS_OUT.more)) * smooth(((dance?.much ?? 0) - 0.5) / 0.3) : 0;
       const sways = p.swingsOut[i]!;
       sways.much = along ? sways.much + clamp(wants - sways.much, -SWINGS_OUT.by * p.dt, SWINGS_OUT.by * p.dt) : 0;
       // And when that movement is over while the leg is still out, it comes back bit by bit.
       if (along) [sways.x, sways.z] = [(along.x - went.x) * sways.much, (along.z - went.z) * sways.much];
       else [sways.x, sways.z] = [sways.x * Math.exp(-SWINGS_OUT.lets * p.dt), sways.z * Math.exp(-SWINGS_OUT.lets * p.dt)];
-      const stands = { ...went, x: went.x + around[i]!.x + sways.x, z: went.z + around[i]!.z + sways.z, up: Math.max(around[i]!.up, Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched))) };
+      const stands = { ...went, x: went.x + around[i]!.x + sways.x, z: went.z + around[i]!.z + sways.z, up: Math.max(around[i]!.up, Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched)), along ? along.up * sways.much * (1 - crouched) : 0) };
       // The one on the side of the racket goes up with a ball between the two, and then back to where it stood.
       const by = i ? a.does?.foot : null;
       const foot = by ? {
