@@ -222,7 +222,7 @@ test('says that a kick can also come home, to strong players close to the net wh
   };
   expect(share(0, 1.5, 4)).toBeGreaterThan(0.8);
   // From around the service line it does for some of them since `Rules.Returns`, and it was 5 in 100.
-  expect(share(0, 6.5, 9)).toBeLessThan(0.5);
+  expect(share(0, 6.5, 9, 1000)).toBeLessThan(0.5);
   expect(share(2, 6.5, 9)).toBeLessThan(0.1);
   // A few more of theirs are really close to the net since `Rules.Kept`: 3 in 100.
   expect(share(5, 1.5, 9)).toBeLessThan(0.05);

@@ -233,6 +233,8 @@ export const Rules = {
   Human: 102,
   /** A ball outside the court that is still above their head close to the gate is smashed down through it, out of a jump, by whoever gets there in time. See `SLAM` in `contact.ts`. */
   Slams: 103,
+  /** The best step in for an easy ball above the net sooner and tap it out, as they do on television: see `HANGS` in `contact.ts`. */
+  Televised: 104,
   /** Whoever comes fast at a ball that they dive for rolls on over a shoulder now and then, and gets up on the other side of it: see `ROLLS` in `contact.ts`. */
   Rolls: 105,
 } as const;
