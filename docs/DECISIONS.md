@@ -239,6 +239,7 @@ One line each: what was chosen, and why.
 - **A high five instead of jumping and cheering** (Jesse, 27 December): also for the other pair, because a point against you should look the same. They walk, so a point ends about a quarter of a second later than before, and a tap still skips it.
 - **The free hand is open, and the clap is soft**: a fist would make it a fist bump, and the hits stay the loudest thing on court.
 - **Whoever a ball passes makes a try for it, and always falls a little short**: a full lunge when nobody gets it, only a hand out when it is their partner's, and nothing when they let it go by themselves for the glass.
+- **Their shoulders turn along with that ball when it goes past behind them** (`GRABS` in `pose.ts`): it is on their other side in one picture there, and chest and head snapped around 40 degrees with it. It was rare, but a body that does that at once looks broken.
 - **Two joysticks are the usual controls, and "Push anywhere" stays in the settings** (Jesse, 26 December: "maybe I want a redesign"): it is a first version to try, so going back has to take two taps.
 - **Without a thumb on the left stick my player walks at 0.55 of their speed to where they belong** (Jesse: "moves slowly in a logical direction"): measured over 3,800 points each, always walking wins 47 points in a hundred against 48 when running. At 0.4 it wins 45, and standing still only 40, so a lazy thumb costs a little and never the match.
 - **They hurry only for a ball of their own that a walk would miss**: somebody who had run to the net and let go lost 7 in 100 of their balls by strolling past them, with "Your ball" on the screen. Now 2 in 100, as many as with running, and four times out of five they still walk.
@@ -1379,3 +1380,13 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Two of the twenty-one are left out**: the last try of the second point, where the racket can't be seen well enough to say which way it turns, and a high backhand off the glass by somebody who stood with the back to the net a second before it. In a match people get to that ball while they face the net, and they spun around to begin with it.
 - **Strokes that just missed the ball are in it too**: the body does the same for a ball that it gets, and the arm goes to the ball in any case.
 - **The upper arm of one kick turns a little slower than it was measured**: at 25 pictures a second that is as good as the measurement, and it keeps the limit of what an arm can do for all of them (`tests/takes.test.ts`). The chests of four others turn as evenly as in the rest of the strokes, by a few degrees, and the arms of one volley stay a few centimetres further from the belly.
+
+## The leg after a smash, and going down after a low save (1 January)
+
+- **Both are measured from rallies on television** (Jesse, 1 January, about the video of 45 minutes: everything in it must be possible in the game, and "use this in the regular gameplay"): four smashes and three saves, only the times, heights and angles, no pictures of it.
+- **Picture only**: after a last long step the engine already keeps somebody in place longer than they need to get up, so nothing about who wins a point changes.
+- **Only good players, and not every time**: a leg out after about two full smashes in three, mostly lower than the hips, and a fall after about half of the longest steps to the lowest balls, two to five in a match, because on television it is special too.
+- **Two ways to go down instead of one**: with the ball beside them there is room to sit down, and with the ball ahead of them they would have to turn first, so they lean on a knee and a hand.
+- **Whoever fell jumps for nothing in the first 2.2 seconds** (1.84 after a dive): an arm that shoots up while the legs still stretch looked like a jerk.
+- **Nobody falls after a ball that dies on their own side**: the engine has them run on at once then.
+- **A ponytail loses its speed on a back** (`TAIL.rubs` in `drape.ts`): somebody who bends down deep has a back that is nearly level, and it bounced off that within one picture. Once in 71,536 moments of five matches, now never, and it swings as much as before.

@@ -17,7 +17,7 @@ import { pauseAfter } from '../src/view/between.ts';
 import { B } from '../src/view/figure.ts';
 import { giveAt } from '../src/view/netting.ts';
 import { headOutline } from '../src/view/racket.ts';
-import { Troupe, passing, tapOf } from '../src/view/troupe.ts';
+import { Troupe, passing, perform, tapOf } from '../src/view/troupe.ts';
 import './on-disk.ts';
 
 const LEVELS = [0, 1, 4, 7] as const;
@@ -258,6 +258,23 @@ describe('in the picture', () => {
       through.push(out);
     }
     expect(through.filter((far) => far > 0.05).length / through.length).toBeLessThan(0.05);
+  });
+
+  test('the shoulders turn along with a ball that goes past behind somebody, and are not on the other side at once', () => {
+    actors(false);
+    const { figure, puppet, cue } = troupe.actors[0]!;
+    const twists: number[] = [];
+    for (let i = 0; i < 90; i++) {
+      // From one side to the other, half a metre behind them.
+      const at = { x: 1.2 - Math.max(0, i - 40) * 0.25, y: 1, z: -0.5 };
+      perform(figure, puppet, cue, { x: 0, z: 0, ball: { x: 0, y: 1, z: 8 }, them: { x: 0, z: 8 }, front: Math.PI, relaxed: false, grab: { at, much: 1 } }, i / 60, 1 / 60, i === 0);
+      const [hips, chest] = [B.pelvis, B.chest].map((b) => new THREE.Vector3().setFromMatrixColumn(figure.bones[b]!.matrixWorld, 0)) as [THREE.Vector3, THREE.Vector3];
+      twists.push(Math.atan2(hips.x * chest.z - hips.z * chest.x, hips.x * chest.x + hips.z * chest.z));
+    }
+    const turns = twists.slice(31).map((b, n) => Math.abs(b - twists[n + 30]!));
+    expect(Math.abs(twists.at(-1)! - twists[40]!)).toBeGreaterThan(0.4);
+    // In one picture. It was 0.27 before.
+    expect(Math.max(...turns)).toBeLessThan(0.15);
   });
 
   test('whoever jumps for a smash is off the floor when it flies over them, but not higher than people jump', () => {
