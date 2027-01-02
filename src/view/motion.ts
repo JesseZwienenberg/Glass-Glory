@@ -868,7 +868,7 @@ export class Puppet {
       // On around with it when there is time for that before the hit, or else back over the other shoulder, to where it will come from. With a ball in front of them there is nothing to go around with.
       const now = wrap(this.turn - yaw);
       const beside = off + wrap(now - off);
-      const turns = Math.abs(comes) > BESIDE_THEM && Math.abs(beside) < IN_TIME * left ? beside : now;
+      const turns = Math.abs(comes) > BESIDE_THEM && Math.abs(beside) < Math.max(IN_TIME * left, Math.min(AT_MOST * left, LONG_WAY)) ? beside : now;
       // Whoever has to come from the other side would go past the front and back again. Without the time for that they only turn to where they hit it.
       this.follow = { t: swing.t, front: this.turn - turns, most: turns * off < 0 ? Math.max(0, CALMLY * left - Math.abs(turns)) / 2 : Infinity };
     }
@@ -1369,6 +1369,12 @@ const FURTHER = 0.7;
 const AROUND_FRONT = 4;
 /** This quickly somebody can still go on around before the hit, in radians a second. */
 const IN_TIME = 8;
+/**
+ * And this quickly rather than turn with their back to the ball, which throws the head from one shoulder to the other. At `SPINS_AT` they are just round in time,
+ * because they may turn until the hit itself. But no further than so many radians: the other way is a small turn then, without much of that.
+ */
+const AT_MOST = 13;
+const LONG_WAY = 4.3;
 /** And this quickly they turn there and back without a whirl. */
 const CALMLY = 4;
 /** From how far around somebody rather goes on than back. */

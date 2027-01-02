@@ -113,9 +113,10 @@ test('whoever plays a ball from outside the court has it in front of them and lo
   expect(lowest).toBeGreaterThan(0.65);
   expect(lowest).toBeLessThan(1);
   // Whoever sprints out there runs on forwards until half a second before the hit, and only then turns to the ball (`TURNS` in `troupe.ts`). Until then they look
-  // over their shoulder as far as a neck goes: 86 to 92 in 100 pictures in 20 of these, and 71 to 84 for the hips, counted 8 times.
-  expect(seen / n).toBeGreaterThan(0.82);
-  expect(faced / n).toBeGreaterThan(0.65);
+  // over their shoulder as far as a neck goes, and they turn with their face to it: 97 to 98 in 100 pictures in 60 of these, and 76 to 81 for the hips, counted 4 times.
+  // It was 92 and 68 to 74 when they turned with their back to it.
+  expect(seen / n).toBeGreaterThan(0.94);
+  expect(faced / n).toBeGreaterThan(0.7);
   // Who is still sprinting more than that long before the hit does it forwards, also to a ball deep outside: 0 to 2 in 100 pictures in 20 of these.
   expect(runs).toBeGreaterThan(200);
   expect(backwards / runs).toBeLessThan(0.04);
