@@ -1446,7 +1446,16 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **The free hand points at a high ball in six overheads** where it hung down in the video, for the same reason as in the point at 4:12: those balls were lower.
 - **After the hit 4005 keeps the racket in front of the belly, and 121 folds the arm less**: the racket of the first went through the chest in nearly every smash.
 - **The leg that swings out after a full smash takes up to 0.08 s longer when that foot is still next to the other one, or across it**: after 9039 it had over a metre to go in a tenth of a second, and no leg does that.
-- **Nothing was changed for a forehand volley right at the body**: an elbow that jumped there came from test points in which a left-hander was drawn as a right-hander. In good points it is 1 in 92, and a small one.
+- **Nothing was changed for a forehand volley right at the body**: an elbow that jumped there came from test points in which a left-hander was drawn as a right-hander. In good points it is 1 in 92, and a small one. (Later: with the right hands it is 13 in 82. It lasts two or three pictures, about once in 70 points, so it waits.)
+
+## Strokes of the point at 6:33 in Jesse's video (2 January 2027)
+
+- **54 of the 57 strokes go into matches** (numbers from 10002). The first one stays in the clip because the picture is still fading in, and so does a lob at the fence (10042) in which the body turns nearly all the way around. So does the last smash (10057), hit right at the net with the ball behind the hips: it came up for whoever plays a ball from outside the court, and they have to look at it (`tests/close-up.test.ts`).
+- **Smashes are hit as high as a stretched body reaches without a jump**: read from the camera behind the court they came out 10 to 20 cm higher, and then everybody hung in the air for a moment.
+- **The leg that is thrown out after the smashes 10040, 10050 and 10056 is by eye**, as in the point at 5:39.
+- **10024 is a half volley, and counts as a backhand volley**: as a backhand from the back the racket was ready too late for a ball that comes slowly.
+- **The racket of 10056 goes forward and down after the hit, and the arm of 10022 stays in front of the chest**: the program lost both for a moment in the blur.
+- **9008 goes out again**: after the hit the racket fell behind the back and came out through the body.
 
 ## Rolling on over a shoulder after a dive (2 January)
 
