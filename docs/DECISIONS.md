@@ -1439,3 +1439,14 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Take 3045 is gone**: a low backhand lob that hardly anybody used, with a hand that went from the floor to above the head in a tenth of a second. 3042 is the calm one of that kind.
 - **Arms of 2, 281 and 3027 go around the shoulder instead of through it**: the camera saw a hand pass right in front of it, and with arms of another length it jumped 20 to 30 cm in one picture. Made again as a swing from the place before to the place after.
 - **Takes 3063 and 19010 are not used in a match**: a lob and a backhand volley whose racket goes 4 to 6 cm through the thigh in the tenth of a second before or after the hit (`tests/detour.test.ts`). The racket may go through nothing there, and moving it aside that close to the ball would change the hit.
+
+## Strokes of the point at 3:54 (2 January 2027)
+- **In a stroke a foot steps to its place in the recording from 28 cm off, not 38** (`STROKES` in `feet.ts`, also for who waited there): lunges came out narrower than they were filmed, and the distance between the feet is a little closer to the video now.
+- **A leg that stays behind still follows the recording from 70 cm behind the hips only** (`TRAILS` in `pose.ts`): from 45 cm it trailed after a falling smash as on television, but some feet then came down at 14 m/s, faster than a leg can go (`tests/landings.test.ts`).
+- **Two rackets turn over in two steps instead of one** (3082 just after the hit, 3084 in the backswing): at 25 pictures a second the camera saw only before and after, and that was faster than a wrist can go.
+- **Repairs from the test of the strokes before these** (18 strokes of 2:41 and 3:14): a foot that stood still in a recording and leaves again goes back to its own way bit by bit (`free` in `Swaying`, `pose.ts`), or the back foot of 3037 jumped half a metre in one picture. A backhand filmed low (3057) is only for a ball up to 1.5 m, a lob filmed at 42 cm (3072) not for one under 45 cm, and a lob off the shoelaces (3082) not for one above 50 cm (`FITS` in `take.ts`): whoever bent double for a ball at the hip got a push in the hips. Taken out: 3073, where a foot slid up to 67 cm after the landing, and 3074, where an arm went through a leg. Both were rare.
+
+## Strokes of the point at 4:37 (2 January 2027)
+- **All 12 strokes after the serve are in normal matches**: none of them was hit from outside the court.
+- **Two rackets point the other way in depth than they were read at first** (3104 and 3106): a picture doesn't say whether a racket comes towards the camera or goes away from it, and the first reading bent the wrist 176 degrees. Of the two ways that fit the picture, the one that a wrist can do is taken.
+- **The ball between the feet (3102) is only for balls under 50 cm, the lob along the side glass (3104) for balls under 80 cm** (`FITS`): both were filmed bent double.

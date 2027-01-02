@@ -602,8 +602,8 @@ export interface Sides { r: N3 | null; d: N3 | null; l: N3 | null; most: number 
 /** How many metres they need around them to swing a racket through the air, also when they walk on meanwhile. */
 const SWISHES = 1.4;
 
-/** How much a foot goes the whole way of a take, and how far that is from where it would be without. */
-export interface Swaying { much: number; x: number; z: number }
+/** How much a foot goes the whole way of a take, and how far that is from where it would be without. `free`: how much of that is left so shortly before it comes down. */
+export interface Swaying { much: number; free: number; x: number; z: number }
 
 /** What a body remembers from one frame to the next. */
 export class Puppet {
@@ -757,7 +757,7 @@ export class Puppet {
   /** They make the steps of a take. */
   dancing = false;
   /** How much each foot goes the whole way of the take, and not only to where it comes down: see `SWINGS_OUT` in `pose.ts`. */
-  swingsOut: [Swaying, Swaying] = [{ much: 0, x: 0, z: 0 }, { much: 0, x: 0, z: 0 }];
+  swingsOut: [Swaying, Swaying] = [{ much: 0, free: 1, x: 0, z: 0 }, { much: 0, free: 1, x: 0, z: 0 }];
   /** From 0 to 1: they are about to serve. */
   serves = 0;
   /** Seconds since the last small step. */
@@ -855,7 +855,7 @@ export class Puppet {
     this.held = 0;
     this.running = false;
     this.dancing = false;
-    this.swingsOut = [{ much: 0, x: 0, z: 0 }, { much: 0, x: 0, z: 0 }];
+    this.swingsOut = [{ much: 0, free: 1, x: 0, z: 0 }, { much: 0, free: 1, x: 0, z: 0 }];
     this.rested = 0;
     this.fresh = true;
     this.mien.reset();
