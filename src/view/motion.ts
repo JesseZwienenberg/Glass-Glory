@@ -8,7 +8,7 @@ import type { Shot } from '../sim/types.ts';
 import type { Trick } from '../match/tricks.ts';
 import { Detour } from './detour.ts';
 import { Aways, astride, type Legs } from './dodge.ts';
-import type { Foot } from './feet.ts';
+import type { Foot, Place } from './feet.ts';
 import type { Handling } from './handing.ts';
 import { Mover, whoIs, type Flow, type Habit } from './flow.ts';
 import { DOWN_FOR, divesFrom, type Dive } from './dive.ts';
@@ -19,6 +19,8 @@ import { BOTH, HIGH, LOW, PRO } from './strokes.ts';
 import { Mien } from './mien.ts';
 import { LASTS, muchOf, raises, startOf, type Landing } from './take.ts';
 import { TAKES } from './takes.ts';
+import type { Tumble } from './tumble.ts';
+import type { Flying } from './landing.ts';
 import { MEETS, TURNS_BACK, type Between } from './tweener.ts';
 
 export type SwingKind = 'fh' | 'bh' | 'lob' | 'bhlob' | 'dig' | 'bhdig' | 'vol' | 'bhvol' | 'bandeja' | 'vibora' | 'rulo' | 'overhead' | 'kick' | 'serve' | 'boast' | 'bhboast' | 'under' | 'tweener' | 'front' | 'back' | 'tapout' | 'fhtap' | 'touch' | 'hook' | 'bhhook' | 'block' | 'bhblock' | 'feed' | 'tap';
@@ -320,8 +322,12 @@ export interface Swing {
   cut?: number;
   /** They only get to it with a last long step: see `lunge.ts`. */
   lunge?: Lunge | undefined;
+  /** And then they go down after it: see `tumble.ts`. */
+  falls?: Tumble | undefined;
   /** And only when they throw themselves at it: see `dive.ts`. */
   dive?: Dive | undefined;
+  /** From 0 to 1: how high the other leg goes when they come down from a full smash: see `landing.ts`. */
+  swings?: number;
   /** They don't get it, and it starts at this moment at the earliest: until then nobody knew. `at` is where the racket gets. */
   from?: number;
 }
@@ -639,6 +645,12 @@ export class Puppet {
   sides: [was: Map<string, Sides>, is: Map<string, Sides>] = [new Map(), new Map()];
   /** Where the arm points that reaches for a ball that they don't get, as long as it is from the shoulder to the hand. */
   reaches: N3 | null = null;
+  /** Where both feet stand when somebody goes down at the hit of `t`: they stay there until they get up. */
+  holdsOn: { t: number; feet: Place[] } | null = null;
+  /** To which side of that leg the knee goes that somebody is down on, 1 or -1, and 0 when they are not. */
+  kneesTo = 0;
+  /** The last full smash, and how high the leg goes that swings out after it. */
+  lands: { t: number; much: number; swings: boolean; foot: Flying | null; place: P2 | null } | null = null;
   /** How much further than usual they bend down for a ball on the floor, in metres that their hand was too high without it. */
   further = 0;
   /** How far the racket goes around the body and the legs, and how fast that changes. */
@@ -795,6 +807,9 @@ export class Puppet {
     this.sinks = 0;
     this.sinking = 0;
     this.further = 0;
+    this.lands = null;
+    this.kneesTo = 0;
+    this.holdsOn = null;
     this.want = 0;
     this.stretch = 0;
     this.tries = 0;
@@ -1059,7 +1074,7 @@ export class Puppet {
         this.went[k] = now;
       }
     }
-    const swing = c.swings.find((s) => c.t > (s.from ?? -Infinity) && (s.take === undefined || c.skill <= 0 ? c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + (s.dive ? DOWN_FOR : s.kind === 'tap' ? TAP_HOLDS : 0.35)
+    const swing = c.swings.find((s) => c.t > (s.from ?? -Infinity) && (s.take === undefined || c.skill <= 0 ? c.t > s.t - (AWAY.has(s.kind) ? 0.75 : SQUARE) && c.t < s.t + (s.dive || s.falls ? DOWN_FOR : s.kind === 'tap' ? TAP_HOLDS : 0.35)
       : muchOf(c.t - s.t, s.since ?? 9, s.calmly) > 0 && c.t < s.t + LASTS - 0.2));
     const racket = this.left ? 1 : -1;
     const base = baseYaw(this.seat);
@@ -1161,7 +1176,7 @@ export class Puppet {
     }
     const led = this.follows(c, dt, rests ? turn : null);
     // Whoever has just got up from the floor doesn't spin around, and neither does whoever stands wide after a ball between the legs.
-    const spins = SPINS_AT * c.swings.reduce((k, s) => (s.dive && c.t > s.t ? k * mix(RISES, 1, smooth((c.t - s.t - DOWN_FOR) / 0.6)) : s.kind === 'tweener' && c.t > s.t ? k * mix(TURNS_BACK.much, 1, smooth((c.t - s.t - TURNS_BACK.until) / 0.6)) : k), 1);
+    const spins = SPINS_AT * c.swings.reduce((k, s) => ((s.dive || s.falls) && c.t > s.t ? k * mix(RISES, 1, smooth((c.t - s.t - DOWN_FOR) / 0.6)) : s.kind === 'tweener' && c.t > s.t ? k * mix(TURNS_BACK.much, 1, smooth((c.t - s.t - TURNS_BACK.until) / 0.6)) : k), 1);
     this.spare = 0;
     if (this.fresh) this.turn = rests ? this.turn + turn : this.want;
     else if (led !== null) {
