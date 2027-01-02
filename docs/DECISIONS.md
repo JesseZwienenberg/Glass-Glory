@@ -1329,6 +1329,13 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **Behind their own smash that comes back low off the glass the pair stays at the net** (`Rules.Braves`, found by the test of `Rules.Gains`): running back was our own choice of 29 December, it loses 4 points in 100 by now, and two who leave the net for no visible reason is what Jesse keeps seeing.
 - **Only behind one that the others can hit down, from 1.05 metres up, they still run**: Jesse calls the fear of getting punished a good reason, and staying wins nothing there.
 
+## The racket around the legs, and skirts in a dive and a lunge (1 January)
+
+- **After everything else the racket is moved off the legs as they are in that picture**, instead of better poses for every way from one stroke to the next: there are far too many of those ways, and a knee in a run comes up somewhere else every time.
+- **It goes around in front of a leg and over it, and not behind it**: that is how people carry a racket past their knees, and the arm doesn't have to fold for it.
+- **At the hit itself nothing changes**: there the racket has to be on the ball, and a knee already makes room for it.
+- **A skirt may only stand off as far as the thigh on that side is up**: real cloth does fly up in a dive, but it looked like a mistake, and nobody wants to look under it.
+
 ## A last-ditch block instead of a run that is too late (1 January)
 
 - **When nobody can be at the net for a smash, whoever is at the back tries to block it before the glass whenever a racket gets there** (`Rules.Blocks`, 1 January, Jesse: "they would be better off just blocking it"): every one of those balls was a lost point, so a block that mostly fails only gains.
