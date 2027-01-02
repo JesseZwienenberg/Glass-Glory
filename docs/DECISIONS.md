@@ -1432,6 +1432,7 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **12 of the 50 strokes are only in the clip**: three saves off the own glass with the back to the net, which are a shot of their own in the game, six whose arm goes through a leg or turns too fast as soon as the ball is a little lower or higher, two on a side of the body that doesn't go with that shot, and the first one, because the video begins in the middle of it.
 - **Which take is picked now also depends on how far the body is from the ball** (`ASIDE` in `take.ts`): after the test of the strokes of 3:37 the elbow of the forehand volley that is used most jumped in 1 of 8. It was not the recording: the body could not get to where that volley was hit, so the arm was folded double. Of 463 strokes of every kind 24 had an elbow that jumped over 20 cm, now 17, and over 35 cm 4, now 1.
 - **The free hand lets go of the racket earlier before a high backhand volley** (`LETS` in `punch.ts`): up there it went past the head in a twentieth of a second.
+- **The free hand of 4005 and 4017 leaves the racket alone during the smash**: it was read as going to the racket at the hit, and since overheads are chosen by how far the arm has to turn these two come up more often.
 - **6014 lifts the arm more slowly after the hit, and the leg that 6015 throws out is not quite stretched**: a knee that is straight can bend to either side, and it chose the wrong one for a moment.
 
 ## Rolling on over a shoulder after a dive (2 January)
