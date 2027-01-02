@@ -405,7 +405,7 @@ export class Drape {
       const [thigh, shin] = [(this.limbs[i + 2] ??= limb()), (this.limbs[i + 4] ??= limb())];
       thigh.from.copy(a);
       thigh.to.copy(b);
-      [thigh.thick, thigh.thin] = [hip.w, knee.w];
+      Object.assign(thigh, { thick: hip.w, thin: knee.w, thigh: true });
       shin.from.copy(b);
       shin.to.setFromMatrixPosition(bones[bone === B.thighL ? B.footL : B.footR]!.matrixWorld);
       [shin.thick, shin.thin] = SHIN;
