@@ -636,8 +636,12 @@ export interface Sides { r: N3 | null; d: N3 | null; l: N3 | null; most: number 
 /** How many metres they need around them to swing a racket through the air, also when they walk on meanwhile. */
 const SWISHES = 1.4;
 
-/** How much a foot goes the whole way of a take, and how far that is from where it would be without. `free`: how much of that is left so shortly before it comes down. */
-export interface Swaying { much: number; free: number; x: number; z: number }
+/**
+ * How much a foot goes the whole way of a take, and how far that is from where it would be without, `up` as well. `free`: how much of that is left so shortly before it comes down,
+ * which takes `left` seconds. `cut`: that take gave way to another one before it did. `at`: where the take has the foot, and `rest`: what is left of the way of the one before.
+ */
+export interface Swaying { much: number; free: number; x: number; z: number; up: number; left: number; cut: boolean; at: { x: number; z: number } | null; rest: { x: number; z: number; up: number } }
+const swaying = (): Swaying => ({ much: 0, free: 1, x: 0, z: 0, up: 0, left: 0, cut: false, at: null, rest: { x: 0, z: 0, up: 0 } });
 
 /** What a body remembers from one frame to the next. */
 export class Puppet {
@@ -793,7 +797,7 @@ export class Puppet {
   /** They make the steps of a take. */
   dancing = false;
   /** How much each foot goes the whole way of the take, and not only to where it comes down: see `SWINGS_OUT` in `pose.ts`. */
-  swingsOut: [Swaying, Swaying] = [{ much: 0, free: 1, x: 0, z: 0 }, { much: 0, free: 1, x: 0, z: 0 }];
+  swingsOut: [Swaying, Swaying] = [swaying(), swaying()];
   /** From 0 to 1: they are about to serve. */
   serves = 0;
   /** Seconds since the last small step. */
@@ -891,7 +895,7 @@ export class Puppet {
     this.held = 0;
     this.running = false;
     this.dancing = false;
-    this.swingsOut = [{ much: 0, free: 1, x: 0, z: 0 }, { much: 0, free: 1, x: 0, z: 0 }];
+    this.swingsOut = [swaying(), swaying()];
     this.rested = 0;
     this.fresh = true;
     this.mien.reset();

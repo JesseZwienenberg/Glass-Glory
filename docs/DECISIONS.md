@@ -1482,6 +1482,15 @@ Jesse asked why a flat smash slows down so much, and that it doesn't look realis
 - **All 12 strokes after the serve are in normal matches**: none of them was hit from outside the court.
 - **Two rackets point the other way in depth than they were read at first** (3104 and 3106): a picture doesn't say whether a racket comes towards the camera or goes away from it, and the first reading bent the wrist 176 degrees. Of the two ways that fit the picture, the one that a wrist can do is taken.
 - **The ball between the feet (3102) is only for balls under 50 cm, the lob along the side glass (3104) for balls under 80 cm** (`FITS`): both were filmed bent double.
+## Strokes of the points at 7:15 and 8:41 (2 January 2027)
+- **55 of the 57 strokes of 7:15 are in normal matches**: in one the racket is hidden behind the player at the hit (3183), and the last one is a jump with the back to the net (3199), which the game has of its own. Of the 14 of 8:41 only the serve stays out, the game has its own.
+- **Balls for which these were filmed** (`FITS`): 22 of them were hit in a squat, a lunge or bent double, and keep to balls about as low as the one in the video.
+- **A racket never turns more than 20 degrees in a hundredth of a second when it is read**: where two pictures in a row gave more, the one beside the hit gives way and not the hit itself.
+- **Two shoes that stand beside each other keep 11 cm between their middle lines** (`SHOES` and `clearOf` in `feet.ts`): the feet were far enough from each other, but the toes of a foot that points to the side still stood in the other shoe. The foot that is about to come down goes aside, because the other one stands.
+- **A leg that is in the air when one recording gives way to the next is let go in a tenth of a second** (`cut` in `SWINGS_OUT`, `motion.ts`): the next recording has that foot on the floor already, and the foot jumped there, 25 cm in one picture (3103).
+- **The arm after the lob of 3094 is set by hand**: the elbow came out behind the back.
+- **An elbow never goes around its arm in one picture, also not at a hit** (`ROLLS_AT_HIT` in `pose.ts`): 24 radians a second at most for the free arm, 40 for the racket arm. The hand and the racket are where the stroke wants them all the same. It did when a quick exchange gave a stroke little time, and with an arm that is almost straight.
+
 ## Strokes of the point at 6:40 (2 January 2027)
 - **Eleven of the 13 strokes are in normal matches**: the first one is hit as the film begins, so nobody can see how it started, and the ball taken high above the net is a jump, which the game has of its own.
 - **The forehand in front of the back glass (3141) is an `fh`**, though the ball had not bounced: it is hit at the back of the court out of a squat, and a `vol` would bring it up at the net.

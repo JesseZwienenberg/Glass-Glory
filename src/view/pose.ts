@@ -62,6 +62,8 @@ export function reach(root: THREE.Vector3, end: THREE.Vector3, l1: number, l2: n
 
 /** Radians a second: how fast an elbow, and the racket in a hand, turn around at the most when there is no hit. */
 const ROLLS = 15;
+/** And an elbow at any time, also at a hit: what the hand has to be in time for doesn't ask for more, and an elbow that goes around its arm in one picture is a jolt. */
+const ROLLS_AT_HIT = { racket: 40, free: 24 } as const;
 /** And an arm that reaches for a ball that they don't get. */
 const FOLLOWS = 12;
 /** How fast that arm gets longer or shorter, in metres per second. */
@@ -656,9 +658,9 @@ const SHRUGS = 0.16;
 /**
  * From how high a foot follows the whole way that it went in a recording, in metres: below that it is a step, and only where it comes down counts. Only in a stroke: in a run
  * the legs come up as high. `by` is how much of that can come or go in a second, and `lets` how fast a leg that is still out comes back when the stroke is over.
- * In the last `lands` seconds it goes to where it will stand.
+ * In the last `lands` seconds it goes to where it will stand. A foot that is down with more than `cut` seconds to go belongs to another recording, and so does one that goes at more than `leaps` m/s.
  */
-const SWINGS_OUT = { from: 0.14, more: 0.14, by: 8, lets: 14, lands: 0.18 } as const;
+const SWINGS_OUT = { from: 0.14, more: 0.14, by: 8, lets: 14, lands: 0.18, cut: 0.05, leaps: 20 } as const;
 /** The same for a leg that stays behind: from how far away from the hips, in metres for somebody of 1.8 m. Less when it is further than `near` from where the recording has it, and not at all `far` beyond that: then the two are not at the same step, and the foot would shoot there and back. */
 const TRAILS = { from: 0.7, more: 0.15, near: 0.45, far: 0.35 } as const;
 /** How much further than in the recording the shoulders would have to turn to wait for a ball, in radians, before somebody doesn't do that: from `more` further on not at all. */
@@ -2037,21 +2039,32 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
     const hangs = Number(steps !== null && dance?.hangs === true);
     feet.forEach((went, i) => {
       // A leg that swings out high goes the way it went in the recording, and not straight to where it comes down. Until another movement takes over.
-      const along = steps && p.dancing && went.k >= 0 ? steps[i]! : null;
+      const filmed = steps && p.dancing && went.k >= 0 ? steps[i]! : null;
+      const sways = p.swingsOut[i]!;
+      // A recording that gives way to the next one with this leg in the air: there it stands already, and it would be there at once.
+      sways.cut = filmed !== null && filmed.left === 0 && (sways.cut || sways.left > SWINGS_OUT.cut);
+      sways.left = filmed?.left ?? 0;
+      // Or one that is taken over halfway: then that foot is somewhere else in one picture.
+      const leaps = filmed !== null && sways.at !== null && p.dt > 0 && Math.hypot(filmed.x - sways.at.x, filmed.z - sways.at.z) > SWINGS_OUT.leaps * D.s * p.dt;
+      sways.at = filmed && { x: filmed.x, z: filmed.z };
+      const along = sways.cut ? null : filmed;
+      // What the foot was out then comes back bit by bit, and the new one begins from nothing.
+      if (!along || leaps) [sways.rest, sways.much] = [{ x: sways.x, z: sways.z, up: sways.up }, 0];
+      for (const q of ['x', 'z', 'up'] as const) sways.rest[q] *= Math.exp(-SWINGS_OUT.lets * p.dt);
       const drags = along ? smooth((Math.hypot(along.x - a.x, along.z - a.z) / D.s - TRAILS.from) / TRAILS.more) * (1 - smooth((Math.hypot(along.x - went.x, along.z - went.z) / D.s - TRAILS.near) / TRAILS.far)) : 0;
       const wants = along && !reaches ? Math.max(hangs, drags, smooth((Math.min(went.up, along.up) / D.s - SWINGS_OUT.from) / SWINGS_OUT.more)) * smooth(((dance?.much ?? 0) - 0.5) / 0.3) : 0;
-      const sways = p.swingsOut[i]!;
       sways.much = along ? sways.much + clamp(wants - sways.much, -SWINGS_OUT.by * p.dt, SWINGS_OUT.by * p.dt) : 0;
-      // And when that movement is over while the leg is still out, it comes back bit by bit.
       if (along) {
         // It comes down where it is going to stand, or it would slide there.
         // A foot that stood there and leaves again goes back to its own way bit by bit.
         sways.free = Math.min(smooth(along.left / SWINGS_OUT.lands), sways.free + SWINGS_OUT.by * p.dt);
         const still = sways.much * sways.free;
-        [sways.x, sways.z] = [(along.x - went.x) * still, (along.z - went.z) * still];
+        [sways.x, sways.z] = [sways.rest.x + (along.x - went.x) * still, sways.rest.z + (along.z - went.z) * still];
       }
-      else [sways.free, sways.x, sways.z] = [1, sways.x * Math.exp(-SWINGS_OUT.lets * p.dt), sways.z * Math.exp(-SWINGS_OUT.lets * p.dt)];
-      const stands = { ...went, x: went.x + around[i]!.x + sways.x, z: went.z + around[i]!.z + sways.z, up: Math.max(around[i]!.up, Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched)), along ? along.up * sways.much * (1 - crouched) : 0) };
+      else [sways.free, sways.x, sways.z] = [1, sways.rest.x, sways.rest.z];
+      const own = Math.min(went.up, mix(went.up, CROUCHED.up * D.s, crouched));
+      sways.up = Math.max(sways.rest.up, along ? along.up * sways.much * (1 - crouched) - own : 0);
+      const stands = { ...went, x: went.x + around[i]!.x + sways.x, z: went.z + around[i]!.z + sways.z, up: Math.max(around[i]!.up, own + sways.up) };
       // The one on the side of the racket goes up with a ball between the two, and then back to where it stood.
       const by = i ? a.does?.foot : null;
       const foot = by ? {
@@ -2091,7 +2104,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
       const lowers = (ax: number, az: number): number => Math.max(0, j.ankle.y - hip.y + Math.sqrt(Math.max(0, folded * folded - ax * ax - az * az)));
       const [ax, az, dips] = [j.ankle.x - hip.x, j.ankle.z - hip.z, p.dips[i]!];
       const needs = aside < folded ? lowers(ax, az) : 0;
-      const takes = along !== null || dips.is > 0.005;
+      const takes = filmed !== null || dips.is > 0.005;
       if (takes && p.dt > 0 && dips.seen) {
         // A thrown leg that comes back under the hips is on its way down before it is there, or the foot would drop and come up again.
         const [sx, sz] = [ax + ((ax - dips.x) / p.dt) * DIPS.sees, az + ((az - dips.z) / p.dt) * DIPS.sees];
@@ -2365,7 +2378,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   }
   if (flies > 0) j.handR.y = Math.max(j.handR.y, LEANS * D.s + Math.max(0, wanted.y));
   if (p.dt > 0) passesBy(j.handR, j.shR);
-  p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), most);
+  p.holds[1] = steady(p.holds[1]!, j.pole, tmp.a.subVectors(j.handR, j.shR), Math.min(most, ROLLS_AT_HIT.racket * p.dt));
   staysOut(0, j.shR, j.handR, j.elR, giving);
   const wields = (): void => {
     reach(j.shR, j.handR, D.upper, D.fore, j.pole, j.elR);
@@ -2611,7 +2624,7 @@ function pose(f: Figure, p: Puppet, a: Cue, asks: boolean, tells?: (parts: Parts
   if (!tells) j.handL.add(aways('l', tmp.a).multiplyScalar(1 - smooth(helps)));
   gives(j.handL);
   if (flies > 0) j.handL.y = Math.max(j.handL.y, LEANS * D.s);
-  p.holds[0] = steady(p.holds[0]!, j.pole, tmp.a.subVectors(j.handL, j.shL), most);
+  p.holds[0] = steady(p.holds[0]!, j.pole, tmp.a.subVectors(j.handL, j.shL), Math.min(most, ROLLS_AT_HIT.free * p.dt));
   staysOut(1, j.shL, j.handL, j.elL, 1 - smooth(helps));
   reach(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL);
   if (flies > 0) offFloor(j.shL, j.handL, D.upper, D.fore, j.pole, j.elL, LEANS * D.s, 1, 0, plunge!.rolled && j.pole.clone());
